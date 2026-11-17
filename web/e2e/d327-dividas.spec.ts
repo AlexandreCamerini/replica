@@ -169,7 +169,9 @@ test.describe("3. sigla de estado que não existe", () => {
       // a saída: todos os estados
       await quadro.getByRole("link", { name: /Ver todos os estados/ }).click();
       await expect(page).toHaveURL(/\/pessoas\?uf=$/);
-      await expect(page.locator('[aria-labelledby="pp-2"] .sv-pp__f').first()).toBeVisible();
+      // D328: todos os estados, sem filtro do eleitor, é o total e o pedido do filtro (sem lista e sem aviso de sigla)
+      await expect(page.locator("#pp-pede")).toBeVisible();
+      await expect(page.locator('[aria-labelledby="pp-2"]')).not.toContainText("não é de nenhum estado");
     });
 
   test("a sigla do endereço vale sobre o estado guardado, e nome e cargo seguem no link de saída", async ({ page, context }) => {

@@ -581,7 +581,8 @@ test.describe("6. começo em dois passos", () => {
     await expect(page.locator(".sv-cm-nav").getByRole("link", { name: /Pular este passo/ })).toBeVisible();
     const slug = (await page.locator(".sv-pp > li > a").first().getAttribute("href"))!.replace("/pessoa/", "");
     await Promise.all([page.waitForLoadState("load"), page.locator(".sv-pp > li").first().getByRole("button").click()]);
-    await expect(page).toHaveURL(/\/comecar\?passo=2&partido=[^&#]+(#cm-pessoas)?$/);
+    // sem JavaScript o formulário GET manda também os campos vazios (cargo=, nome=): a volta mantém o mesmo filtro
+    await expect(page).toHaveURL(/\/comecar\?passo=2&partido=[^&#]+(&(cargo|nome)=[^&#]*)*(#cm-pessoas)?$/);
     await expect(page.locator(".sv-pp > li").first().getByRole("button")).toHaveAttribute("aria-pressed", "true");
     const c = (await context.cookies()).find((x) => x.name === "sv_sigo");
     expect(c?.value).toBe(slug);
