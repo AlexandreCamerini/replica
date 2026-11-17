@@ -74,6 +74,10 @@ for (const t of TELAS)
         await expect(page.locator(".sv-pp > li"), q).toHaveCount(0);
         await expect(page.locator(t.pede), q).toBeVisible();
         await expect(page.locator(t.partido), q).toHaveValue("");
+        // pedido de forma válida que não está na lista: a tela diz que não aplicou, em vez de sumir com o filtro em silêncio
+        const aviso = page.getByText("O partido pedido no endereço não está na lista de partidos de hoje.");
+        if (q === "partido=zzz") await expect(aviso, q).toBeVisible();
+        else await expect(aviso, q).toHaveCount(0);
       }
     });
   });

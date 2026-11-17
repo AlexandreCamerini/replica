@@ -8,7 +8,7 @@ import { FALHOU_LEITURA } from "@/components/sv/estados";
 import { fmtInt } from "@/components/sv/fmt";
 import { FOLLOW_COOKIE, parseFollows } from "@/components/sv/follow-shared";
 import { contarMarcados } from "@/components/sv/marcados";
-import { escolherPartido, opcoesDePartido, rotuloPartido } from "@/components/sv/partidos";
+import { escolherPartido, opcoesDePartido, partidoNaoAplicado, rotuloPartido } from "@/components/sv/partidos";
 import { ListaPessoas, Marcados } from "@/components/sv/pessoas-lista";
 import { readPrefs } from "@/components/sv/prefs";
 import { lerOuFalhar, simulacao } from "@/components/sv/simular";
@@ -119,6 +119,7 @@ export default async function PessoasPage({ searchParams }: { searchParams: Prom
   const [offices, ufs, partidosLidos] = await Promise.all([data.listOffices().catch(() => null), data.listUfs().catch(() => null), data.listParties().catch(() => null)]);
   const partidos = partidosLidos ? opcoesDePartido(partidosLidos) : null;
   const partido = escolherPartido(raw.partido, partidos);
+  const naoAplicado = partidoNaoAplicado(raw.partido, partidos);
   const escolheu = !!(q || office || partido);
   // sem filtro do eleitor, uma leitura de uma linha só para dizer o total; a lista não aparece
   const page = await lerOuFalhar(falhar, () => data.listPeople({ q: q || undefined, office, party: partido?.id, uf, cursor: escolheu ? pagina : undefined, limit: escolheu ? POR_PAGINA : 1 })).catch(() => null);
@@ -197,6 +198,11 @@ export default async function PessoasPage({ searchParams }: { searchParams: Prom
             Não conseguimos ler a lista de {[!partidos && "partidos", !offices && "cargos", !ufs && "estados"].filter(Boolean).join(" e de ")} agora.
           </Lacuna>
         )}
+        {naoAplicado && (
+          <Lacuna motivo={naoAplicado === "sem-lista" ? "A lista de partidos não pôde ser lida agora." : "A lista de partidos vem de quem está no cargo hoje."}>
+            {naoAplicado === "sem-lista" ? "Não conseguimos aplicar o partido pedido no endereço." : "O partido pedido no endereço não está na lista de partidos de hoje."}
+          </Lacuna>
+        )}
         {ufDoCookie ? (
           <p className="sv-t" id="pp-estado">
             A lista abre em {ufDoCookie.nome} ({ufDoCookie.sigla}), o estado guardado em Ajustes.{" "}
@@ -248,7 +254,7 @@ export default async function PessoasPage({ searchParams }: { searchParams: Prom
               {uf ? ` no cargo hoje em ${ufs?.find((u) => u.uf === uf)?.name ?? uf}` : " no cargo hoje no país"}.
             </Resposta>
             <p className="sv-t" id="pp-pede">
-              Escolha o partido, o cargo ou procure pelo nome no quadro acima. A lista aparece depois, em ordem alfabética.
+              Escolha o partido, o cargo ou procure pelo nome nos campos “Quem você procura?”. A lista aparece depois, em ordem alfabética.
             </p>
             <Marcados guardadas={marcacoes.guardadas} pessoas={marcacoes.pessoas} sobrando={marcacoes.sobrando} />
           </>

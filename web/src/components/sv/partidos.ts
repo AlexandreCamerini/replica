@@ -23,3 +23,14 @@ export function opcoesDePartido(lista: readonly PartidoOpcao[]): PartidoOpcao[] 
 
 /** "PT (Partido dos Trabalhadores)"; só a sigla quando o nome é igual a ela ou falta. */
 export const rotuloPartido = (p: PartidoOpcao) => (p.name && p.name !== p.acronym ? `${p.acronym} (${p.name})` : p.acronym);
+
+/**
+ * Por que o partido pedido no endereço não foi aplicado: a lista de partidos não pôde ser lida, ou o id não está nela
+ * (link antigo de partido que não tem mais ninguém no cargo). Só para pedido de forma válida: valor fora do padrão ou
+ * repetido é ignorado sem aviso, como antes. Sem isso o filtro pedido sumiria em silêncio.
+ */
+export function partidoNaoAplicado(raw: unknown, lista: readonly PartidoOpcao[] | null): "sem-lista" | "fora-da-lista" | null {
+  if (typeof raw !== "string" || !ID.test(raw)) return null;
+  if (!lista) return "sem-lista";
+  return lista.some((p) => p.id === raw) ? null : "fora-da-lista";
+}

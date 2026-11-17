@@ -9,7 +9,7 @@ import { FALHOU_LEITURA } from "@/components/sv/estados";
 import { fmtInt } from "@/components/sv/fmt";
 import { FOLLOW_COOKIE, parseFollows } from "@/components/sv/follow-shared";
 import { contarMarcados } from "@/components/sv/marcados";
-import { escolherPartido, opcoesDePartido, rotuloPartido } from "@/components/sv/partidos";
+import { escolherPartido, opcoesDePartido, partidoNaoAplicado, rotuloPartido } from "@/components/sv/partidos";
 import { ListaPessoas, Marcados } from "@/components/sv/pessoas-lista";
 import { COOKIE_TEXTO, readPrefs, ufOptions, type Prefs } from "@/components/sv/prefs";
 import { lerOuFalhar, simulacao } from "@/components/sv/simular";
@@ -148,6 +148,7 @@ async function Passo2({ prefs, marcados, sp, erro, falhar }: { prefs: Prefs; mar
   // O estado guardado só estreita: sem filtro, a tela diz quantas pessoas há e pede o filtro, sem despejar a lista.
   const partidos = partidosLidos ? opcoesDePartido(partidosLidos) : null;
   const partido = escolherPartido(sp.partido, partidos);
+  const naoAplicado = partidoNaoAplicado(sp.partido, partidos);
   const filtrou = !!(q || office || partido);
   const page = await data.listPeople({ q: q || undefined, office, party: partido?.id, uf: uf?.sigla, cursor: filtrou ? pagina : undefined, limit: filtrou ? POR_PAGINA : 1 }).catch(() => null);
   const next = new URLSearchParams({ passo: "2" });
@@ -178,7 +179,7 @@ async function Passo2({ prefs, marcados, sp, erro, falhar }: { prefs: Prefs; mar
       >
         {!uf &&
           (prefs.ufFalhou ? (
-            <Lacuna motivo="A lista abaixo é do país inteiro.">Não conseguimos ler o estado guardado agora.</Lacuna>
+            <Lacuna motivo="Sem o estado, a lista é do país inteiro.">Não conseguimos ler o estado guardado agora.</Lacuna>
           ) : (
             <p className="sv-t">
               Sem estado escolhido, a lista é do país inteiro.{" "}
@@ -217,6 +218,11 @@ async function Passo2({ prefs, marcados, sp, erro, falhar }: { prefs: Prefs; mar
         </form>
         {(!offices || !partidos) && (
           <Lacuna motivo="O filtro fica sem essas opções até a leitura voltar.">Não conseguimos ler a lista de {!offices && !partidos ? "partidos e de cargos" : !partidos ? "partidos" : "cargos"} agora.</Lacuna>
+        )}
+        {naoAplicado && (
+          <Lacuna motivo={naoAplicado === "sem-lista" ? "A lista de partidos não pôde ser lida agora." : "A lista de partidos vem de quem está no cargo hoje."}>
+            {naoAplicado === "sem-lista" ? "Não conseguimos aplicar o partido pedido no endereço." : "O partido pedido no endereço não está na lista de partidos de hoje."}
+          </Lacuna>
         )}
         {filtrou && (
           <Link className="sv-lk" href={PASSO_2}>

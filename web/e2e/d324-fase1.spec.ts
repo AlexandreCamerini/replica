@@ -573,10 +573,12 @@ test.describe("6. começo em dois passos", () => {
     await expect(page.getByRole("heading", { name: "Quem está no cargo em São Paulo, em ordem alfabética?" })).toBeVisible();
     await expect(page.locator(".sv-pp > li")).toHaveCount(0);
     await expect(page.locator(".sv-filtro label").first()).toHaveText("Partido");
-    await page.locator("#cm-partido").selectOption({ index: 1 });
+    // partido fixo da demonstração com gente em SP (a primeira opção pode não ter ninguém no estado)
+    await page.locator("#cm-partido").selectOption("aur");
     await Promise.all([page.waitForLoadState("load"), page.getByRole("button", { name: "Procurar" }).click()]);
-    await expect(page).toHaveURL(/passo=2&partido=/);
+    await expect(page).toHaveURL(/passo=2&partido=aur/);
     const nomes = await page.locator(".sv-pp > li > a").allInnerTexts();
+    expect(nomes.length).toBeGreaterThan(0);
     expect(nomes).toEqual([...nomes].sort((a, b) => a.localeCompare(b, "pt-BR")));
     await expect(page.locator(".sv-cm-nav").getByRole("link", { name: /Pular este passo/ })).toBeVisible();
     const slug = (await page.locator(".sv-pp > li > a").first().getAttribute("href"))!.replace("/pessoa/", "");
