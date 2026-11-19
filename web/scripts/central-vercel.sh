@@ -9,7 +9,7 @@
 # Uso: bash web/scripts/central-vercel.sh tudo   (rode da raiz do repositório, no branch da F4)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-SCOPE="${VERCEL_SCOPE:-alexandrecamerini}"
+SCOPE="${VERCEL_SCOPE:-sementedev}"   # time onde o segueovoto-admin foi criado em 19/11/2026 (o link do deploy mostrou sementedev/segueovoto-admin)
 PROJECT="${PROJECT:-segueovoto-admin}"
 DOMINIO="admin.segueovoto.com.br"
 ROLES="${ROLES:-$HOME/.config/segueovoto/railway-roles.env}"
@@ -30,9 +30,12 @@ copia() {  # cópia isolada de web/, ligada ao projeto da central; confere o nom
   [[ -n "$COPIA" ]] && return
   COPIA="$(mktemp -d "${TMPDIR:-/tmp}/central-web.XXXXXX")"; trap 'rm -rf "$COPIA"' EXIT
   git -C "$ROOT" archive HEAD web | tar -x -C "$COPIA" --strip-components 1
-  printf '{\n  "$schema": "https://openapi.vercel.sh/vercel.json",\n  "framework": "nextjs"\n}\n' > "$COPIA/vercel.json"
+  # buildCommand: o Next 15.5 não emite o manifesto de cliente dos route handlers no build da central, e o builder da Vercel exige (scripts/manifestos-rotas-central.mjs)
+  printf '{\n  "$schema": "https://openapi.vercel.sh/vercel.json",\n  "framework": "nextjs",\n  "buildCommand": "next build && node scripts/manifestos-rotas-central.mjs"\n}\n' > "$COPIA/vercel.json"
+  [[ -f "$COPIA/scripts/manifestos-rotas-central.mjs" ]] || { echo "o commit não tem scripts/manifestos-rotas-central.mjs: atualize o checkout" >&2; exit 1; }
   [[ ! -e "$COPIA/.vercel" && -z "$(find "$COPIA" -name '.env*' -not -name '.env.example' -print -quit)" ]] || { echo "a cópia trouxe .vercel ou .env: abortado" >&2; exit 1; }
   (cd "$COPIA" && vs link --yes --project "$PROJECT" >/dev/null)
+  echo "   escopo: $SCOPE (VERCEL_SCOPE troca)"
   local nome id
   nome="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("projectName",""))' "$COPIA/.vercel/project.json")"
   id="$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("projectId",""))' "$COPIA/.vercel/project.json")"

@@ -12,6 +12,10 @@ Decisão do dono: publicar a central já contra o `civico_ensaio`, para usá-la 
 | Banco do ensaio | `db/railway/central-ensaio.sh migrar\|role\|admin\|verificar` | Migrações 0150–0158, login do `admin_central`, primeiro admin, conferência |
 | Projeto Vercel | `web/scripts/central-vercel.sh projeto\|variaveis\|deploy\|alias\|dominio\|fumaca` | Projeto `segueovoto-admin`: variáveis só de Production, deploy por CLI a partir de uma cópia isolada de `web/`, domínio e teste de fumaça |
 
+O projeto `segueovoto-admin` está no time **`sementedev`** da Vercel (criado assim em 19/11/2026; os comandos usam `--scope sementedev`, e o script aceita `VERCEL_SCOPE`). O site `replica` fica no escopo dele, que não é tocado.
+
+Build da central na Vercel: `next build && node scripts/manifestos-rotas-central.mjs` (vem no `vercel.json` que o script grava na cópia). O Next 15.5 não emite `route_client-reference-manifest.js` para os route handlers no build `.admin.*`, e o builder da Vercel exige o arquivo (falha `ENOENT … api/decisoes/route_client-reference-manifest.js` no primeiro deploy). O script cria só os que faltam, com mapeamentos vazios (route handler não renderiza componente de cliente), e falha se ainda faltar algum. Retirar quando um Next mais novo emitir o manifesto.
+
 O projeto da central **não fica ligado ao Git.** O deploy é por CLI, a partir do **commit** em que o checkout está (`git archive HEAD web`: mudança não commitada, arquivo não rastreado, `.env*` e `.vercel` não sobem). Assim um push na `main` não publica a central, e o ajuste de host não precisa de merge para chegar à Production dela.
 
 O preço disso: a central só muda quando alguém roda `deploy`. Ligar o Git depois exige dois passos:
@@ -108,7 +112,7 @@ A trava (`hostDeRequisicaoPermitido`), a origem do CSRF (`origemRecusada`) e o h
 bash web/scripts/central-vercel.sh alias      # pede o alias e a sua confirmação; depois rode deploy de novo
 ```
 
-Retirar quando o domínio resolver: `vercel env rm ADMIN_HOST_PROVISORIO production --project segueovoto-admin --scope alexandrecamerini`, seguido de `deploy`. A partir daí o alias volta a dar 404.
+Retirar quando o domínio resolver: `vercel env rm ADMIN_HOST_PROVISORIO production --project segueovoto-admin --scope sementedev`, seguido de `deploy`. A partir daí o alias volta a dar 404.
 
 ## 5. Domínio
 
@@ -166,7 +170,7 @@ Depois do corte (runbook-railway.md §7), com o `civico` já restaurado e o site
 4. `ADMIN_DATABASE_URL` no `segueovoto-admin`: a mesma URI com `/civico` no lugar de `/civico_ensaio`. A senha é a mesma, porque o role é do cluster.
 
    ```bash
-   grep '^admin_central_URL=' ~/.config/segueovoto/railway-roles.env | cut -d= -f2- | sed 's#/civico_ensaio?#/civico?#' | vercel env add ADMIN_DATABASE_URL --project segueovoto-admin --environment production --sensitive --force --yes --scope alexandrecamerini
+   grep '^admin_central_URL=' ~/.config/segueovoto/railway-roles.env | cut -d= -f2- | sed 's#/civico_ensaio?#/civico?#' | vercel env add ADMIN_DATABASE_URL --project segueovoto-admin --environment production --sensitive --force --yes --scope sementedev
    ```
 
    Depois, `bash web/scripts/central-vercel.sh deploy`. O `variaveis` recusa URI fora do `civico_ensaio`, de propósito. No corte, use o comando acima.
@@ -176,7 +180,7 @@ Volta (rollback): reponha `ADMIN_DATABASE_URL` com `/civico_ensaio` e rode `depl
 
 ## 8. Reverter a F4 inteira
 
-- **Central fora do ar já:** `vercel env rm SESSION_SECRET production --project segueovoto-admin --scope alexandrecamerini` e `deploy`. Sem o segredo, `decidirAcesso` fecha a central e tudo responde 404. **Não** remova `ADMIN_CENTRAL`: sem ela o build vira o do site, e uma cópia do site público subiria no host da central. Definitivo: apague o projeto no painel (Settings, Delete). O projeto `replica` não é tocado em nenhum dos casos.
+- **Central fora do ar já:** `vercel env rm SESSION_SECRET production --project segueovoto-admin --scope sementedev` e `deploy`. Sem o segredo, `decidirAcesso` fecha a central e tudo responde 404. **Não** remova `ADMIN_CENTRAL`: sem ela o build vira o do site, e uma cópia do site público subiria no host da central. Definitivo: apague o projeto no painel (Settings, Delete). O projeto `replica` não é tocado em nenhum dos casos.
 - **Banco:** `alter role admin_central nologin;` como superusuário, o que derruba o acesso em todos os databases. As tabelas ficam, porque são aditivas. Para removê-las, use o "Para desfazer" de cada migração, de `0158` até `0150`, em ordem inversa, e apague as linhas de `schema_migrations`.
 - **Código:** o ajuste de host é opt-in. Sem a variável, nada muda. Reverter o commit desfaz tudo.
 
