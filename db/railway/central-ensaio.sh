@@ -69,7 +69,7 @@ etapa_migrar() {
   echo "== migrar: 0150..0158 no $DB como civico_etl"
   local url; url="$(url_etl)"; confere "$url" civico_etl
   # pré-condições: role admin_central já existe (bootstrap) e é do Segue o Voto; login (0143) e 0144 aplicadas
-  [[ "$(psql "$url" -X -At -c "select coalesce(shobj_description(oid,'pg_authid'),'') || '|' || rolsuper from pg_roles where rolname = 'admin_central'")" == "segueovoto|f" ]] \
+  [[ "$(psql "$url" -X -At -c "select coalesce(shobj_description(oid,'pg_authid'),'') || '|' || rolsuper::text from pg_roles where rolname = 'admin_central'")" == "segueovoto|false" ]] \
     || { echo "   admin_central ausente, sem a marca segueovoto ou superusuário: rode o bootstrap.sql" >&2; exit 1; }
   local pend; pend="$(comm -23 <(ls "$ROOT/db/migrations" | sort) <(psql "$url" -X -At -c "select filename from schema_migrations" | sort) | tr '\n' ' ' | sed 's/ $//')"
   echo "   pendentes: ${pend:-nenhuma}"
@@ -85,7 +85,7 @@ etapa_migrar() {
 etapa_role() {
   echo "== role: admin_central com LOGIN no cluster (connection limit 5) e timeouts no $DB"
   local url; url="$(url_super)"; confere "$url" superusuario
-  [[ "$(psql "$url" -X -At -c "select coalesce(shobj_description(oid,'pg_authid'),'') || '|' || rolsuper || '|' || rolcreaterole || rolcreatedb || rolreplication || rolbypassrls from pg_roles where rolname = 'admin_central'")" == "segueovoto|f|ffff" ]] \
+  [[ "$(psql "$url" -X -At -c "select coalesce(shobj_description(oid,'pg_authid'),'') || '|' || rolsuper::text || '|' || (rolcreaterole or rolcreatedb or rolreplication or rolbypassrls)::text from pg_roles where rolname = 'admin_central'")" == "segueovoto|false|false" ]] \
     || { echo "   admin_central não está no estado esperado (marca segueovoto, sem atributos): nada alterado" >&2; exit 1; }
   [[ "$(psql "$url" -X -At -c "select count(*) from pg_auth_members where member = 'admin_central'::regrole")" == 0 ]] \
     || { echo "   admin_central é membro de outro role (herdaria privilégios): nada alterado" >&2; exit 1; }
