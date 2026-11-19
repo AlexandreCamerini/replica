@@ -26,6 +26,23 @@ export const HOSTS_LOCAIS: ReadonlySet<string> = new Set(["localhost", "127.0.0.
 export const HOST_CENTRAL_PRODUCAO = "admin.segueovoto.com.br";
 export const SSLMODES_ACEITOS: readonly string[] = ["require", "verify-ca", "verify-full"];
 
+/**
+ * Host PROVISÓRIO da central em produção (F4, DECISIONS.md D-F4-1), enquanto o DNS de admin.segueovoto.com.br não resolve. Opt-in por variável do projeto da central:
+ * `ADMIN_HOST_PROVISORIO` = UM host exato, minúsculo, da forma `<nome>.vercel.app` (rótulo único, sem porta, sem ponto final). Qualquer outro valor é IGNORADO (a central segue só no
+ * host oficial). Só vale no modo produção, e soma ao host oficial (nunca o substitui). Risco aceito: o alias é público e adivinhável; a barreira passa a ser o login (e-mail, TOTP,
+ * `adm_admins`). As URLs por deploy (`<proj>-<hash>-<time>.vercel.app`) não passam, porque a comparação é exata. Retirar a variável quando o domínio resolver.
+ */
+export const ALIAS_PROVISORIO_VALIDO = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.vercel\.app$/;
+export function hostProvisorio(env: Record<string, string | undefined>): string | null {
+  const v = env.ADMIN_HOST_PROVISORIO;
+  return typeof v === "string" && ALIAS_PROVISORIO_VALIDO.test(v) ? v : null;
+}
+/** Hosts aceitos pela central em produção: o oficial e, se houver, o provisório. Fonte ÚNICA para a trava de Host, a origem do CSRF e o hostname do Turnstile. */
+export function hostsDaCentralProducao(env: Record<string, string | undefined> = process.env): readonly string[] {
+  const p = hostProvisorio(env);
+  return p === null ? [HOST_CENTRAL_PRODUCAO] : [HOST_CENTRAL_PRODUCAO, p];
+}
+
 type UrlBanco = { ok: true; host: string; sslmodes: string[] } | { ok: false; motivo: string };
 
 /** Leitura comum da URL do banco nos dois modos: formato, caracteres, protocolo, vários hosts, query de host. O host devolvido é o do driver, conferido contra o da URL. */
@@ -97,11 +114,11 @@ export function hostDeRequisicaoLocal(host: string | null | undefined): boolean 
  * O cabeçalho Host da requisição é o da central neste modo? Local: `localhost`, `127.0.0.1`, `[::1]`, com ou sem porta. Produção: exatamente HOST_CENTRAL_PRODUCAO,
  * sem porta ou com 443, qualquer caixa, sem ponto final. Modo nulo (central fechada) = não. Barra DNS rebinding e o alias *.vercel.app.
  */
-export function hostDeRequisicaoPermitido(host: string | null | undefined, modo: ModoCentral | null): boolean {
+export function hostDeRequisicaoPermitido(host: string | null | undefined, modo: ModoCentral | null, env: Record<string, string | undefined> = process.env): boolean {
   if (modo === "local") return hostDeRequisicaoLocal(host);
   if (modo !== "producao" || host === null || host === undefined) return false;
   const h = host.trim().toLowerCase();
-  return h === HOST_CENTRAL_PRODUCAO || h === `${HOST_CENTRAL_PRODUCAO}:443`;
+  return hostsDaCentralProducao(env).some((p) => h === p || h === `${p}:443`);
 }
 
 export type EntradaCsrf = {
@@ -112,6 +129,8 @@ export type EntradaCsrf = {
   contentType: string | null;
   /** Falso só nas server actions das páginas de entrada (o corpo delas é multipart, e o CSRF do próprio Next já as cobre); padrão: verdadeiro. */
   exigirJson?: boolean;
+  /** Ambiente de onde sai o host provisório (padrão: process.env). */
+  env?: Record<string, string | undefined>;
 };
 
 /**
@@ -120,7 +139,8 @@ export type EntradaCsrf = {
  * (porta inclusive: Origin com outra porta é outra origem); produção = https no HOST_CENTRAL_PRODUCAO (sem porta ou 443).
  */
 export function origemRecusada(e: EntradaCsrf): boolean {
-  if (!hostDeRequisicaoPermitido(e.host, e.modo)) return true;
+  const env = e.env ?? process.env;
+  if (!hostDeRequisicaoPermitido(e.host, e.modo, env)) return true;
   if (e.secFetchSite === null || e.secFetchSite.trim().toLowerCase() !== "same-origin") return true;
   if (e.origin === null) return true;
   let o: URL;
@@ -131,7 +151,9 @@ export function origemRecusada(e: EntradaCsrf): boolean {
   }
   if (o.username !== "" || o.password !== "" || o.pathname !== "/" || o.search !== "" || o.hash !== "") return true;
   if (e.modo === "producao") {
-    if (o.protocol !== "https:" || (o.host !== HOST_CENTRAL_PRODUCAO && o.host !== `${HOST_CENTRAL_PRODUCAO}:443`)) return true;
+    // a Origin tem de ser a MESMA origem do Host da requisição (um host aceito não serve de origem para o outro)
+    const hostReq = (e.host ?? "").trim().toLowerCase().replace(/:443$/, "");
+    if (o.protocol !== "https:" || o.host !== hostReq || !hostsDaCentralProducao(env).includes(o.host)) return true;
     if (o.port !== "") return true; // o WHATWG URL já tira a 443 padrão; qualquer porta que sobre é outra origem
   } else if (o.protocol !== "http:" || o.host.toLowerCase() !== (e.host ?? "").trim().toLowerCase()) return true;
   return e.exigirJson === false ? false : !(e.contentType ?? "").toLowerCase().startsWith("application/json");

@@ -1,5 +1,5 @@
 import "server-only";
-import { HOST_CENTRAL_PRODUCAO } from "./guarda-regra.ts";
+import { hostsDaCentralProducao } from "./guarda-regra.ts";
 
 // As DUAS saídas de rede da central (D335), e só elas: o e-mail do código de entrada (API HTTP do Resend) e a conferência do Turnstile (Cloudflare).
 // Antes da D335 quem fazia as duas era o Supabase Auth; com o login próprio, é o servidor da central. Nenhum outro arquivo da central fala para fora
@@ -37,14 +37,14 @@ export async function enviarCodigoPorEmail(para: string, codigo: string): Promis
   }
 }
 
-/** Confere o token do Turnstile (uso único). Falha FECHADA: sem chave, sem token, erro de rede, prazo de 5 s ou token resolvido em OUTRO host (um token do site público não vale na central) = `false`. */
+/** Confere o token do Turnstile (uso único). Falha FECHADA: sem chave, sem token, erro de rede, prazo de 5 s ou token resolvido em OUTRO host (um token do site público não vale na central; aceitos: o host oficial e o provisório, se houver) = `false`. */
 export async function captchaOk(token: string): Promise<boolean> {
   const segredo = process.env.TURNSTILE_SECRET_KEY;
   if (!segredo || token === "") return false;
   try {
     const r = await fetch(URL_TURNSTILE, { method: "POST", body: new URLSearchParams({ secret: segredo, response: token }), signal: AbortSignal.timeout(5000) });
     const j = (await r.json()) as { success?: boolean; hostname?: string };
-    return j.success === true && j.hostname === HOST_CENTRAL_PRODUCAO;
+    return j.success === true && typeof j.hostname === "string" && hostsDaCentralProducao(process.env).includes(j.hostname);
   } catch {
     return false;
   }

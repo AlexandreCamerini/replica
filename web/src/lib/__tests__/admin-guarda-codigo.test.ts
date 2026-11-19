@@ -187,7 +187,7 @@ test("nenhum arquivo do grupo nem de lib/admin faz requisição para fora, excet
   assert.match(src, /^import "server-only";/);
   assert.deepEqual([...src.matchAll(/https?:\/\/[^"'`\s]+/g)].map((m) => m[0]).sort(), ["https://api.resend.com/emails", "https://challenges.cloudflare.com/turnstile/v0/siteverify"]);
   assert.deepEqual([...src.matchAll(/\bfetch\s*\(\s*([^,)]*)/g)].map((m) => m[1].trim()).sort(), ["URL_RESEND", "URL_TURNSTILE"]);
-  assert.deepEqual([...src.matchAll(/^import .*$/gm)].map((m) => m[0]), ['import "server-only";', 'import { HOST_CENTRAL_PRODUCAO } from "./guarda-regra.ts";'], "provedores.ts só importa a constante do host: nem banco, nem sessão, nem cookie");
+  assert.deepEqual([...src.matchAll(/^import .*$/gm)].map((m) => m[0]), ['import "server-only";', 'import { hostsDaCentralProducao } from "./guarda-regra.ts";'], "provedores.ts só importa a lista de hosts da central: nem banco, nem sessão, nem cookie");
   // quem pode chamar a saída: só a entrada (captcha) e a ligação do login (e-mail)
   for (const f of codigo) {
     if (/from "(?:\.\/|@\/lib\/admin\/)provedores(?:\.ts)?"/.test(semComentarios(ler(f)))) assert.ok(["entrada.ts", "login.ts"].some((n) => f === join(LIB, n)), `${rel(f)} importa provedores.ts`);
