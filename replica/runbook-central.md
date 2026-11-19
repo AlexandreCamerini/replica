@@ -12,7 +12,7 @@ Decisão do dono: publicar a central já contra o `civico_ensaio`, para usá-la 
 | Banco do ensaio | `db/railway/central-ensaio.sh migrar\|role\|admin\|verificar` | Migrações 0150–0158, login do `admin_central`, primeiro admin, conferência |
 | Projeto Vercel | `web/scripts/central-vercel.sh projeto\|variaveis\|deploy\|alias\|dominio\|fumaca` | Projeto `segueovoto-admin`: variáveis só de Production, deploy por CLI a partir de uma cópia isolada de `web/`, domínio e teste de fumaça |
 
-O projeto da central **não fica ligado ao Git.** O deploy é por CLI, a partir do checkout do branch da F4. Assim um push na `main` não publica a central, e o ajuste de host não precisa de merge para chegar à Production dela.
+O projeto da central **não fica ligado ao Git.** O deploy é por CLI, a partir do **commit** em que o checkout está (`git archive HEAD web`: mudança não commitada, arquivo não rastreado, `.env*` e `.vercel` não sobem). Assim um push na `main` não publica a central, e o ajuste de host não precisa de merge para chegar à Production dela.
 
 O preço disso: a central só muda quando alguém roda `deploy`. Ligar o Git depois exige dois passos:
 - configurar Root Directory = `web` e `ADMIN_CENTRAL=producao` no painel;
@@ -48,14 +48,16 @@ Aceite do §2 (saída do `verificar`):
 - **total 0** em "dono diferente de `civico_etl`";
 - 16 tabelas da central;
 - `admin_central` com `rolcanlogin=t`, `rolconnlimit=5`, nenhum atributo especial e marca `segueovoto`;
-- escrita do `admin_central` só nestes pontos:
+- `admin_central` membro de nenhum role;
+- nenhuma função SECURITY DEFINER executável, ou só as que você conferir uma a uma;
+- escrita efetiva do `admin_central` (inclusive por PUBLIC e por coluna) só nestes pontos:
   - `INSERT` em `adm_pedidos` e `adm_pedidos_decisao`;
   - `INSERT,UPDATE` em `login.central_codigos` e `login.central_fatores`;
 - o seu e-mail ativo em `adm_admins`.
 
 Se as pendentes não forem as nove, o script para. Se aparecer a `0144` (ou qualquer migração anterior), a cópia do ensaio veio de um Supabase sem ela. Nesse caso decida antes de seguir: aplicar a `0144` no ensaio é inofensivo, mas é outra mudança.
 
-`admin_central` é role **do cluster**. Com LOGIN, a mesma senha também abre o `civico`, assim que esse database existir com o bootstrap. Lá ela só tem CONNECT e os grants que as migrações derem. É por isso que, no corte, basta trocar o database da URL (§7). Nos databases das outras apps (`mydata`, `casacheia`) ele conecta se elas mantêm o CONNECT padrão de PUBLIC: o `bootstrap.sql` só revoga esse CONNECT no database do Segue o Voto. Lá ele não lê nada que não esteja concedido a PUBLIC. É a mesma situação de `web_reader` e `web_writer` hoje. Conferir com o dono do cluster se vale revogar o CONNECT de PUBLIC nesses databases.
+`admin_central` é role **do cluster**. Com LOGIN, a mesma senha também abre o `civico`, assim que esse database existir com o bootstrap. Lá ela só tem CONNECT e os grants que as migrações derem. É por isso que, no corte, basta trocar o database da URL (§7). Nos outros databases do cluster (`postgres`, `railway`, `mydata`, `casacheia`), ele conecta se eles mantêm o CONNECT e o TEMP padrão de PUBLIC: o `bootstrap.sql` só revoga esses privilégios no database do Segue o Voto. Lá ele pode criar tabela temporária. Se um database veio de um dump anterior ao PG 15 com CREATE de PUBLIC em `public`, ele pode até criar objetos. Não lê nada que não esteja concedido a PUBLIC. É a mesma situação de `web_reader`, `web_writer` e `civico_etl` hoje. A etapa `role` lista esses databases e pede confirmação antes do LOGIN. O certo é o dono do cluster rodar, em cada um, `revoke connect, temporary on database <db> from public` e conceder aos roles daquela app.
 
 ## 3. Vercel: projeto `segueovoto-admin`
 
@@ -87,7 +89,7 @@ Variáveis do projeto da central (**só Production**; nenhuma variável do site,
 
 Fora da lista, de propósito: `DATABASE_URL`, `DATABASE_WRITE_URL`, `DATA_SOURCE`, `NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_SERVICE_ROLE_KEY`, `REVALIDATE_SECRET`, `CRON_SECRET`, `SITE_URL`. A central não importa nada do site (só `@/lib/admin/*` e `@/components/admin*`).
 
-Turnstile: crie no painel da Cloudflare um widget novo para a central, com os hostnames `admin.segueovoto.com.br` e o alias `*.vercel.app` do projeto, se ele for usado. A conferência no servidor só aceita o token resolvido num dos hosts da central (`captchaOk`). O widget do site não serve, e a chave secreta dele é variável de Production do site. Sem `TURNSTILE_SECRET_KEY`, a central falha fechada: nenhum código é enviado, nem para admin.
+Turnstile: crie no painel da Cloudflare um widget novo para a central, com os hostnames `admin.segueovoto.com.br` e, se ele for usado, o alias EXATO do projeto (ex.: `segueovoto-admin.vercel.app`). O Turnstile não aceita curinga, e cadastrar `vercel.app` abriria o widget para qualquer subdomínio. A conferência no servidor só aceita o token resolvido num dos hosts da central (`captchaOk`). O widget do site não serve, e a chave secreta dele é variável de Production do site. Sem `TURNSTILE_SECRET_KEY`, a central falha fechada: nenhum código é enviado, nem para admin.
 
 Deployment Protection: deixe em Standard. Ela protege as URLs por deploy, não o alias de produção. Confirme com a etapa `fumaca`, sem deduzir.
 
@@ -100,7 +102,7 @@ A trava (`hostDeRequisicaoPermitido`), a origem do CSRF (`origemRecusada`) e o h
 - só vale no modo produção, e a Origin tem de ser a mesma do Host da requisição;
 - as URLs por deploy (`<proj>-<hash>-<time>.vercel.app`) não passam.
 
-**Risco aceito ao ligar:** o alias é público e adivinhável. A barreira passa a ser só o login: e-mail ativo em `adm_admins`, código de 6 dígitos com Turnstile e TOTP. Quem não for admin continua recebendo 404 em tudo. O cookie é `__Host-`, host-only, então a sessão de um host não vale no outro.
+**Risco aceito ao ligar:** o alias é público e adivinhável. A barreira passa a ser só o login: e-mail ativo em `adm_admins`, código de 6 dígitos com Turnstile e TOTP. Quem não for admin continua recebendo 404 em tudo. O cookie de sessão é `__Secure-adm-sessao` (Secure, `path=/admin`, sem `Domain`, portanto host-only), então a sessão de um host não vale no outro.
 
 ```bash
 bash web/scripts/central-vercel.sh alias      # pede o alias e a sua confirmação; depois rode deploy de novo
@@ -120,7 +122,7 @@ O DNS de `segueovoto.com.br` está no registro.br, que hoje não está editável
 
 1. Abra `https://<alias ou admin.segueovoto.com.br>/admin/entrar`, informe o e-mail cadastrado e resolva o Turnstile.
 2. Digite o código que chega por e-mail. Com `onboarding@resend.dev`, o Resend **só entrega ao e-mail dono da conta Resend**. Isso não serve para produção. Para outro admin, verifique o domínio no Resend e troque `AUTH_EMAIL_FROM`.
-3. Cadastre o TOTP: leia o QR e confirme com um código do app. A sessão passa ao nível 2 e a central abre.
+3. Cadastre o TOTP: a central mostra o segredo em texto e um link `otpauth:` (não há QR, porque a CSP não permite `data:`). Adicione-o ao app autenticador e confirme com um código do app. A sessão passa ao nível 2 e a central abre.
 4. Confira:
    - home com o mapa e as contagens do `civico_ensaio`;
    - `/admin/fila`;
@@ -152,9 +154,9 @@ delete from login.central_fatores where email = '…';
 
 Depois do corte (runbook-railway.md §7), com o `civico` já restaurado e o site no ar:
 
-1. `0150`–`0158` no `civico`: `bash etl/deploy/prod-migrate.sh` com a URI do `civico_etl` no `civico`. Ele roda com `SET ROLE civico_etl`. Antes, liste as pendentes: têm de ser exatamente essas nove.
-2. Primeiro admin no `civico`: o mesmo `insert into adm_admins …` da etapa `admin`, como `civico_etl`.
-3. Timeouts do role no database novo, como superusuário:
+1. `0150`–`0158` no `civico`: `bash db/railway/central-ensaio.sh --db civico migrar`. Pede o nome digitado, usa a URI do `civico_etl` com o caminho trocado para `/civico`, confere `current_database()` e a marca, e recusa pendentes diferentes das nove. Não use o `prod-migrate.sh`: ele põe a senha em argv e não confere o database.
+2. Primeiro admin no `civico`: `bash db/railway/central-ensaio.sh --db civico admin`, depois `--db civico verificar`.
+3. Timeouts do role no database novo: `bash db/railway/central-ensaio.sh --db civico role` (responda "não" para gerar senha nova: o LOGIN e o limite são reaplicados). Equivale, como superusuário, a:
 
    ```sql
    alter role admin_central in database civico set statement_timeout = '20s';

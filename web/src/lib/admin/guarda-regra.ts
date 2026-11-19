@@ -22,7 +22,7 @@ export type ModoCentral = "local" | "producao";
 export type DecisaoAcesso = { liberada: boolean; motivo: string; modo: ModoCentral | null };
 
 export const HOSTS_LOCAIS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "::1"]);
-/** Host público da central em produção. Constante no código, não em variável: o alias *.vercel.app do projeto não pode abrir a central. */
+/** Host público da central em produção. Constante no código: o alias *.vercel.app do projeto só abre a central com ADMIN_HOST_PROVISORIO explícito (ver abaixo). */
 export const HOST_CENTRAL_PRODUCAO = "admin.segueovoto.com.br";
 export const SSLMODES_ACEITOS: readonly string[] = ["require", "verify-ca", "verify-full"];
 
@@ -112,7 +112,7 @@ export function hostDeRequisicaoLocal(host: string | null | undefined): boolean 
 
 /**
  * O cabeçalho Host da requisição é o da central neste modo? Local: `localhost`, `127.0.0.1`, `[::1]`, com ou sem porta. Produção: exatamente HOST_CENTRAL_PRODUCAO,
- * sem porta ou com 443, qualquer caixa, sem ponto final. Modo nulo (central fechada) = não. Barra DNS rebinding e o alias *.vercel.app.
+ * sem porta ou com 443, qualquer caixa, sem ponto final (e o host provisório, se ADMIN_HOST_PROVISORIO for válido). Modo nulo (central fechada) = não. Barra DNS rebinding e qualquer *.vercel.app não declarado.
  */
 export function hostDeRequisicaoPermitido(host: string | null | undefined, modo: ModoCentral | null, env: Record<string, string | undefined> = process.env): boolean {
   if (modo === "local") return hostDeRequisicaoLocal(host);

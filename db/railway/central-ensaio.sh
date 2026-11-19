@@ -6,10 +6,17 @@
 #   verificar -> só leitura: migrações, donos, tabelas, privilégios do admin_central, admins.
 # Toda etapa confere current_database() = civico_ensaio e o current_user esperado ANTES de escrever, imprime os dois e grava o horário em $LOG (sem segredo).
 # Uso: bash db/railway/central-ensaio.sh migrar|role|admin|verificar|tudo
+#      bash db/railway/central-ensaio.sh --db civico migrar|role|admin|verificar   (SÓ no corte, runbook-central.md §7; pede o nome digitado)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/db/railway/lib-uri.sh"
-DB=civico_ensaio   # fixo de propósito: este script nunca escreve em civico, mydata, casacheia, postgres nem railway
+DB=civico_ensaio   # padrão; o único outro aceito é civico (corte). Nunca mydata, casacheia, postgres nem railway.
+if [[ "${1:-}" == --db ]]; then DB="${2:-}"; shift 2; fi
+case "$DB" in
+  civico_ensaio) ;;
+  civico) [[ -t 0 ]] && read -r -p "Database do CORTE (civico). Digite civico para confirmar: " c && [[ "$c" == civico ]] || { echo "não confirmado" >&2; exit 1; } ;;
+  *) echo "--db só aceita civico_ensaio ou civico" >&2; exit 2 ;;
+esac
 ETAPA="${1:-}"
 ROLES="${ROLES:-$HOME/.config/segueovoto/railway-roles.env}"
 LOG="${LOG:-$HOME/.config/segueovoto/central-ensaio.log}"
@@ -47,7 +54,7 @@ url_etl() {
   [[ -r "$ROLES" ]] || { echo "falta $ROLES (configurar-dono.sh --etapa roles)" >&2; exit 1; }
   local u; u="$(grep '^civico_etl_URL=' "$ROLES" | head -1 | cut -d= -f2-)"
   [[ -n "$u" ]] || { echo "civico_etl_URL ausente em $ROLES" >&2; exit 1; }
-  prepara "$u"
+  prepara "$(uri setdb "$u" "$DB")"
 }
 url_super() {
   command -v railway >/dev/null || { echo "falta o cliente railway (railway login && railway link)" >&2; exit 1; }
@@ -69,7 +76,7 @@ etapa_migrar() {
   if [[ -z "$pend" ]]; then echo "   nada a aplicar"; return; fi
   [[ "$pend" == "$ESPERADAS" ]] || { echo "   as pendentes não são exatamente 0150..0158: pare e decida (runbook-central.md §2). Nada aplicado." >&2; exit 1; }
   echo "   Antes: confirme que nenhum railway-copy.sh --refazer está rodando ou previsto no $DB (ele apaga tudo isto)."
-  ask_yes "Aplicar as nove agora?" || { echo "   nada aplicado"; return; }
+  ask_yes "Aplicar as nove agora?" || { echo "   nada aplicado"; [[ "$ETAPA" == tudo ]] && exit 1; return; }
   registra "migrar: início ($DB, civico_etl)"
   PGOPTIONS="${PGOPTIONS:-} -c role=civico_etl" DATABASE_URL="$url" MIGRATE_ATE=0158 "$ROOT/db/migrate.sh"
   registra "migrar: fim; $(psql "$url" -X -At -c "select string_agg(filename || '@' || to_char(applied_at at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), ' ' order by filename) from schema_migrations where filename >= '0150'")"
@@ -80,14 +87,29 @@ etapa_role() {
   local url; url="$(url_super)"; confere "$url" superusuario
   [[ "$(psql "$url" -X -At -c "select coalesce(shobj_description(oid,'pg_authid'),'') || '|' || rolsuper || '|' || rolcreaterole || rolcreatedb || rolreplication || rolbypassrls from pg_roles where rolname = 'admin_central'")" == "segueovoto|f|ffff" ]] \
     || { echo "   admin_central não está no estado esperado (marca segueovoto, sem atributos): nada alterado" >&2; exit 1; }
-  if grep -q '^admin_central_URL=' "$ROLES" 2>/dev/null && ! ask_yes "   admin_central já tem senha guardada. Gerar outra (invalida a da Vercel)?"; then
-    echo "   senha mantida"
+  [[ "$(psql "$url" -X -At -c "select count(*) from pg_auth_members where member = 'admin_central'::regrole")" == 0 ]] \
+    || { echo "   admin_central é membro de outro role (herdaria privilégios): nada alterado" >&2; exit 1; }
+  # LOGIN vale para o CLUSTER: mostre em que outros databases ele conectaria (CONNECT de PUBLIC) e com TEMP/CREATE em public
+  local fora; fora="$(psql "$url" -X -At -c "select string_agg(datname || case when has_database_privilege('admin_central', datname, 'TEMP') then '(TEMP)' else '' end, ' ') from pg_database where datallowconn and datname not in ('civico_ensaio','civico','template0','template1') and has_database_privilege('admin_central', datname, 'CONNECT')")"
+  if [[ -n "$fora" ]]; then
+    echo "   ATENÇÃO: com LOGIN, admin_central conectaria também em: $fora (CONNECT/TEMP de PUBLIC desses databases)."
+    echo "   Antes, combine com o dono do cluster: revoke connect, temporary on database <db> from public (e grant aos roles daquela app)."
+    ask_yes "   Seguir mesmo assim?" || { echo "   nada alterado"; exit 1; }
+    registra "role: aviso aceito, CONNECT de PUBLIC em: $fora"
+  fi
+  local guardada=0; grep -q '^admin_central_URL=' "$ROLES" 2>/dev/null && guardada=1
+  if [[ $guardada == 1 ]] && ! ask_yes "   admin_central já tem senha guardada. Gerar outra (invalida a da Vercel)?"; then
+    psql "$url" -X -v ON_ERROR_STOP=1 -q -c "alter role admin_central login connection limit 5"
+    echo "   senha mantida; LOGIN e connection limit reaplicados"
   else
     local pw host port; pw="$(openssl rand -hex 24)"
     host="$(uri host "$url")"; port="$(uri key "$url")"; port="${port#*:}"; port="${port%%/*}"
-    printf "alter role admin_central login password '%s' connection limit 5\n" "$pw" | psql "$url" -X -v ON_ERROR_STOP=1 -q
-    touch "$ROLES"; chmod 600 "$ROLES"; grep -v '^admin_central_URL=' "$ROLES" > "$ROLES.tmp" || true; mv "$ROLES.tmp" "$ROLES"; chmod 600 "$ROLES"
-    printf 'admin_central_URL=postgres://admin_central:%s@%s:%s/%s?sslmode=require\n' "$pw" "$host" "$port" "$DB" >> "$ROLES"
+    # grava ANTES no arquivo (se falhar, o banco não muda); a URI usa o database civico_ensaio, e o corte troca só o caminho
+    touch "$ROLES"; chmod 600 "$ROLES"; grep -v '^admin_central_URL=' "$ROLES" > "$ROLES.tmp" || true
+    printf 'admin_central_URL=postgres://admin_central:%s@%s:%s/civico_ensaio?sslmode=require\n' "$pw" "$host" "$port" >> "$ROLES.tmp"
+    chmod 600 "$ROLES.tmp"; mv "$ROLES.tmp" "$ROLES"
+    # senha por stdin, fora do log do servidor (log_statement e a linha STATEMENT de erro)
+    printf "begin;\nset local log_statement = 'none';\nset local log_min_error_statement = 'panic';\nalter role admin_central login password '%s' connection limit 5;\ncommit;\n" "$pw" | psql "$url" -X -v ON_ERROR_STOP=1 -q
     unset pw; registra "role: admin_central LOGIN, senha nova (em $ROLES), connection limit 5"
   fi
   psql "$url" -X -v ON_ERROR_STOP=1 -q <<SQL
@@ -96,7 +118,7 @@ alter role admin_central in database $DB set idle_in_transaction_session_timeout
 SQL
   registra "role: timeouts do admin_central no $DB (20s, 30s)"
   # prova com o próprio admin_central: conecta, lê, e NÃO escreve em domínio
-  local u; u="$(grep '^admin_central_URL=' "$ROLES" | head -1 | cut -d= -f2-)"; local ua; ua="$(prepara "$u")"; unset u
+  local u; u="$(grep '^admin_central_URL=' "$ROLES" | head -1 | cut -d= -f2-)"; local ua; ua="$(prepara "$(uri setdb "$u" "$DB")")"; unset u
   confere "$ua" admin_central
   psql "$ua" -X -At -c "select 'adm_admins legível: ' || count(*) from adm_admins" \
     -c "select 'insert em places: ' || has_table_privilege('public.places','insert') || ', update em adm_pedidos: ' || has_table_privilege('public.adm_pedidos','update') || ', insert em adm_pedidos: ' || has_table_privilege('public.adm_pedidos','insert')"
@@ -145,9 +167,21 @@ select count(*) as tabelas from pg_tables
     or (schemaname = 'login' and tablename in ('central_codigos','central_fatores'));
 \echo '-- admin_central: atributos'
 select rolname, rolcanlogin, rolconnlimit, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, shobj_description(oid,'pg_authid') as marca from pg_roles where rolname = 'admin_central';
-\echo '-- admin_central: escrita (esperado só insert em adm_pedidos e adm_pedidos_decisao; insert/update em login.central_*)'
-select table_schema || '.' || table_name as tabela, string_agg(privilege_type, ',' order by privilege_type) as privs
-  from information_schema.role_table_grants where grantee = 'admin_central' and privilege_type <> 'SELECT' group by 1 order by 1;
+\echo '-- admin_central: membro de outro role (esperado 0)'
+select count(*) as membro_de from pg_auth_members where member = 'admin_central'::regrole;
+\echo '-- admin_central: escrita efetiva, inclusive por PUBLIC e por coluna (esperado só adm_pedidos e adm_pedidos_decisao INSERT; login.central_* INSERT,UPDATE)'
+select n.nspname || '.' || c.relname as tabela,
+       concat_ws(',', case when has_table_privilege('admin_central', c.oid, 'INSERT') or has_any_column_privilege('admin_central', c.oid, 'INSERT') then 'INSERT' end,
+                      case when has_table_privilege('admin_central', c.oid, 'UPDATE') or has_any_column_privilege('admin_central', c.oid, 'UPDATE') then 'UPDATE' end,
+                      case when has_table_privilege('admin_central', c.oid, 'DELETE') then 'DELETE' end,
+                      case when has_table_privilege('admin_central', c.oid, 'TRUNCATE') then 'TRUNCATE' end) as privs
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname in ('public','login','auth') and c.relkind in ('r','p','v','m')
+   and (has_table_privilege('admin_central', c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE') or has_any_column_privilege('admin_central', c.oid, 'INSERT,UPDATE'))
+ order by 1;
+\echo '-- funções SECURITY DEFINER que admin_central executa em public/login/auth (conferir uma a uma)'
+select n.nspname || '.' || p.proname as funcao from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where p.prosecdef and n.nspname in ('public','login','auth') and has_function_privilege('admin_central', p.oid, 'EXECUTE') order by 1;
 \echo '-- admins'
 select email, nome, ativo, criado_em from adm_admins order by criado_em;
 SQL

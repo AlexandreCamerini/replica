@@ -96,3 +96,21 @@ Pedido: publicar a central num projeto Vercel próprio, ligada ao `civico_ensaio
 | D-F4-8 | `admin_central` | LOGIN com senha gerada (stdin, nunca em argv), `connection limit 5`, `statement_timeout` 20s e `idle_in_transaction` 30s só no `civico_ensaio` | Menor privilégio. Os grants vêm das migrações | `alter role admin_central nologin` |
 
 Pendências do dono, em ordem: §2 do runbook (banco), §3 (Vercel e Turnstile), §4 (decidir o alias), §5 (domínio), §6 (primeiro acesso e TOTP), push e PR.
+
+Revisão independente da F4 (subagente Opus): nenhum achado alto. Os médios e baixos foram todos corrigidos neste lote, sem pendência nova:
+- **M1:** o LOGIN do `admin_central` é de cluster. A etapa `role` lista os databases em que ele conectaria e pede confirmação.
+- **M2:** a senha sai do log do servidor (`log_statement` e `log_min_error_statement` locais).
+- **M3:** a conferência de privilégio passou a ser efetiva: `has_*_privilege`, membership e SECURITY DEFINER.
+- **M4:** no corte, `central-ensaio.sh --db civico` substitui o `prod-migrate.sh`.
+- **Baixos:**
+  - nome do cookie e TOTP sem QR no runbook;
+  - `env ls --environment`;
+  - `project create` e `framework: nextjs`;
+  - Turnstile com o host exato;
+  - comentários da trava;
+  - deploy só do commit (`git archive`);
+  - senha gravada antes de trocar e LOGIN reaplicado;
+  - `tudo` aborta se a migração for recusada;
+  - chave do Resend própria.
+
+Fica em aberto só a L12: se a Deployment Protection Standard deixa o alias de produção aberto. A etapa `fumaca` confere isso.
