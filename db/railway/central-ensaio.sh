@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # F4: prepara o database do ensaio (civico_ensaio, Railway) para a central de administração (replica/runbook-central.md). Interativo, idempotente, nada de segredo em argv.
-#   migrar    -> 0150..0158 como civico_etl (URI de ~/.config/segueovoto/railway-roles.env). Recusa se as pendentes não forem EXATAMENTE essas nove.
+#   migrar    -> 0150..0158 como civico_etl (URI de ~/.config/segueovoto/railway-roles.env). Aceita como pendentes EXATAMENTE essas nove, ou a 0144 + as nove
+#                (com confirmação separada para a 0144); qualquer outro conjunto é recusado.
 #   role      -> admin_central LOGIN + senha gerada + connection limit 5 + timeouts no database (precisa da URI de superusuário, lida do `railway variables`).
 #   admin     -> primeiro admin em adm_admins, como civico_etl (o dono da tabela; o admin_central só lê).
 #   verificar -> só leitura: migrações, donos, tabelas, privilégios do admin_central, admins.
@@ -74,12 +75,22 @@ etapa_migrar() {
   local pend; pend="$(comm -23 <(ls "$ROOT/db/migrations" | sort) <(psql "$url" -X -At -c "select filename from schema_migrations" | sort) | tr '\n' ' ' | sed 's/ $//')"
   echo "   pendentes: ${pend:-nenhuma}"
   if [[ -z "$pend" ]]; then echo "   nada a aplicar"; return; fi
-  [[ "$pend" == "$ESPERADAS" ]] || { echo "   as pendentes não são exatamente 0150..0158: pare e decida (runbook-central.md §2). Nada aplicado." >&2; exit 1; }
+  local com0144=0
+  if [[ "$pend" == "0144_login_codes_nonce.sql $ESPERADAS" ]]; then
+    com0144=1
+  elif [[ "$pend" != "$ESPERADAS" ]]; then
+    echo "   as pendentes não são exatamente 0150..0158 (nem 0144 + 0150..0158): pare e decida (runbook-central.md §2). Nada aplicado." >&2; exit 1
+  fi
   echo "   Antes: confirme que nenhum railway-copy.sh --refazer está rodando ou previsto no $DB (ele apaga tudo isto)."
-  ask_yes "Aplicar as nove agora?" || { echo "   nada aplicado"; [[ "$ETAPA" == tudo ]] && exit 1; return; }
-  registra "migrar: início ($DB, civico_etl)"
+  if [[ $com0144 == 1 ]]; then
+    echo "   A 0144 (login.codes.nonce_hash, D336) também está pendente: a cópia veio de um Supabase sem ela. É aditiva e é do SITE:"
+    echo "   ela também precisa ir ao Supabase antes do corte (MIGRATE_ATE=0144 bash etl/deploy/prod-migrate.sh; runbook-migracoes-producao.md, pré-voo item 1 do runbook-railway.md)."
+    ask_yes "Aplicar a 0144 no $DB (junto com as nove, na mesma execução)?" || { echo "   nada aplicado"; [[ "$ETAPA" == tudo ]] && exit 1; return; }
+  fi
+  ask_yes "Aplicar as nove (0150..0158) agora?" || { echo "   nada aplicado"; [[ "$ETAPA" == tudo ]] && exit 1; return; }
+  registra "migrar: início ($DB, civico_etl$([[ $com0144 == 1 ]] && echo ', com a 0144'))"
   PGOPTIONS="${PGOPTIONS:-} -c role=civico_etl" DATABASE_URL="$url" MIGRATE_ATE=0158 "$ROOT/db/migrate.sh"
-  registra "migrar: fim; $(psql "$url" -X -At -c "select string_agg(filename || '@' || to_char(applied_at at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), ' ' order by filename) from schema_migrations where filename >= '0150'")"
+  registra "migrar: fim; $(psql "$url" -X -At -c "select string_agg(filename || '@' || to_char(applied_at at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), ' ' order by filename) from schema_migrations where filename >= '$([[ $com0144 == 1 ]] && echo 0144 || echo 0150)'")"
 }
 
 etapa_role() {

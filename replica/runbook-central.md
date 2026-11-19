@@ -44,7 +44,7 @@ bash db/railway/central-ensaio.sh verificar   # só leitura
 ```
 
 Aceite do §2 (saída do `verificar`):
-- 9 linhas de migração, de `0150` a `0158`, com `applied_at`;
+- 9 linhas de migração, de `0150` a `0158`, com `applied_at` (mais a `0144`, se ela estava pendente);
 - **total 0** em "dono diferente de `civico_etl`";
 - 16 tabelas da central;
 - `admin_central` com `rolcanlogin=t`, `rolconnlimit=5`, nenhum atributo especial e marca `segueovoto`;
@@ -55,7 +55,7 @@ Aceite do §2 (saída do `verificar`):
   - `INSERT,UPDATE` em `login.central_codigos` e `login.central_fatores`;
 - o seu e-mail ativo em `adm_admins`.
 
-Se as pendentes não forem as nove, o script para. Se aparecer a `0144` (ou qualquer migração anterior), a cópia do ensaio veio de um Supabase sem ela. Nesse caso decida antes de seguir: aplicar a `0144` no ensaio é inofensivo, mas é outra mudança.
+O script aceita dois conjuntos de pendentes: exatamente as nove, ou a `0144` mais as nove. Qualquer outro conjunto o faz parar sem aplicar nada. A `0144` aparece quando a cópia do ensaio veio de um Supabase sem ela (D336, `login.codes.nonce_hash`). Nesse caso o script pede uma confirmação separada só para ela, e as dez entram na mesma execução. Decisão do orquestrador, em 19/11/2026: aplicar a `0144` no `civico_ensaio`. Ela é aditiva, o provedor `pg` da `main` já lê a coluna, e sem ela o login do site no ensaio não reflete o pós-corte. Ela é migração do **site**: continua obrigatória no Supabase antes do corte (`MIGRATE_ATE=0144 bash etl/deploy/prod-migrate.sh`, item 1 do pré-voo do runbook-railway.md).
 
 `admin_central` é role **do cluster**. Com LOGIN, a mesma senha também abre o `civico`, assim que esse database existir com o bootstrap. Lá ela só tem CONNECT e os grants que as migrações derem. É por isso que, no corte, basta trocar o database da URL (§7). Nos outros databases do cluster (`postgres`, `railway`, `mydata`, `casacheia`), ele conecta se eles mantêm o CONNECT e o TEMP padrão de PUBLIC: o `bootstrap.sql` só revoga esses privilégios no database do Segue o Voto. Lá ele pode criar tabela temporária. Se um database veio de um dump anterior ao PG 15 com CREATE de PUBLIC em `public`, ele pode até criar objetos. Não lê nada que não esteja concedido a PUBLIC. É a mesma situação de `web_reader`, `web_writer` e `civico_etl` hoje. A etapa `role` lista esses databases e pede confirmação antes do LOGIN. O certo é o dono do cluster rodar, em cada um, `revoke connect, temporary on database <db> from public` e conceder aos roles daquela app.
 
