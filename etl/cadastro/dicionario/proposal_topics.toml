@@ -1,0 +1,33 @@
+tabela = "proposal_topics"
+objeto = "tabela"
+descricao = "Tema do produto de uma proposição, pela regra de temas oficiais da Câmara (proposicoesTemas); cada tema oficial cai em um só tema do produto."
+
+[[coluna]]
+nome = "proposal_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Proposição (proposals.id) classificada; apagada em cascata com ela."
+
+[[coluna]]
+nome = "topic_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Tema do produto (topics.id) para o qual o tema oficial da Câmara foi mapeado (regra v1 em seed.py)."
+
+[[coluna]]
+nome = "rule_version"
+tipo_negocio = "ordem"
+nulavel = false
+regra = "Versão sequencial da regra de mapeamento (seed.py); mudar a regra gera versão nova e reprocessa a tabela."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da primeira gravação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."

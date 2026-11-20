@@ -1,0 +1,58 @@
+tabela = "activity_events"
+objeto = "tabela"
+descricao = "Linha do feed de atividade de uma pessoa: um fato público (voto, proposta, lei, gasto, discurso, mandato, patrimônio ou partido). Escritor previsto: derive.stats, ainda não implementado."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Sequencial da linha do feed (identity)."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Pessoa dona do fato (people.id); apagada em cascata junto com a pessoa."
+
+[[coluna]]
+nome = "kind"
+tipo_negocio = "categoria"
+dominio = ["discurso", "gasto", "lei", "mandato", "partido", "patrimonio", "proposta", "voto"]
+nulavel = false
+regra = "Tipo do fato (voto, proposta, lei, gasto, discurso, mandato, patrimonio ou partido), conjunto fechado pelo check constraint."
+
+[[coluna]]
+nome = "occurred_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento do fato na fonte (votação, apresentação, publicação ou lançamento); ordena o feed junto com person_id."
+
+[[coluna]]
+nome = "title"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Rótulo curto do fato para exibir no feed."
+
+[[coluna]]
+nome = "ref_table"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Nome da tabela de origem do fato; com ref_id localiza o registro que o originou."
+
+[[coluna]]
+nome = "ref_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Chave do registro de origem dentro de ref_table, em texto para aceitar qualquer tipo de chave."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi gravada pela primeira vez no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco; atualizado por trigger a cada UPDATE."

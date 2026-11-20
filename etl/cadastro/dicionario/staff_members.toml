@@ -1,0 +1,70 @@
+tabela = "staff_members"
+objeto = "tabela"
+descricao = "Servidor lotado em gabinete parlamentar, publicado pela casa (Câmara, via LAI), em snapshot que a carga seguinte substitui para o mesmo parlamentar."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha, gerada pelo banco (uuid)."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Parlamentar do cadastro (people.id) em cujo gabinete o servidor está lotado."
+
+[[coluna]]
+nome = "name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome do servidor como a casa publica (lista de funcionários da Câmara), em formato de título pelo ETL."
+
+[[coluna]]
+nome = "role"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Cargo como a casa publica, ex.: Secretário parlamentar (SP01); nulo quando a fonte não informa."
+
+[[coluna]]
+nome = "monthly_salary_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Salário mensal em centavos de real. Nulo na Câmara, que não publica salário na lista de funcionários; nunca zero no lugar de ausência."
+
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Código da moeda (ISO 4217); BRL em todas as cargas, por padrão da tabela."
+
+[[coluna]]
+nome = "as_of"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data da carga que gerou o snapshot; a equipe de hoje substitui a anterior do mesmo parlamentar."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Chave da fonte no formato camara:ponto funcional do servidor; única por servidor no banco."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi criada no banco (default now())."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha, mantido pelo trigger set_updated_at."
+
+[[coluna]]
+nome = "ingest_run_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Run de ingestão (ingest_runs.id) que gravou a linha por último (D338.4); nulo até o job passar a preencher (F1)."

@@ -1,0 +1,58 @@
+tabela = "tax_revenues"
+objeto = "tabela"
+descricao = "Arrecadação de tributos por ano, mês, UF e tributo, em centavos de real; tabela da 0001 sem carga no ETL, substituída por w4_tax_revenue."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave uuid gerada pelo banco; a unicidade vem de (year, month, uf, tax)."
+
+[[coluna]]
+nome = "year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano de referência da arrecadação; a tabela está sem carga desde a 0001 (ver descricao)."
+
+[[coluna]]
+nome = "month"
+tipo_negocio = "ordem"
+nulavel = false
+regra = "Mês de referência da arrecadação, de 1 a 12 (check da 0001)."
+
+[[coluna]]
+nome = "uf"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "Sigla da UF; nulo significa total nacional (comentário da 0001)."
+
+[[coluna]]
+nome = "tax"
+tipo_negocio = "categoria"
+nulavel = false
+regra = "Nome do tributo como a Receita o chama; sem conjunto fechado no banco."
+
+[[coluna]]
+nome = "amount_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = false
+regra = "Arrecadação em centavos de real, valor nominal sem correção pela inflação."
+
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Moeda do valor (ISO 4217, char(3)); BRL, default da 0001."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi criada no banco pela migração 0001."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha; como não há gravação do ETL, o valor é o da criação pela migração 0001."

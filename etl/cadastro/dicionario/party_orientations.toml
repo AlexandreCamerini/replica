@@ -1,0 +1,29 @@
+tabela = "party_orientations"
+objeto = "tabela"
+descricao = "Orientação declarada por partido, bloco, governo, maioria, minoria ou oposição em cada votação nominal da Câmara, a partir do CSV votacoesOrientacoes."
+[[coluna]]
+nome = "voting_event_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Votação (voting_events) à qual a orientação se refere; apagada em cascata junto com a votação."
+[[coluna]]
+nome = "actor_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Ator que orienta (orientation_actors): partido, bloco, governo, maioria, minoria ou oposição, como na fonte da Câmara."
+[[coluna]]
+nome = "orientation"
+tipo_negocio = "categoria"
+dominio = ["abstencao", "liberado", "nao", "obstrucao", "sim"]
+nulavel = false
+regra = "Orientação dada na votação, como publicada pela Câmara (votacoesOrientacoes): sim, não, abstenção, obstrução ou liberado."
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da criação da linha no banco (timestamptz, UTC)."
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da última alteração da linha pelo ETL (timestamptz, UTC)."

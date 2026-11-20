@@ -1,0 +1,71 @@
+tabela = "pauta_reads"
+objeto = "tabela"
+descricao = "Leitura da pauta de uma casa legislativa em uma janela de datas, com contagem de eventos e de falhas de carregamento."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da leitura, gerada pelo banco."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa cuja pauta foi lida."
+
+[[coluna]]
+nome = "run_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Run de ingestão que fez a leitura; nulo quando a run foi apagada."
+
+[[coluna]]
+nome = "read_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da leitura; a leitura mais recente de cada casa é a que vale para a checagem e a tela."
+
+[[coluna]]
+nome = "window_start"
+tipo_negocio = "data"
+nulavel = false
+regra = "Primeiro dia da janela de datas consultada na pauta."
+
+[[coluna]]
+nome = "window_end"
+tipo_negocio = "data"
+nulavel = false
+regra = "Último dia da janela de datas consultada na pauta."
+
+[[coluna]]
+nome = "events_total"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = false
+regra = "Total de eventos (sessões e reuniões) encontrados na janela, com ou sem pauta carregada."
+
+[[coluna]]
+nome = "events_failed"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = false
+regra = "Eventos cuja pauta não carregou após as retentativas; se maior que zero, a tela mostra 'pelo menos N'."
+
+[[coluna]]
+nome = "failed_refs"
+tipo_negocio = "estrutura"
+nulavel = false
+regra = "Ids dos eventos cuja pauta não carregou, em lista de texto; vazia quando nenhum falhou."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco."

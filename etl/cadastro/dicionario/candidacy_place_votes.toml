@@ -1,0 +1,34 @@
+tabela = "candidacy_place_votes"
+objeto = "tabela"
+descricao = "Votos nominais de uma candidatura em cada município, base de 'mais votados na sua cidade', agregados das zonas eleitorais do arquivo de votação do TSE."
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Identificador sequencial da linha (bigint gerado pelo banco)."
+[[coluna]]
+nome = "candidacy_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Candidatura (candidacies) cujos votos são detalhados por município; apagada em cascata junto com ela."
+[[coluna]]
+nome = "place_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Município (places) onde os votos foram apurados, somando as zonas eleitorais do município."
+[[coluna]]
+nome = "votes"
+tipo_negocio = "contagem"
+unidade = "votos"
+nulavel = false
+regra = "Votos nominais válidos da candidatura no município, somados das zonas (TSE, votacao_candidato_munzona); nunca negativo."
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da criação da linha no banco (timestamptz, UTC)."
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da última alteração da linha pelo ETL (timestamptz, UTC)."

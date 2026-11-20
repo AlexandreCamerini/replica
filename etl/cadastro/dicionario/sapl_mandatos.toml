@@ -1,0 +1,57 @@
+tabela = "sapl_mandatos"
+objeto = "tabela"
+descricao = "Mandato de parlamentar espelhado do SAPL de uma casa municipal, por legislatura."
+
+[[coluna]]
+nome = "house_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa do SAPL (sapl_houses) da qual o mandato foi copiado."
+
+[[coluna]]
+nome = "sapl_id"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Id do mandato no SAPL; com house_id é a chave da linha."
+
+[[coluna]]
+nome = "parlamentar_sapl_id"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Id do parlamentar no SAPL a quem o mandato pertence, dentro da mesma casa."
+
+[[coluna]]
+nome = "legislature_number"
+tipo_negocio = "ordem"
+nulavel = true
+regra = "Número da legislatura do mandato no SAPL; o ETL usa a legislatura vigente para filtrar."
+
+[[coluna]]
+nome = "started_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Início do mandato no SAPL (data_inicio_mandato)."
+
+[[coluna]]
+nome = "ended_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Fim do mandato no SAPL (data_fim_mandato); nulo enquanto vigente."
+
+[[coluna]]
+nome = "titular"
+tipo_negocio = "indicador"
+nulavel = true
+regra = "Verdadeiro para titular e falso para suplente, conforme o campo do SAPL; nulo quando a fonte não informa."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco."

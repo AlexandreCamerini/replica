@@ -1,0 +1,46 @@
+tabela = "contests"
+objeto = "tabela"
+descricao = "Disputa de um cargo em um lugar numa eleição (cargo x lugar x eleição), base das candidaturas e da apuração ao vivo."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha, gerada pelo banco (uuid)."
+
+[[coluna]]
+nome = "election_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Eleição da disputa (elections.id), carregada a partir dos candidatos registrados no TSE."
+
+[[coluna]]
+nome = "office_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Cargo disputado (offices.id), como o TSE o classifica no registro de candidaturas."
+
+[[coluna]]
+nome = "place_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Lugar da disputa (places.id): país, UF ou município, conforme o cargo. Trinca election_id, office_id e place_id é única."
+
+[[coluna]]
+nome = "seats"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = true
+regra = "Número de vagas da disputa, quando a fonte publica; nulo quando não informado, nunca zero."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi criada no banco (default now())."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha, mantido pelo trigger set_updated_at."

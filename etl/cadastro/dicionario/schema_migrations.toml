@@ -1,0 +1,21 @@
+tabela = "schema_migrations"
+objeto = "tabela"
+descricao = "Migrações SQL já aplicadas ao banco, com o hash do arquivo e o instante da aplicação; o deploy usa para aplicar só o que falta."
+
+[[coluna]]
+nome = "filename"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Nome do arquivo da migração em db/migrations; chave primária, comparada pelo db/migrate.sh e pelo deploy."
+
+[[coluna]]
+nome = "sha256"
+tipo_negocio = "hash"
+nulavel = false
+regra = "Hash SHA-256 do arquivo no momento da aplicação; db/migrate.sh compara com o arquivo atual."
+
+[[coluna]]
+nome = "applied_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a migração foi aplicada (padrão now())."

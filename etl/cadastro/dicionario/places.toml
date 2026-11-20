@@ -1,0 +1,60 @@
+tabela = "places"
+objeto = "tabela"
+descricao = "Lugar político e administrativo do país (país, região, UF ou município), com código IBGE, nome, slug, hierarquia e população, da API de Localidades do IBGE."
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Identificador do lugar (uuid gerado pelo banco)."
+[[coluna]]
+nome = "ibge_code"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "Código IBGE: 7 dígitos para município, 2 para UF, 1 para região e 'BR' para o país; único quando preenchido."
+[[coluna]]
+nome = "kind"
+tipo_negocio = "categoria"
+dominio = ["municipio", "pais", "regiao", "uf"]
+nulavel = false
+regra = "Nível do lugar: pais, regiao, uf ou municipio, conforme a API de Localidades do IBGE."
+[[coluna]]
+nome = "name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome oficial do lugar, como publicado pelo IBGE; ordenado pela collation pt_br."
+[[coluna]]
+nome = "slug"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Identificador de URL do lugar, único, derivado do nome."
+[[coluna]]
+nome = "uf"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "Sigla da UF com 2 letras; obrigatória para UF e município, nula para país e região."
+[[coluna]]
+nome = "parent_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Lugar de nível acima (município, UF, região ou país); nulo só no país."
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da criação da linha no banco (timestamptz, UTC)."
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da última alteração da linha pelo ETL (timestamptz, UTC)."
+[[coluna]]
+nome = "population"
+tipo_negocio = "contagem"
+unidade = "habitantes"
+nulavel = true
+regra = "Estimativa populacional do município do IBGE (ibge_populacao.py); nula enquanto não carregada."
+[[coluna]]
+nome = "population_year"
+tipo_negocio = "ano"
+nulavel = true
+regra = "Ano de referência da estimativa de população do município."

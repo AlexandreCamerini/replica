@@ -1,0 +1,33 @@
+tabela = "speech_topics"
+objeto = "tabela"
+descricao = "Tema atribuído a um discurso pela regra de classificação, em relação muitos para muitos entre speeches e topics. Sem escritor no repositório."
+
+[[coluna]]
+nome = "speech_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Discurso classificado (speeches). Apagado junto com o discurso (cascata)."
+
+[[coluna]]
+nome = "topic_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Tema atribuído (topics). O tema não pode ser apagado enquanto houver vínculo (restrict)."
+
+[[coluna]]
+nome = "rule_version"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Versão da regra que atribuiu o tema. Mudar a regra exige nova versão e reprocessamento, como em proposal_topics."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha."

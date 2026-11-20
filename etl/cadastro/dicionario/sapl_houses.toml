@@ -1,0 +1,127 @@
+tabela = "sapl_houses"
+objeto = "tabela"
+descricao = "Casa legislativa (câmara municipal ou assembleia) que publica seu acervo pelo SAPL do Interlegis: endereço, situação de acesso e legislatura usada pela carga."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave sequencial gerada pelo banco (identity); é a referência das tabelas sapl_* e das pendências do admin."
+
+[[coluna]]
+nome = "place_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Lugar a que a casa pertence, de places: município, ou UF no caso de assembleia; uma casa por lugar."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Órgão de legislative_bodies correspondente; nulo quando a casa ainda não foi ligada a um órgão cadastrado."
+
+[[coluna]]
+nome = "base_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Endereço raiz do SAPL da casa (https://sapl.cidade.uf.leg.br), de onde a carga lê; nulo enquanto não foi achado."
+
+[[coluna]]
+nome = "registry_url"
+tipo_negocio = "url"
+nulavel = false
+regra = "Página do registro do Interlegis em que o endereço foi achado, que é a prova do vínculo; nas assembleias, o próprio endereço do SAPL."
+
+[[coluna]]
+nome = "registry_status"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Situação de funcionamento como o Interlegis a publica no registro, por exemplo 'Funcionando', em texto livre."
+
+[[coluna]]
+nome = "status"
+tipo_negocio = "categoria"
+dominio = ["fora_do_ar", "ok", "robots_bloqueia", "sem_api", "sem_sapl_no_registro"]
+nulavel = false
+regra = "Resultado da última checagem: ok, sem_sapl_no_registro, sem_api, fora_do_ar ou robots_bloqueia; só casas ok entram na fila de carga."
+
+[[coluna]]
+nome = "note"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Explicação em texto livre do último resultado, gravada pelo ETL na falha, na ausência de legislatura ou na checagem."
+
+[[coluna]]
+nome = "legislature_number"
+tipo_negocio = "ordem"
+nulavel = true
+regra = "Número da legislatura em curso, como o SAPL informa; a carga só vale dentro dela."
+
+[[coluna]]
+nome = "legislature_start"
+tipo_negocio = "data"
+nulavel = true
+regra = "Início da legislatura em curso, como o SAPL informa; delimita os mandatos carregados."
+
+[[coluna]]
+nome = "legislature_end"
+tipo_negocio = "data"
+nulavel = true
+regra = "Fim da legislatura em curso, como o SAPL informa; delimita os mandatos carregados."
+
+[[coluna]]
+nome = "checked_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última checagem do endereço e da situação, feita pelo job SAPL ou pela administração."
+
+[[coluna]]
+nome = "loaded_at"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Momento da última carga completa com sucesso da casa; nulo enquanto a casa nunca carregou."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a casa foi registrada pela primeira vez no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da casa, pela carga ou por override da administração."
+
+[[coluna]]
+nome = "last_attempt_at"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Momento da última tentativa de carga, com sucesso ou não; a fila atende primeiro a casa com tentativa mais antiga."
+
+[[coluna]]
+nome = "last_outcome"
+tipo_negocio = "categoria"
+dominio = ["carregada", "falhou", "sem_legislatura"]
+nulavel = true
+regra = "Resultado da última tentativa de carga: carregada, falhou ou sem_legislatura; nulo antes da primeira tentativa."
+
+[[coluna]]
+nome = "fail_count"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = false
+regra = "Número de falhas de carga seguidas; zera ao dar certo e aciona o recuo que define retry_after."
+
+[[coluna]]
+nome = "retry_after"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Até quando a fila pula esta casa após falhas seguidas (recuo); nulo quando a casa está liberada."
+
+[[coluna]]
+nome = "last_duration_s"
+tipo_negocio = "medida"
+unidade = "segundos"
+nulavel = true
+regra = "Duração, em segundos, da última tentativa de carga; dimensiona o orçamento de tempo da fila."

@@ -1,0 +1,95 @@
+tabela = "answer_drafts"
+objeto = "tabela"
+descricao = "Rascunho de resposta da IA sobre uma proposta, com trechos e páginas do inteiro teor; só vai ao público o que foi aprovado por pessoa ou por agentes."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria do rascunho. Cada linha é uma versão do texto da IA sobre a proposta; publicar não copia a linha, só muda o status."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa da proposta (legislative_bodies). Com tipo, número e ano identifica a proposta; só pode haver uma versão publicada por proposta."
+
+[[coluna]]
+nome = "prop_type"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Sigla do tipo da proposição como consta no inteiro teor (ex.: PL, PEC). Compõe a identificação da proposta junto com número e ano."
+
+[[coluna]]
+nome = "prop_number"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Número da proposição na casa, conforme o inteiro teor publicado pela Câmara."
+
+[[coluna]]
+nome = "prop_year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano de apresentação da proposição, conforme o inteiro teor publicado pela Câmara."
+
+[[coluna]]
+nome = "source_url"
+tipo_negocio = "url"
+nulavel = false
+regra = "Endereço do PDF do inteiro teor que o modelo leu para gerar o rascunho; prova de onde saiu o texto."
+
+[[coluna]]
+nome = "answers"
+tipo_negocio = "estrutura"
+nulavel = false
+regra = "Respostas por campo em JSON: diz, frase, trecho e pagina, e direcao nos campos de dinheiro. Os trechos são conferidos contra o PDF pela validação automática."
+
+[[coluna]]
+nome = "status"
+tipo_negocio = "categoria"
+dominio = ["barrado", "publicado", "rascunho", "reprovado", "retirado", "substituido"]
+nulavel = false
+regra = "Estado do rascunho. Só publicado, substituido e retirado aparecem ao público; as transições são fixadas pelo trigger da migração 0130."
+
+[[coluna]]
+nome = "reviewed_at"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Momento da decisão de publicar ou reprovar, por pessoa (revisar) ou por agentes (verificar). Obrigatório quando o status é publicado (check da migração 0080)."
+
+[[coluna]]
+nome = "replaces_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Rascunho publicado que esta linha corrige e substitui. Exige correction_note preenchido (check da migração 0080)."
+
+[[coluna]]
+nome = "correction_note"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Motivo público da correção, exibido na página de correções. Obrigatório quando replaces_id está preenchido."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que o job de rascunho gravou a linha (etl/civico_etl/jobs/rascunho.py)."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha; atualizada por trigger set_updated_at a cada UPDATE."
+
+[[coluna]]
+nome = "verified_by"
+tipo_negocio = "categoria"
+dominio = ["agentes", "pessoa"]
+nulavel = true
+regra = "Quem conferiu: agentes (comando verificar, com relatório) ou pessoa (comando revisar). Obrigatório para publicado, substituido e retirado."
+
+[[coluna]]
+nome = "withdrawn_note"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Motivo público da retirada do ar. Gravado só junto com o status retirado e não muda depois (trigger). Obrigatório para retirado."

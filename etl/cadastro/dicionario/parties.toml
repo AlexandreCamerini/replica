@@ -1,0 +1,94 @@
+tabela = "parties"
+objeto = "tabela"
+descricao = "Partido político por sigla canônica e vigência; renomeações ficam em party_aliases e fusões ou incorporações não são fundidas. Fontes: Câmara, TSE e curadoria própria."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Identificador interno do registro partidário (uuid)."
+
+[[coluna]]
+nome = "acronym"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Sigla canônica (ex.: PCdoB). A mesma sigla pode voltar em outro período, por isso a unicidade é sigla mais valid_from."
+
+[[coluna]]
+nome = "name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome completo do partido, como a fonte de cadastro traz."
+
+[[coluna]]
+nome = "tse_number"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "Número eleitoral do partido no TSE; nulo quando a fonte não traz. Números também são reutilizados por partidos diferentes."
+
+[[coluna]]
+nome = "valid_from"
+tipo_negocio = "data"
+nulavel = false
+regra = "Início da vigência desta sigla; partidos antigos usam 20/12/1979 (Lei 6.767/1979), data mínima comum."
+
+[[coluna]]
+nome = "valid_to"
+tipo_negocio = "data"
+nulavel = true
+regra = "Fim da vigência da sigla; nulo enquanto ativa. Não se sobrepõe a outro registro da mesma sigla."
+
+[[coluna]]
+nome = "spectrum"
+tipo_negocio = "categoria"
+dominio = ["centro", "direita", "esquerda"]
+nulavel = true
+regra = "Posição no espectro político (esquerda, centro ou direita); nulo sem classificação, com fonte em spectrum_source_url."
+
+[[coluna]]
+nome = "spectrum_order"
+tipo_negocio = "ordem"
+nulavel = true
+regra = "Ordem do partido no hemiciclo, conforme a fonte em spectrum_source_url; nulo sem classificação."
+
+[[coluna]]
+nome = "spectrum_source_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Endereço da fonte que embasa spectrum e spectrum_order."
+
+[[coluna]]
+nome = "president_name"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Nome de quem preside o partido, como a fonte publica."
+
+[[coluna]]
+nome = "hq_place_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Sede do partido (places.id); volta a nulo se o lugar for apagado."
+
+[[coluna]]
+nome = "founded_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data de fundação do partido, quando conhecida."
+
+[[coluna]]
+nome = "extinct_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data em que o partido deixou de existir (extinção ou incorporação); nulo enquanto ativo."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi gravada pela primeira vez no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco; atualizado por trigger a cada UPDATE."

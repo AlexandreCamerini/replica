@@ -1,0 +1,33 @@
+tabela = "sapl_presencas"
+objeto = "tabela"
+descricao = "Registro de presença de um vereador numa sessão plenária de Câmara Municipal, pelo SAPL. Dado bruto da fonte: não alimenta attendance."
+
+[[coluna]]
+nome = "house_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Câmara Municipal (sapl_houses.id); apagada em cascata com a casa."
+
+[[coluna]]
+nome = "sessao_sapl_id"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Id da sessão plenária no SAPL, da mesma casa (sapl_sessoes.sapl_id)."
+
+[[coluna]]
+nome = "parlamentar_sapl_id"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Id do parlamentar presente, no SAPL."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi gravada pela primeira vez no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco; atualizado por trigger a cada UPDATE."

@@ -1,0 +1,46 @@
+tabela = "live_count_snapshots"
+objeto = "tabela"
+descricao = "Foto da apuração ao vivo de uma disputa num instante: percentual apurado e votos por candidatura. Escritor previsto: etl.tse.apuracao, ainda não implementado."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Identificador interno da foto (uuid)."
+
+[[coluna]]
+nome = "contest_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Disputa apurada (contests.id); apagada em cascata com a disputa."
+
+[[coluna]]
+nome = "captured_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a foto foi tirada da fonte oficial de apuração."
+
+[[coluna]]
+nome = "pct_counted"
+tipo_negocio = "percentual"
+unidade = "percentual_0_100"
+nulavel = false
+regra = "Percentual apurado no instante da foto, de 0 a 100 (check constraint)."
+
+[[coluna]]
+nome = "payload"
+tipo_negocio = "estrutura"
+nulavel = false
+regra = "Votos por candidatura no instante, como lista de objetos com candidacy_id e votes, em jsonb."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi gravada pela primeira vez no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco; atualizado por trigger a cada UPDATE."

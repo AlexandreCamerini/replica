@@ -1,0 +1,87 @@
+tabela = "candidacies"
+objeto = "tabela"
+descricao = "Candidatura de uma pessoa a um cargo em uma eleição, com resultado e totais de votos e de dinheiro de campanha, a partir dos arquivos do TSE."
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Identificador interno da candidatura (uuid gerado pelo banco)."
+[[coluna]]
+nome = "contest_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Disputa (cargo e circunscrição) da candidatura; com election_id, aponta para contests e garante a eleição correta."
+[[coluna]]
+nome = "election_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Eleição da candidatura; desnormalizada para garantir uma candidatura por pessoa por eleição (unique person_id, election_id)."
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Pessoa candidata (people); pode mudar por correção de identidade feita pelo ETL."
+[[coluna]]
+nome = "party_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Partido pelo qual concorre, conforme o registro do TSE; nulo quando a fonte não informa partido."
+[[coluna]]
+nome = "tse_sequencial"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "SQ_CANDIDATO do TSE (consulta_cand); com contest_id forma a chave natural da candidatura."
+[[coluna]]
+nome = "ballot_name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome de urna do candidato, como aparece na urna (NM_URNA_CANDIDATO do TSE)."
+[[coluna]]
+nome = "ballot_number"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "Número do candidato na urna (NR_CANDIDATO do TSE); nulo quando a fonte não traz número."
+[[coluna]]
+nome = "coalition_name"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Nome da coligação informado ao TSE (NM_COLIGACAO); nulo quando não há coligação na fonte."
+[[coluna]]
+nome = "result"
+tipo_negocio = "categoria"
+dominio = ["eleito", "eleito_media", "eleito_qp", "indeferido", "nao_eleito", "renuncia", "segundo_turno", "suplente"]
+nulavel = true
+regra = "Resultado final no TSE (DS_SIT_TOT_TURNO) no vocabulário do site: eleito e variantes, suplente, não eleito, segundo turno, indeferido ou renúncia."
+[[coluna]]
+nome = "votes"
+tipo_negocio = "contagem"
+unidade = "votos"
+nulavel = true
+regra = "Votos nominais válidos da candidatura, somados por turno da votação do TSE (QT_VOTOS_NOMINAIS_VALIDOS desde 2024); nulo se a fonte não traz, nunca zero por falta de dado."
+[[coluna]]
+nome = "raised_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Total de receitas de campanha em centavos, somado de VR_RECEITA da prestação de contas do TSE; nulo se a fonte não traz."
+[[coluna]]
+nome = "spent_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Total de despesas pagas de campanha em centavos, somado de VR_PAGTO_DESPESA da prestação de contas do TSE; nulo se a fonte não traz."
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Moeda dos valores em código ISO 4217; BRL em todos os casos hoje (default do banco)."
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da criação da linha no banco (timestamptz, UTC)."
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da última alteração da linha pelo ETL (timestamptz, UTC)."

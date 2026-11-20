@@ -1,0 +1,70 @@
+tabela = "sessions"
+objeto = "tabela"
+descricao = "Sessão de uma casa legislativa (deliberativa, solene, extraordinária etc.), com data, situação e o que a fonte publica sobre ela."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave uuid gerada pelo banco; a chave de negócio é (body_id, source_key)."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa que realizou a sessão, de legislative_bodies."
+
+[[coluna]]
+nome = "kind"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Tipo da sessão como a fonte o nomeia (ordinária, extraordinária, solene etc.); sem check no banco."
+
+[[coluna]]
+nome = "is_deliberative"
+tipo_negocio = "indicador"
+nulavel = false
+regra = "Verdadeiro quando a sessão é deliberativa; só essas contam para a presença exibida em /sobre."
+
+[[coluna]]
+nome = "status"
+tipo_negocio = "categoria"
+dominio = ["agendada", "cancelada", "em_andamento", "encerrada"]
+nulavel = false
+regra = "Situação da sessão: agendada, em_andamento, encerrada ou cancelada, conforme a fonte."
+
+[[coluna]]
+nome = "starts_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora de início da sessão, como a fonte publica."
+
+[[coluna]]
+nome = "video_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link da transmissão ou gravação da sessão na fonte; nulo quando a casa não publica vídeo."
+
+[[coluna]]
+nome = "official_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Página oficial da sessão na casa, com pauta ou registro; nula quando a fonte não informa."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Código da sessão na fonte (id da Câmara ou do Senado), único por casa."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que o ETL gravou a sessão pela primeira vez."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última gravação pelo ETL, quando a fonte muda data, situação ou tipo."

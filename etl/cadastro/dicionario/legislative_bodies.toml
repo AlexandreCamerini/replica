@@ -1,0 +1,53 @@
+tabela = "legislative_bodies"
+objeto = "tabela"
+descricao = "Casa legislativa acompanhada pelo produto (Câmara, Senado, assembleia, Câmara Legislativa do DF ou câmara municipal), com o adaptador que a lê."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha, gerada pelo banco (uuid)."
+
+[[coluna]]
+nome = "kind"
+tipo_negocio = "categoria"
+dominio = ["assembleia", "camara_deputados", "camara_legislativa_df", "camara_municipal", "senado"]
+nulavel = false
+regra = "Tipo da casa: Câmara dos Deputados, Senado, assembleia estadual, Câmara Legislativa do DF ou câmara municipal. Par com place_id é único."
+
+[[coluna]]
+nome = "place_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Lugar da casa (places.id): país para Câmara e Senado, UF para assembleia e Câmara Legislativa do DF, município para câmara municipal."
+
+[[coluna]]
+nome = "name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome da casa legislativa, como publicado pela fonte ou definido na curadoria do ETL."
+
+[[coluna]]
+nome = "adapter"
+tipo_negocio = "categoria"
+dominio = ["ale_custom", "camara_api", "none", "sapl", "senado_api"]
+nulavel = false
+regra = "Módulo do ETL que lê a casa: API da Câmara, API do Senado, SAPL, adaptador próprio de assembleia ou none (sem leitura automática)."
+
+[[coluna]]
+nome = "open_data_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Endereço dos dados abertos da casa usados pelo adaptador; nulo quando a casa não publica ou não há leitura automática."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi criada no banco (default now())."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha, mantido pelo trigger set_updated_at."

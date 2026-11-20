@@ -1,0 +1,57 @@
+tabela = "speeches"
+objeto = "tabela"
+descricao = "Discurso de um parlamentar na Câmara ou no Senado, com resumo oficial e link, sem texto integral; carregado pelo ETL de extras do Parlamento."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave sequencial da linha, gerada pelo banco."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Parlamentar que discursou (people). Não pode ser apagado enquanto tiver discurso (restrict)."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa do discurso (legislative_bodies): Câmara ou Senado."
+
+[[coluna]]
+nome = "occurred_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora do discurso, em UTC. O Senado traz só a data, gravada como meia-noite de Brasília."
+
+[[coluna]]
+nome = "summary"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Tipo do discurso e, quando a fonte traz, o resumo oficial separados por dois-pontos. Nunca o texto integral."
+
+[[coluna]]
+nome = "url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link do texto ou do vídeo do discurso na fonte. Nulo quando a fonte não traz nenhum dos dois."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Chave do discurso na fonte, única por casa. A carga é idempotente por ela (unique com body_id)."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha."

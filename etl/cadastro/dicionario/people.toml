@@ -1,0 +1,88 @@
+tabela = "people"
+objeto = "tabela"
+descricao = "Pessoa pública (político) com nome, dados de identificação e foto oficial; identidade vinda do TSE, da Câmara e do Senado, com slug permanente na URL."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da pessoa (uuid gerado pelo banco)."
+
+[[coluna]]
+nome = "slug"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Identificador da URL pública da pessoa, permanente após publicado; mudança de nome gera redirect em person_slug_redirects."
+
+[[coluna]]
+nome = "display_name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome de exibição: nome de urna do TSE (NM_URNA_CANDIDATO) ou o nome publicado pela Câmara ou pelo Senado."
+
+[[coluna]]
+nome = "civil_name"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Nome civil completo como o TSE publica (NM_CANDIDATO); nulo quando a pessoa não veio do TSE."
+
+[[coluna]]
+nome = "gender"
+tipo_negocio = "categoria"
+dominio = ["f", "m"]
+nulavel = true
+regra = "Sexo do TSE (CD_GENERO), usado só para flexionar o cargo (Deputada ou Deputado)."
+
+[[coluna]]
+nome = "birth_date"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data de nascimento como o TSE publica (DT_NASCIMENTO); serve para casar a identidade entre fontes."
+
+[[coluna]]
+nome = "birthplace_place_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Município de nascimento (places), casado a partir de NM_MUNICIPIO_NASCIMENTO e UF do TSE; nulo quando não casa com um município único."
+
+[[coluna]]
+nome = "education"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Grau de instrução como o TSE publica (DS_GRAU_INSTRUCAO), com só a primeira letra em maiúscula."
+
+[[coluna]]
+nome = "photo_path"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Caminho da foto no Storage do site, só para foto oficial com licença. Nenhum job da carga atual grava esta coluna, então fica sempre nula."
+
+[[coluna]]
+nome = "photo_source_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link da foto na fonte oficial (urlFoto da Câmara ou foto publicada pelo Senado)."
+
+[[coluna]]
+nome = "photo_license"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Crédito da foto: Câmara dos Deputados ou Senado Federal, conforme a fonte que a publicou."
+
+[[coluna]]
+nome = "deceased_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data do falecimento. Nenhum job da carga atual grava esta coluna, então fica nula."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi inserida no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."

@@ -1,0 +1,99 @@
+tabela = "pauta_items"
+objeto = "tabela"
+descricao = "Item da pauta de plenário ou comissão da Câmara e do Senado para os próximos 14 dias, com proposição, ementa, relator e horário previsto, das APIs oficiais."
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Identificador do item de pauta (uuid gerado pelo banco)."
+[[coluna]]
+nome = "read_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Leitura da pauta (pauta_reads) que trouxe o item; cada rodada de leitura gera uma nova."
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa (legislative_bodies) que pauta o item: plenário ou comissão da Câmara ou do Senado."
+[[coluna]]
+nome = "proposal_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Proposição (proposals) à qual o item foi resolvido; nulo enquanto a proposição não for identificada."
+[[coluna]]
+nome = "prop_type"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Sigla do tipo da proposição, como PL, PEC ou MPV, conforme a fonte oficial."
+[[coluna]]
+nome = "prop_number"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Número da proposição na fonte oficial; com prop_type e prop_year forma a chave de busca."
+[[coluna]]
+nome = "prop_year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano da proposição (por exemplo 2026 em PL 1234/2026)."
+[[coluna]]
+nome = "summary_official"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Ementa oficial da proposição; nula quando a pauta não traz (comissões do Senado)."
+[[coluna]]
+nome = "official_themes"
+tipo_negocio = "estrutura"
+nulavel = false
+regra = "Temas oficiais da proposição informados pela Câmara (lista de textos); vazia no Senado."
+[[coluna]]
+nome = "stage"
+tipo_negocio = "categoria"
+dominio = ["comissao", "plenario"]
+nulavel = false
+regra = "Onde o item será deliberado: plenario ou comissao, como vem da pauta oficial."
+[[coluna]]
+nome = "committee"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "Sigla da comissão quando stage é comissao; nulo no plenário."
+[[coluna]]
+nome = "scheduled_for"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora previstas para a deliberação do item, conforme a pauta oficial (timestamptz, UTC)."
+[[coluna]]
+nome = "regime"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Regime de tramitação informado pela pauta (por exemplo urgência), em texto livre; nulo quando não informado."
+[[coluna]]
+nome = "rapporteur"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Nome do relator ou da relatora do item, como publicado na pauta; nulo quando não há relatoria."
+[[coluna]]
+nome = "event_ref"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Identificador do evento na fonte: id da reunião na Câmara ou código da sessão no Senado."
+[[coluna]]
+nome = "official_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link oficial da pauta ou do evento na Câmara ou no Senado; nulo quando a fonte não traz."
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da criação da linha no banco (timestamptz, UTC)."
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da última alteração da linha pelo ETL (timestamptz, UTC)."
+[[coluna]]
+nome = "proposal_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link oficial da proposição na Câmara ou no Senado, copiado da fonte; nulo quando não há."

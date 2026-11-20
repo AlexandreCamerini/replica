@@ -1,0 +1,52 @@
+tabela = "mandate_contacts"
+objeto = "tabela"
+descricao = "Canal de contato público de um mandato (e-mail, telefone, gabinete, site ou rede social), publicado pela Casa ou corrigido por curadoria."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave do contato, gerada pelo banco."
+
+[[coluna]]
+nome = "mandate_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Mandato (mandates.id) ao qual o contato pertence; apagado em cascata com ele."
+
+[[coluna]]
+nome = "kind"
+tipo_negocio = "categoria"
+dominio = ["email", "facebook", "gabinete", "instagram", "outra_rede", "site", "telefone", "tiktok", "x", "youtube"]
+nulavel = false
+regra = "Tipo do canal, conjunto fechado; cada rede social tem valor próprio e outra_rede cobre as demais."
+
+[[coluna]]
+nome = "value"
+tipo_negocio = "contato"
+nulavel = false
+regra = "Valor do canal publicado pela Casa (camara, senado) ou corrigido por curadoria; único com mandato e tipo."
+
+[[coluna]]
+nome = "source_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Fonte (sources.id) do contato, por exemplo camara, senado ou curadoria; a fonte não pode ser apagada enquanto houver contato."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da primeira gravação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."
+
+[[coluna]]
+nome = "ingest_run_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Run de ingestão (ingest_runs.id) que gravou a linha por último; nulo até o job passar a preencher (D338.4, F1)."

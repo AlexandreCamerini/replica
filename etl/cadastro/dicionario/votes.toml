@@ -1,0 +1,46 @@
+tabela = "votes"
+objeto = "tabela"
+descricao = "Voto individual de um parlamentar em uma votação (voting_events), com o partido na data do voto; carregado de Câmara e Senado."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave sequencial da linha, gerada pelo banco."
+
+[[coluna]]
+nome = "voting_event_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Votação a que o voto se refere (voting_events). Apagado junto com a votação (cascata)."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Parlamentar que votou (people). Não pode ser apagado enquanto tiver voto (restrict)."
+
+[[coluna]]
+nome = "party_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Partido do parlamentar na data do voto, não o atual (o atual vem de person_current_party). Nulo quando não se conhece."
+
+[[coluna]]
+nome = "value"
+tipo_negocio = "categoria"
+dominio = ["abstencao", "art17", "nao", "nao_votou", "obstrucao", "sim"]
+nulavel = false
+regra = "Voto: sim, nao, abstencao, obstrucao, art17 (presidente da sessão, que não vota pelo regimento) ou nao_votou (na Câmara, o rótulo Branco)."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha."

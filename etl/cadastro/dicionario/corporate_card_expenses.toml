@@ -1,0 +1,64 @@
+tabela = "corporate_card_expenses"
+objeto = "tabela"
+descricao = "Gasto individual do cartão corporativo do governo federal, com data, categoria e fornecedor, ligado ao período de governo quando a data casa. Sem escritor no repositório."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave sequencial da linha, gerada pelo banco."
+
+[[coluna]]
+nome = "government_term_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Período de governo (government_terms) em que o gasto ocorreu. Nulo quando a data não casa com nenhum período."
+
+[[coluna]]
+nome = "occurred_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data em que o gasto ocorreu, conforme a fonte."
+
+[[coluna]]
+nome = "category"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Categoria do gasto como informada pela fonte; nula quando a fonte não traz. Não há lista fechada no banco."
+
+[[coluna]]
+nome = "supplier_name"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Nome do fornecedor como informado pela fonte; nulo quando a fonte não traz."
+
+[[coluna]]
+nome = "amount_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = false
+regra = "Valor do gasto em centavos de real, como informado pela fonte."
+
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Moeda ISO 4217 do valor; BRL por padrão."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Chave do registro na fonte, única; impede que a mesma linha de origem entre duas vezes."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha."

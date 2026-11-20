@@ -1,0 +1,57 @@
+tabela = "gov_plan_excerpts"
+objeto = "tabela"
+descricao = "Trecho literal do plano de governo registrado no TSE por candidatura, classificado por tema, com página e documento de origem. Sem carga automática no ETL nesta versão."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha, gerada pelo banco (uuid)."
+
+[[coluna]]
+nome = "candidacy_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Candidatura (candidacies.id) que registrou o plano de governo de onde o trecho foi copiado."
+
+[[coluna]]
+nome = "topic_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Tema do produto (topics.id) em que o trecho foi classificado pela regra por palavra-chave vigente."
+
+[[coluna]]
+nome = "excerpt"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Trecho copiado literalmente do plano de governo registrado no TSE, sem reescrita."
+
+[[coluna]]
+nome = "page"
+tipo_negocio = "ordem"
+nulavel = true
+regra = "Página do documento de origem em que o trecho aparece; nula quando a fonte não indica a página."
+
+[[coluna]]
+nome = "document_url"
+tipo_negocio = "url"
+nulavel = false
+regra = "Endereço do documento do plano de governo registrado no TSE de onde o trecho foi extraído."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "hash"
+nulavel = false
+regra = "Hash de candidatura, página e trecho; chave de deduplicação da carga, única no banco."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi criada no banco (default now())."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha, mantido pelo trigger set_updated_at."

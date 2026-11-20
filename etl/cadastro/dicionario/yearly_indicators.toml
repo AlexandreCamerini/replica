@@ -1,0 +1,49 @@
+tabela = "yearly_indicators"
+objeto = "tabela"
+descricao = "Valor anual de um indicador (PIB, IPCA, desemprego etc.) por lugar e ano, com a unidade e a fonte oficial de cada série."
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Identificador da linha (uuid gerado pelo banco)."
+[[coluna]]
+nome = "place_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Lugar ao qual o indicador se refere (places); apagada em cascata junto com o lugar."
+[[coluna]]
+nome = "year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano de referência do indicador."
+[[coluna]]
+nome = "indicator"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Código do indicador, como pib_real_var, ipca ou desemprego; com place_id e year é único."
+[[coluna]]
+nome = "value"
+tipo_negocio = "medida"
+unidade = "variavel"
+nulavel = false
+regra = "Valor do indicador no ano; a unidade é a da coluna unit (por exemplo % ou R$), não moeda nem contagem fixa."
+[[coluna]]
+nome = "unit"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Unidade textual da série, como % ou R$; diz como ler value."
+[[coluna]]
+nome = "source_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Fonte oficial da série (sources), obrigatória para rastrear o valor."
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da criação da linha no banco (timestamptz, UTC)."
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da última alteração da linha (timestamptz, UTC)."

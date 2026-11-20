@@ -1,0 +1,47 @@
+tabela = "offices"
+objeto = "tabela"
+descricao = "Cargo eletivo do sistema político, do presidente ao vereador, com nomes no masculino e no feminino. Dimensão fixa semeada pela migração inicial."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria do cargo."
+
+[[coluna]]
+nome = "slug"
+tipo_negocio = "codigo"
+dominio = ["deputado_distrital", "deputado_estadual", "deputado_federal", "governador", "prefeito", "presidente", "senador", "vereador", "vice_governador", "vice_prefeito", "vice_presidente"]
+nulavel = false
+regra = "Identificador estável do cargo, usado nas URLs e nos dados. O conjunto de valores é fechado pela restrição check da migração inicial."
+
+[[coluna]]
+nome = "name_m"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome do cargo no masculino, para exibição (ex.: senador, prefeito)."
+
+[[coluna]]
+nome = "name_f"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome do cargo no feminino, para exibição (ex.: senadora, prefeita)."
+
+[[coluna]]
+nome = "level"
+tipo_negocio = "categoria"
+dominio = ["estadual", "federal", "municipal"]
+nulavel = false
+regra = "Esfera do cargo: federal, estadual ou municipal, pela restrição check da migração inicial."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha."

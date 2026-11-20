@@ -1,0 +1,52 @@
+tabela = "session_agenda_items"
+objeto = "tabela"
+descricao = "Item da pauta de uma sessão (sessions), com posição, título e desfecho, e a proposição quando a pauta a identifica. Sem escritor no repositório."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria do item de pauta."
+
+[[coluna]]
+nome = "session_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Sessão a que o item pertence (sessions). Apagado junto com a sessão (cascata)."
+
+[[coluna]]
+nome = "proposal_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Proposição do item, quando a pauta a identifica. Nula se não identifica; volta a nulo se a proposição for apagada."
+
+[[coluna]]
+nome = "position"
+tipo_negocio = "ordem"
+nulavel = false
+regra = "Posição do item na pauta da sessão. Única por sessão (unique com session_id)."
+
+[[coluna]]
+nome = "title"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Título do item como aparece na pauta."
+
+[[coluna]]
+nome = "outcome"
+tipo_negocio = "categoria"
+dominio = ["adiado", "aprovado", "nao_votado", "rejeitado", "retirado"]
+nulavel = true
+regra = "Desfecho do item, pela restrição check da migração inicial. Nulo enquanto não houve desfecho."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha."

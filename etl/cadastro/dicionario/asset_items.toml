@@ -1,0 +1,58 @@
+tabela = "asset_items"
+objeto = "tabela"
+descricao = "Bem individual de uma declaração de patrimônio (asset_declarations), com o valor declarado. Sem escritor no repositório: a carga ainda não existe no ETL."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria do bem declarado."
+
+[[coluna]]
+nome = "declaration_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Declaração de patrimônio a que o bem pertence (asset_declarations). Apagado junto com a declaração (cascata)."
+
+[[coluna]]
+nome = "kind"
+tipo_negocio = "categoria"
+nulavel = false
+regra = "Classe do bem como vem da declaração. Não há lista fechada no banco nem escritor no repositório: os valores não estão verificados."
+
+[[coluna]]
+nome = "description"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Descrição livre do bem, como declarada ao TSE e sem tratamento. Nula quando a fonte não traz texto."
+
+[[coluna]]
+nome = "value_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = false
+regra = "Valor do bem em centavos de real, como informado na declaração (valor declarado, não cotação atual)."
+
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Moeda ISO 4217 do valor; BRL por padrão."
+
+[[coluna]]
+nome = "position"
+tipo_negocio = "ordem"
+nulavel = false
+regra = "Posição do bem dentro da declaração; única por declaração (unique com declaration_id)."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha."

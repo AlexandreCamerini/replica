@@ -1,0 +1,187 @@
+tabela = "amendments"
+objeto = "tabela"
+descricao = "Emenda parlamentar (individual, de bancada, de comissão ou de relator) por ano, com estágios de gasto; vem do Portal da Transparência (API de emendas), a partir de 2023."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha (uuid gerado pelo banco)."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Autor individual vinculado a people. Nulo em emenda de bancada, comissão ou relator, e quando o nome não casa com um único parlamentar (ver match_note)."
+
+[[coluna]]
+nome = "author_label"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome do autor como a fonte escreve (nomeAutor do Portal da Transparência), sem tratamento; é o rótulo exibido quando person_id é nulo."
+
+[[coluna]]
+nome = "year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano de exercício da emenda (campo ano da API do Portal da Transparência; a carga começa em 2023)."
+
+[[coluna]]
+nome = "kind"
+tipo_negocio = "categoria"
+dominio = ["bancada", "comissao", "individual", "individual_pix", "outro", "relator"]
+nulavel = false
+regra = "Tipo da emenda, mapeado por palavra-chave do tipoEmenda da fonte (relator, bancada, comissao, individual, individual_pix); o resto vira outro. Mapeamento não validado contra a fonte."
+
+[[coluna]]
+nome = "area"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Função orçamentária da despesa (campo funcao da API do Portal da Transparência); nula quando a fonte não traz função."
+
+[[coluna]]
+nome = "budget_action"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Gravada com a subfunção da fonte, o mesmo valor de subfunction; a 0001 previa ação orçamentária, que a API não publica. Duplicação a corrigir."
+
+[[coluna]]
+nome = "beneficiary_place_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Município beneficiário (places), casado por nome e UF de localidadeDoGasto com um único município do IBGE; nulo quando não é inequívoco (place_note diz o motivo)."
+
+[[coluna]]
+nome = "beneficiary_kind"
+tipo_negocio = "categoria"
+dominio = ["entidade", "governo_estadual", "hospital", "outro", "prefeitura"]
+nulavel = true
+regra = "Tipo do beneficiário. A carga atual não grava esta coluna (fora de COLS em transparencia_emendas.py), então fica sempre nula."
+
+[[coluna]]
+nome = "committed_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Valor empenhado em centavos de real (valorEmpenhado da API). Nulo quando a fonte não publica; nunca zero por falta de dado."
+
+[[coluna]]
+nome = "paid_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Valor pago no ano da emenda, em centavos de real (valorPago da API; nunca valorRestoPago). Nulo quando a fonte não publica."
+
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Código da moeda da linha. A carga grava sempre BRL."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Chave de deduplicação da carga, montada com o código da emenda e localidade, função e subfunção como a fonte escreve (prefixo tr:). Idempotente entre rodadas."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi inserida no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha pela carga."
+
+[[coluna]]
+nome = "liquidated_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Valor liquidado no ano da emenda, em centavos de real (valorLiquidado da API). Nulo quando a fonte não publica."
+
+[[coluna]]
+nome = "resto_inscrito_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Restos a pagar inscritos, em centavos de real (valorRestoInscrito da API). Nulo quando a fonte não publica."
+
+[[coluna]]
+nome = "resto_cancelado_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Restos a pagar cancelados, em centavos de real (valorRestoCancelado da API). Nulo quando a fonte não publica."
+
+[[coluna]]
+nome = "resto_pago_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Restos a pagar pagos, em centavos de real (valorRestoPago da API). Fica fora de paid_cents, que é só do ano da emenda."
+
+[[coluna]]
+nome = "api_code"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Código da emenda na fonte (codigoEmenda do Portal da Transparência)."
+
+[[coluna]]
+nome = "number"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Número da emenda como a fonte publica (numeroEmenda do Portal da Transparência)."
+
+[[coluna]]
+nome = "kind_label"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Tipo da emenda como a fonte escreve (tipoEmenda), antes do mapeamento feito em kind."
+
+[[coluna]]
+nome = "subfunction"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Subfunção orçamentária da despesa (campo subfuncao da API do Portal da Transparência)."
+
+[[coluna]]
+nome = "locality_label"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Localidade do gasto como a fonte escreve (localidadeDoGasto), no formato NOME - UF; o texto é guardado como veio."
+
+[[coluna]]
+nome = "beneficiary_uf"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "UF do beneficiário, extraída de localidadeDoGasto; nula quando a localidade não tem UF."
+
+[[coluna]]
+nome = "place_note"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Motivo de não haver município vinculado (nacional, estadual, multimunicipal, nome ambíguo ou fora do IBGE); nulo quando beneficiary_place_id está preenchido."
+
+[[coluna]]
+nome = "match_method"
+tipo_negocio = "categoria"
+dominio = ["nome_parlamentar_mandato"]
+nulavel = true
+regra = "Método do vínculo com person_id: nome parlamentar igual, único no banco, com mandato federal no ano e UF do autor compatível."
+
+[[coluna]]
+nome = "match_confidence"
+tipo_negocio = "percentual"
+unidade = "fracao_0_1"
+nulavel = true
+regra = "Confiança do vínculo com a pessoa, de 0 a 1. Só há vínculo com confiança de pelo menos 0,9 (D132); abaixo disso person_id fica nulo."
+
+[[coluna]]
+nome = "match_note"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Motivo do vínculo ou do não vínculo com a pessoa, sempre preenchido pela carga."

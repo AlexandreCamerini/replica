@@ -1,0 +1,87 @@
+tabela = "proposals"
+objeto = "tabela"
+descricao = "Proposição legislativa (PL, PEC, REQ etc.) de uma casa, com ementa oficial, situação e vínculo à lei que originou, quando houver."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da proposição, gerada pelo banco."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa onde a proposição tramita; com tipo, número e ano é a chave única."
+
+[[coluna]]
+nome = "type"
+tipo_negocio = "categoria"
+nulavel = false
+regra = "Tipo da proposição (PL, PLP, PEC, PLS, REQ, INC, EMC etc.), como a casa identifica."
+
+[[coluna]]
+nome = "number"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Número da proposição na casa, dentro do tipo e do ano."
+
+[[coluna]]
+nome = "year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano da proposição na casa, parte da chave única (body_id, type, number, year)."
+
+[[coluna]]
+nome = "summary_official"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Ementa oficial como a casa publica, sem edição."
+
+[[coluna]]
+nome = "summary_plain"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Reescrita determinística da ementa, por regras, nunca opinião; nula quando não gerada."
+
+[[coluna]]
+nome = "can_become_law"
+tipo_negocio = "indicador"
+nulavel = false
+regra = "Indica se o tipo pode virar lei, pela lista de tipos de cada fonte (jobs camara_diario, senado_diario, assembleias)."
+
+[[coluna]]
+nome = "status"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Situação de tramitação conforme a casa, sem normalização; nula quando a fonte não informa."
+
+[[coluna]]
+nome = "presented_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data de apresentação da proposição na casa, quando a fonte informa."
+
+[[coluna]]
+nome = "became_law_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Lei que a proposição originou, quando aprovada; apagar a lei zera o vínculo."
+
+[[coluna]]
+nome = "url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Página oficial da proposição na casa de origem."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco."

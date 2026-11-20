@@ -1,0 +1,45 @@
+tabela = "sources"
+objeto = "tabela"
+descricao = "Fonte de dados usada pelo produto (TSE, Câmara, Senado, Portal da Transparência, SAPL, curadoria e outras), com slug estável, nome, endereço oficial e licença."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave da fonte, gerada pelo banco."
+
+[[coluna]]
+nome = "slug"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Identificador curto e estável da fonte (ex.: tse, camara, sapl:CODIGO), chave única usada pelos jobs."
+
+[[coluna]]
+nome = "name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome da fonte como aparece no site, conforme o cadastro de fontes (etl/cadastro/fontes.toml)."
+
+[[coluna]]
+nome = "url"
+tipo_negocio = "url"
+nulavel = false
+regra = "Endereço oficial da fonte (url_padrao do cadastro); para curadoria, o documento do repositório que registra a decisão."
+
+[[coluna]]
+nome = "license"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Licença ou base legal de uso da fonte (ex.: ODbL, CC0, decreto de dados abertos); nula quando não declarada."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da primeira gravação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."

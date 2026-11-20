@@ -1,0 +1,104 @@
+tabela = "voting_events"
+objeto = "tabela"
+descricao = "Votação de uma casa legislativa (texto, destaque, urgência ou requerimento), com o resultado e as contagens de votos quando a fonte as publica."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave uuid gerada pelo banco; a chave de negócio é (body_id, source_key)."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa em que a votação ocorreu, de legislative_bodies."
+
+[[coluna]]
+nome = "session_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Sessão em que a votação foi feita, de sessions; nula quando a fonte não liga a votação a uma sessão."
+
+[[coluna]]
+nome = "proposal_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Proposição votada, de proposals; nula quando a votação não traz proposição identificada."
+
+[[coluna]]
+nome = "occurred_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da votação, como a fonte publica."
+
+[[coluna]]
+nome = "kind"
+tipo_negocio = "categoria"
+dominio = ["destaque", "outro", "requerimento", "texto", "urgencia"]
+nulavel = false
+regra = "Tipo da votação: texto, destaque, urgência, requerimento ou outro (conjunto fechado do check da 0001)."
+
+[[coluna]]
+nome = "is_nominal"
+tipo_negocio = "indicador"
+nulavel = false
+regra = "Verdadeiro quando há voto individual de cada parlamentar; falso na votação simbólica, que não tem voto por pessoa."
+
+[[coluna]]
+nome = "description"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Descrição da votação em texto livre, como a fonte a apresenta."
+
+[[coluna]]
+nome = "result"
+tipo_negocio = "categoria"
+dominio = ["aprovado", "rejeitado"]
+nulavel = true
+regra = "Desfecho da votação, aprovado ou rejeitado; nulo quando a fonte não informa."
+
+[[coluna]]
+nome = "yes_count"
+tipo_negocio = "contagem"
+unidade = "votos"
+nulavel = true
+regra = "Número de votos sim, quando a fonte publica a contagem; nulo quando não publica."
+
+[[coluna]]
+nome = "no_count"
+tipo_negocio = "contagem"
+unidade = "votos"
+nulavel = true
+regra = "Número de votos não, quando a fonte publica a contagem; nulo quando não publica."
+
+[[coluna]]
+nome = "abstain_count"
+tipo_negocio = "contagem"
+unidade = "votos"
+nulavel = true
+regra = "Número de abstenções, quando a fonte publica a contagem; nulo quando não publica."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Código da votação na fonte (id da Câmara ou do Senado), único por casa."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que o ETL gravou a votação pela primeira vez."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última gravação pelo ETL, quando a fonte corrige a votação ou as contagens."
+
+[[coluna]]
+nome = "is_secret"
+tipo_negocio = "indicador"
+nulavel = true
+regra = "Votação secreta segundo a fonte: verdadeiro = secreta (Senado: votacaoSecreta = S), falso = aberta, nulo = a fonte não informa."

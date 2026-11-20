@@ -1,0 +1,58 @@
+tabela = "laws"
+objeto = "tabela"
+descricao = "Norma jurídica sancionada (número, data, ementa e link) por esfera e lugar; hoje só federal, lida de despachos de proposições da Câmara."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave da norma, gerada pelo banco."
+
+[[coluna]]
+nome = "sphere"
+tipo_negocio = "categoria"
+dominio = ["estadual", "federal", "municipal"]
+nulavel = false
+regra = "Esfera da norma: federal, estadual ou municipal. A carga atual da Câmara grava só federal."
+
+[[coluna]]
+nome = "place_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Lugar (places.id) que editou a norma; na carga da Câmara é o Brasil (ibge_code BR)."
+
+[[coluna]]
+nome = "number"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Norma no formato 'Lei 15.172/2025', extraída do despacho (camara_diario.py); com esfera e lugar, é única."
+
+[[coluna]]
+nome = "sanctioned_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data da publicação no DOU citada no despacho; se ausente, a data do último andamento da proposição."
+
+[[coluna]]
+nome = "summary"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Ementa da proposição que deu origem à norma (até 4000 caracteres); '(sem ementa)' quando a Câmara não publica."
+
+[[coluna]]
+nome = "url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link do texto da norma no Planalto, montado pelo tipo e pelo ano; nulo quando o tipo não tem endereço conhecido."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da primeira gravação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."

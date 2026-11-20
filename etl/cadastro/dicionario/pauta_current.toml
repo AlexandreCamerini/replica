@@ -1,0 +1,147 @@
+tabela = "pauta_current"
+objeto = "visao"
+descricao = "Itens da última leitura da pauta de cada Casa, com o motivo de entrada pela regra vigente (pocket_rules); base da visão 'No seu bolso'."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = true
+regra = "Chave do item de pauta (pauta_items.id)."
+
+[[coluna]]
+nome = "read_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Leitura da pauta (pauta_reads.id) de onde o item vem; é sempre a última leitura da sua Casa."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Casa legislativa (legislative_bodies.id) dona da pauta: Câmara dos Deputados ou Senado."
+
+[[coluna]]
+nome = "proposal_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Proposição (proposals.id) resolvida para o item; nula quando não foi possível resolver."
+
+[[coluna]]
+nome = "prop_type"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Sigla do tipo da proposição (ex.: PL, PEC, MPV), como publicada pela Casa na pauta."
+
+[[coluna]]
+nome = "prop_number"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Número da proposição na Casa de origem; com tipo e ano, identifica a proposição."
+
+[[coluna]]
+nome = "prop_year"
+tipo_negocio = "ano"
+nulavel = true
+regra = "Ano da proposição, como publicado na pauta."
+
+[[coluna]]
+nome = "summary_official"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Ementa publicada na pauta; nula quando a pauta não traz (comissões do Senado)."
+
+[[coluna]]
+nome = "official_themes"
+tipo_negocio = "estrutura"
+nulavel = true
+regra = "Temas oficiais da Câmara (proposicoesTemas) da proposição; lista vazia no Senado."
+
+[[coluna]]
+nome = "stage"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Etapa do item: plenario ou comissao. Quando é comissao, committee traz a sigla."
+
+[[coluna]]
+nome = "committee"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "Sigla da comissão quando stage é comissao; nula no plenário."
+
+[[coluna]]
+nome = "scheduled_for"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Data e hora marcadas para a apreciação do item na pauta."
+
+[[coluna]]
+nome = "regime"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Regime de tramitação publicado na pauta, como a Casa escreve; nulo quando não informado."
+
+[[coluna]]
+nome = "rapporteur"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Nome do relator do item na pauta, como publicado; nulo quando não há relator indicado."
+
+[[coluna]]
+nome = "event_ref"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Identificador do evento (sessão ou reunião) na Casa de origem; é o mesmo event_ref de pauta_items."
+
+[[coluna]]
+nome = "official_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link oficial do item ou do evento na Casa de origem."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Momento da primeira gravação do item em pauta_items."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Momento da última alteração do item em pauta_items."
+
+[[coluna]]
+nome = "read_at"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Momento da leitura da pauta de onde o item vem."
+
+[[coluna]]
+nome = "read_incomplete"
+tipo_negocio = "indicador"
+nulavel = true
+regra = "Verdadeiro quando algum evento da leitura não carregou (events_failed > 0); a tela então mostra 'pelo menos N'."
+
+[[coluna]]
+nome = "rule_version"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Versão da regra (pocket_rules.version) vigente na leitura que classificou o item."
+
+[[coluna]]
+nome = "matched_themes"
+tipo_negocio = "estrutura"
+nulavel = true
+regra = "Temas oficiais do item que caem em temas do produto da regra vigente (topics.slug); nulo quando nenhum casa."
+
+[[coluna]]
+nome = "matched_term"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Trecho da ementa, sem acento e em minúsculas, que casou com o padrão term_pattern da regra vigente; nulo quando nenhum casa."
+
+[[coluna]]
+nome = "is_camara"
+tipo_negocio = "indicador"
+nulavel = true
+regra = "Verdadeiro quando a Casa é a Câmara dos Deputados; só nela a regra exige tema oficial."

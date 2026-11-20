@@ -1,0 +1,87 @@
+tabela = "pauta_exits"
+objeto = "visao"
+descricao = "Proposição que saiu da pauta entre duas leituras, com o desfecho decidido pelo evento conclusivo seguinte à última vez em que foi vista."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Casa legislativa (legislative_bodies.id) da pauta de onde a proposição saiu."
+
+[[coluna]]
+nome = "proposal_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Proposição (proposals.id); nula quando a proposição não foi resolvida."
+
+[[coluna]]
+nome = "prop_type"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Sigla do tipo da proposição, como publicada na pauta."
+
+[[coluna]]
+nome = "prop_number"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Número da proposição na Casa de origem; com tipo e ano, identifica a proposição."
+
+[[coluna]]
+nome = "prop_year"
+tipo_negocio = "ano"
+nulavel = true
+regra = "Ano da proposição."
+
+[[coluna]]
+nome = "summary_official"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Ementa publicada na pauta quando existe; nula para comissões do Senado."
+
+[[coluna]]
+nome = "stage"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Etapa em que estava: plenario ou comissao."
+
+[[coluna]]
+nome = "committee"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "Sigla da comissão quando a etapa é comissao; nula no plenário."
+
+[[coluna]]
+nome = "scheduled_for"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Data e hora marcadas do item na última leitura em que a proposição apareceu."
+
+[[coluna]]
+nome = "event_ref"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Identificador do evento (sessão ou reunião) em que a proposição estava pautada."
+
+[[coluna]]
+nome = "official_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link oficial do item ou do evento na Casa de origem."
+
+[[coluna]]
+nome = "last_seen_at"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Última leitura, nos últimos 14 dias, em que a proposição apareceu na pauta."
+
+[[coluna]]
+nome = "decided_at"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Leitura do primeiro evento conclusivo depois da última vez vista; sem evento, a última leitura da Casa."
+
+[[coluna]]
+nome = "outcome"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Desfecho: saiu_da_pauta (único exibido como 'Saiu da pauta'), reuniao_encerrada, reuniao_cancelada, sem_leitura ou sem_registro (estes dois nunca são saída)."

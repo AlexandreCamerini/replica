@@ -1,0 +1,51 @@
+tabela = "dataset_stamps"
+objeto = "tabela"
+descricao = "Carimbo de atualização de cada conjunto de dados que o ETL carrega, com a data que a fonte declara e a que o ETL confirmou."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria do carimbo, gerada pelo banco."
+
+[[coluna]]
+nome = "dataset"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Nome do conjunto no padrão familia.recorte (ex.: governos.bcb); único, é a chave do carimbo."
+
+[[coluna]]
+nome = "source_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Fonte do conjunto (tabela sources); a fonte com carimbo não pode ser apagada."
+
+[[coluna]]
+nome = "source_updated_at"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Data de atualização que a própria fonte declara; nulo quando a fonte não informa."
+
+[[coluna]]
+nome = "refreshed_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Quando o ETL confirmou o conjunto, inclusive quando a carga foi pulada por não ter mudado; base da idade do dado."
+
+[[coluna]]
+nome = "last_run_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Run de ingestão que gravou o carimbo por último; nulo quando o carimbo foi gravado sem run (ex.: à mão)."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco."
