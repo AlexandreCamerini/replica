@@ -79,3 +79,40 @@ Levantadas em 19/11/2026, sem apagar nada. Ver o fim deste arquivo, gerado na Et
 ```bash
 git -C /Users/acamerini/replica branch -d claude/actions-consumo-medido claude/amazing-ramanujan-2df536 claude/authorize-session-outside-sandbox-e8fdd9 claude/backend-audit-etl-3ab95d claude/backlog-u06-u15-ops claude/brave-elbakyan-2ad8ee claude/ci-e2e-so-web claude/crons-noturnos-inicio-janela claude/decisao-autores-lista claude/design-consent-63af20 claude/drop-indice-supplier-doc claude/epic-kowalevski-b579af claude/escolha-por-partido-d330 claude/etl-bug-052-cota-transacao claude/etl-fase1-run-record claude/etl-reposicao-janela-noturna claude/fase1-auditoria-design claude/fase1-dividas-d324 claude/fase1-jornada-eleitor claude/fase1-nav-390 claude/fase2-atos-repetidos claude/fase3-ordem-nomes claude/fase4-carregamento claude/handoff-entra-project-c08691 claude/mensagem-sessao-7d8244 claude/pacote-c-municipal-6be164 claude/pacote-d-congresso-51c417 claude/pacote-e-prova-fd3846 claude/pendencias-ab-c16c18 claude/perf-testes-upsert claude/politicometro-replica-update-5c4162 claude/prod-restore claude/promove-direcao-2 claude/promover-direcao-2 claude/quem-representa-redesign-e001f1 claude/registro-execucao-2026-11 claude/replica-data-flow-addb49 claude/replica-skill-diff-3e9942 claude/revisao-final-5f4bd0 claude/segue-o-voto-d2 claude/segue-voto-plano-execucao-7a85ac claude/sv-sigo-httponly claude/topo-desktop claude/topo-desktop-fecho claude/vanity-engineering-review-pr-merge-85a26a claude/vigia-fora-do-actions fix33-datas worktree-agent-a374d0e188a5e00db worktree-agent-a380f7810cc9e7034 worktree-agent-a419c630b3beb4e26 worktree-agent-a74bbb4072e08d880 worktree-agent-a7ee4bba60429e725 worktree-agent-a8a285e5a64fc3dfd worktree-agent-aa31e4e49ccf16b2c worktree-agent-aa57ad2412582ed9b worktree-agent-ab8523fcf50d2b95f worktree-agent-aba6ec04f9dac57a7 worktree-agent-abfc4485f06ed84ae worktree-agent-ad59b78fab5803ba7 worktree-agent-ad6bc5fe6d724eed3 worktree-agent-aeb1ab1b172749a46 
 ```
+
+## F4 · central publicada contra o `civico_ensaio` (sessão autônoma, 19/11/2026)
+
+Pedido: publicar a central num projeto Vercel próprio, ligada ao `civico_ensaio`, com o dono entrando por código e TOTP. O hook desta sessão impediu perguntar e mandou não executar nada irreversível (publicar, push, gasto). Roteiro e comandos: `replica/runbook-central.md`. Branch `claude/f4-central-ensaio-46fbc4`, local.
+
+| # | Decisão | Opção escolhida | Motivo | Como desfazer |
+|---|---|---|---|---|
+| D-F4-1 | Central no alias `*.vercel.app` enquanto o DNS não resolve | Código aceita `ADMIN_HOST_PROVISORIO` (um host exato `<nome>.vercel.app`, só no modo produção, somado ao oficial). Vale para a trava de Host, a origem do CSRF e o hostname do Turnstile, todos lendo uma fonte só (`hostsDaCentralProducao`). **Desligado por padrão**: ligar é a etapa `alias` do script, que pede a confirmação do dono | A restrição proíbe afrouxar a trava sem confirmação. Sem a variável, o comportamento é idêntico ao anterior (teste). Risco ao ligar: alias público e adivinhável, e a barreira passa a ser só o login | não definir a variável, ou reverter o commit |
+| D-F4-2 | Migrações 0150–0158 e role `admin_central` no `civico_ensaio` | Não executar. `db/railway/central-ensaio.sh` pronto: confere `current_database()` e o `current_user` antes de cada escrita, recusa pendentes diferentes das nove e registra os horários | A sessão não alcança o Railway. Escrita em banco compartilhado fica com o dono, e o estado do ensaio P2 não foi confirmado | "Para desfazer" de cada migração; `alter role admin_central nologin` |
+| D-F4-3 | Projeto Vercel `segueovoto-admin` | Não criar. `web/scripts/central-vercel.sh` pronto: link numa cópia isolada de `web/` (o `.vercel` do site nunca é lido), `--project` explícito, só Production, `replica` recusado | Publicar é irreversível pela regra, e o MCP da Vercel não está autenticado | apagar o projeto |
+| D-F4-4 | Como o código chega à Production da central | Deploy por CLI a partir do checkout do branch. Projeto **não ligado ao Git** | Não depende de merge nem de push (que a regra proíbe). Um push na `main` não publica a central | ligar o Git depois do merge (Root Directory `web`) |
+| D-F4-5 | `vercel.json` (cron do vigia) | Fora da cópia publicada da central | Na central o cron daria 404 toda noite | n/a |
+| D-F4-6 | Turnstile | Widget novo da central, não o do site | A central não pode receber variável de Production do site, e o token tem de ser resolvido num host da central | n/a |
+| D-F4-7 | Remetente | `onboarding@resend.dev` | Só entrega ao dono da conta Resend. Serve para o primeiro acesso, não para produção | trocar `AUTH_EMAIL_FROM` após verificar o domínio |
+| D-F4-8 | `admin_central` | LOGIN com senha gerada (stdin, nunca em argv), `connection limit 5`, `statement_timeout` 20s e `idle_in_transaction` 30s só no `civico_ensaio` | Menor privilégio. Os grants vêm das migrações | `alter role admin_central nologin` |
+
+Pendências do dono, em ordem: §2 do runbook (banco), §3 (Vercel e Turnstile), §4 (decidir o alias), §5 (domínio), §6 (primeiro acesso e TOTP), push e PR.
+
+Revisão independente da F4 (subagente Opus): nenhum achado alto. Os médios e baixos foram todos corrigidos neste lote, sem pendência nova:
+- **M1:** o LOGIN do `admin_central` é de cluster. A etapa `role` lista os databases em que ele conectaria e pede confirmação.
+- **M2:** a senha sai do log do servidor (`log_statement` e `log_min_error_statement` locais).
+- **M3:** a conferência de privilégio passou a ser efetiva: `has_*_privilege`, membership e SECURITY DEFINER.
+- **M4:** no corte, `central-ensaio.sh --db civico` substitui o `prod-migrate.sh`.
+- **Baixos:**
+  - nome do cookie e TOTP sem QR no runbook;
+  - `env ls --environment`;
+  - `project create` e `framework: nextjs`;
+  - Turnstile com o host exato;
+  - comentários da trava;
+  - deploy só do commit (`git archive`);
+  - senha gravada antes de trocar e LOGIN reaplicado;
+  - `tudo` aborta se a migração for recusada;
+  - chave do Resend própria.
+
+Fica em aberto só a L12: se a Deployment Protection Standard deixa o alias de produção aberto. A etapa `fumaca` confere isso.
+
+Atualização de 20/11/2026: `admin.segueovoto.com.br` está no ar no `segueovoto-admin`. O DNS está na Vercel (NS `vercel-dns.com`), e o domínio foi verificado na hora. A D-F4-1 fica sem uso: `ADMIN_HOST_PROVISORIO` nunca foi cadastrada, o código opt-in fica desligado e a etapa `alias` saiu do `tudo`. O widget Turnstile da central tem de ter `admin.segueovoto.com.br` como hostname, e só ele.

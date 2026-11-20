@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decidirAcesso, HOST_CENTRAL_PRODUCAO, hostDeRequisicaoPermitido, origemRecusada, type EntradaCsrf } from "../admin/guarda-regra.ts";
+import { decidirAcesso, HOST_CENTRAL_PRODUCAO, hostDeRequisicaoPermitido, hostProvisorio, hostsDaCentralProducao, origemRecusada, type EntradaCsrf } from "../admin/guarda-regra.ts";
 
 // F3-T2 (AC-23): os dois modos da trava, o Host por modo e o CSRF estrito. Tudo puro; nenhum teste toca banco nem rede.
 
@@ -154,4 +154,46 @@ test("CSRF: a action de página (sem exigir JSON) mantém Origin e Sec-Fetch-Sit
   assert.equal(origemRecusada({ ...certoProd, contentType: null, exigirJson: false }), false);
   assert.equal(origemRecusada({ ...certoProd, origin: null, exigirJson: false }), true);
   assert.equal(origemRecusada({ ...certoProd, secFetchSite: "same-site", exigirJson: false }), true);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------- F4: host provisório (D-F4-1)
+
+const ALIAS = "segueovoto-admin.vercel.app";
+const comAlias = { ADMIN_HOST_PROVISORIO: ALIAS };
+
+test("host provisório: ausente = só o host oficial (comportamento de antes)", () => {
+  assert.deepEqual(hostsDaCentralProducao({}), [HOST_CENTRAL_PRODUCAO]);
+  assert.equal(hostDeRequisicaoPermitido(ALIAS, "producao", {}), false);
+  assert.equal(hostDeRequisicaoPermitido(HOST_CENTRAL_PRODUCAO, "producao", {}), true);
+});
+
+test("host provisório: só um host exato <nome>.vercel.app; qualquer outro valor é ignorado", () => {
+  assert.deepEqual(hostsDaCentralProducao(comAlias), [HOST_CENTRAL_PRODUCAO, ALIAS]);
+  for (const v of ["", " ", "SEGUEOVOTO-ADMIN.vercel.app", "segueovoto-admin.vercel.app.", "segueovoto-admin.vercel.app:443", "a.b.vercel.app", "segueovoto-admin.vercel.app.evil.com",
+    "evil.com", "segueovoto-admin.vercel.application", "*.vercel.app", "-x.vercel.app", "x-.vercel.app", "vercel.app", ".vercel.app", " segueovoto-admin.vercel.app", "segueovoto-admin.vercel.app,evil.com",
+    "admin.segueovoto.com.br.vercel.app", "segueovoto-admin.now.sh"]) {
+    assert.equal(hostProvisorio({ ADMIN_HOST_PROVISORIO: v }), null, JSON.stringify(v));
+    assert.deepEqual(hostsDaCentralProducao({ ADMIN_HOST_PROVISORIO: v }), [HOST_CENTRAL_PRODUCAO], JSON.stringify(v));
+  }
+});
+
+test("host provisório: Host aceito só no modo produção, com ou sem 443; a URL por deploy (com hash) e outros vercel.app não passam", () => {
+  for (const h of [ALIAS, "SEGUEOVOTO-ADMIN.vercel.app", `${ALIAS}:443`]) assert.equal(hostDeRequisicaoPermitido(h, "producao", comAlias), true, h);
+  assert.equal(hostDeRequisicaoPermitido(HOST_CENTRAL_PRODUCAO, "producao", comAlias), true, "o oficial continua");
+  for (const h of ["segueovoto-admin-abc123-camerini.vercel.app", "replica-virid-sigma.vercel.app", `${ALIAS}:8443`, `x.${ALIAS}`, `${ALIAS}.`, ""])
+    assert.equal(hostDeRequisicaoPermitido(h, "producao", comAlias), false, h);
+  assert.equal(hostDeRequisicaoPermitido(ALIAS, "local", comAlias), false, "modo local não aceita o alias");
+  assert.equal(hostDeRequisicaoPermitido(ALIAS, null, comAlias), false, "central fechada");
+});
+
+test("host provisório: CSRF exige Origin igual ao Host da requisição; um host aceito não é origem do outro", () => {
+  const prov: EntradaCsrf = { ...certoProd, host: ALIAS, origin: `https://${ALIAS}`, env: comAlias };
+  assert.equal(origemRecusada(prov), false);
+  assert.equal(origemRecusada({ ...prov, host: `${ALIAS}:443` }), false);
+  assert.equal(origemRecusada({ ...prov, env: {} }), true, "sem a variável o alias é recusado");
+  assert.equal(origemRecusada({ ...prov, origin: `http://${ALIAS}` }), true, "só https");
+  assert.equal(origemRecusada({ ...prov, origin: `https://${HOST_CENTRAL_PRODUCAO}` }), true, "Origin oficial com Host do alias");
+  assert.equal(origemRecusada({ ...certoProd, origin: `https://${ALIAS}`, env: comAlias }), true, "Origin do alias com Host oficial");
+  assert.equal(origemRecusada({ ...certoProd, env: comAlias }), false, "o oficial continua passando com a variável");
+  assert.equal(origemRecusada({ ...prov, modo: "local" }), true);
 });

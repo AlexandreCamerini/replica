@@ -1043,3 +1043,50 @@ Decisões tomadas sem o dono, sob a autorização prévia da execução. Andamen
   - **Bloqueio aborta a tarefa inteira** em `ale.todas`, `sancoes.cgu` e `tse.contas`: um ano ou uma lista bloqueada impede os seguintes. `camara_diario` já segue o ciclo e sai 3 no fim; os outros três ainda não.
   - **`ExecutorEncerrado`** (BaseException do executor da central, com `ADMIN_RUNNER=processo`) não é capturado por `db.run`: um SIGTERM deixa o run `running`. Já era assim antes da D338.
   - **Banco compartilhado:** o `d338_int8` ficou com linhas de teste em `col_publicacoes` (`cli:publicar`, `cli:derive.stats`). É banco local de ensaio; limpar com `delete from col_publicacoes where origem in ('cli:publicar','cli:derive.stats');`.
+- **D337 · O segundo fator da central passa de TOTP para passkey (WebAuthn); a passkey sozinha ainda não basta para entrar (segurança, decisão do dono em 20/11/2026; substitui o TOTP da D335).** O dono não quer TOTP. **O que mudou:**
+  - migração `0159`:
+    - tabelas novas: `login.central_passkeys` (uma por admin, `unique (email)`), `login.central_passkey_desafios` e `login.central_sessoes`;
+    - coluna `adm_admins.passkey_reaberta_em`;
+    - gatilhos que deixam a central só subir o contador, sem trocar chave, credencial, e-mail ou data, com `criado_em` perto de agora e `sessoes_desde` só para a frente;
+    - `adm_admins_revoga` grava também em `central_sessoes`;
+    - o `admin_central` perde INSERT e UPDATE em `central_fatores` e escreve nas tabelas novas só pelas colunas concedidas;
+  - `web/src/lib/admin/passkey-core.ts` (módulo puro) e `passkeyStore` em `login-store.ts`;
+  - rotas `/admin/api/entrar/fator/opcoes` (no lugar de `fator/iniciar`) e `/fator/confirmar`;
+  - tela com um botão só ("Cadastrar passkey" ou "Entrar com a passkey");
+  - `totp.ts` e a cifra do segredo saíram;
+  - `central-ensaio.sh` ganhou a etapa `reabrir`.
+- **Biblioteca:** `@simplewebauthn/server` 14.0.3 e `@simplewebauthn/browser` 14.0.0, versões fixas, publicadas há mais de 2 meses. É a implementação de referência mais usada em Node. Verificar atestação e assinatura COSE à mão seria código criptográfico nosso sem ganho.
+- **Regras:**
+  - RP ID `admin.segueovoto.com.br`, origem exata `https://admin.segueovoto.com.br`, `userVerification: required`;
+  - desafio gerado pelo servidor, guardado com o hash do nonce de um cookie da etapa (`adm_passkey_nonce`: httpOnly, Strict, `/admin`, 5 min), válido por 5 min;
+  - o desafio é consumido por um `update` condicional ANTES de verificar, então a falha também o queima;
+  - `response.id` tem de ser a credencial gravada;
+  - contador: novo > gravado, ou 0 = 0 (passkeys sincronizadas não contam). Conferido no código, na biblioteca e no gatilho, e gravado de forma condicional ao valor lido;
+  - o nível 2 vale só com passkey cadastrada e sessão emitida depois do cadastro, do último "sair" e da última reabertura. Cookie de nível 2 do TOTP antigo deixa de valer.
+- **Passkey sozinha, sem código por e-mail (avaliado, não adotado agora):**
+  - A favor: uma passkey com UV já é dois fatores (posse do aparelho e biometria ou PIN) e resiste a phishing; o e-mail sai do caminho crítico.
+  - Contra, hoje:
+    - abriria uma rota sem sessão que gera desafios para qualquer visitante, o que muda o desenho de "tudo é 404 para quem não provou nada";
+    - exige credencial descoberta (`residentKey: required`) e um fluxo sem e-mail;
+    - o e-mail continua sendo a âncora da recuperação.
+  - Recomendação: manter código por e-mail + passkey (o mínimo pedido). Rever quando houver mais de um admin ou o e-mail virar gargalo. A troca é local (`opcoes` sem sessão com `allowCredentials` vazio).
+- **Janela de cadastro armada pelo dono (achado médio da revisão independente, corrigido):** sem passkey, a central só cadastra se `adm_admins.passkey_cadastro_ate` estiver no futuro. Essa coluna é gravada pelas etapas `admin` e `reabrir` do `central-ensaio.sh`, por 30 min, e o gatilho também confere. Sem isso, logo depois da 0159 ou de um `reabrir`, quem tivesse só a caixa de e-mail do admin cadastraria a própria passkey.
+- **Recuperação:** não há "pular o fator". `central-ensaio.sh reabrir`, como `civico_etl` (dono das tabelas; menos privilégio que superusuário, e basta), apaga a passkey e grava `passkey_reaberta_em` e a janela numa transação. Isso cai em `adm_admins_log`, e as sessões caem.
+- **Outros achados da revisão, corrigidos:**
+  - a 0159 adianta `sessoes_desde` de todo fator TOTP, então um deploy anterior à D337 também não aceita mais os cookies dele;
+  - o desafio é consumido antes de ler a resposta (a falha sempre o queima);
+  - o gatilho limita a validade do desafio a 5 min e o salto do contador a 2^20;
+  - o `userID` é aleatório a cada cadastro (a passkey do ensaio não é sobrescrita pela do `civico`);
+  - o erro do banco no cadastro e no contador vai para o log.
+- **O que se paga:**
+  - uma passkey por admin (trocar = reabrir);
+  - a janela de 30 min exige o dono no banco a cada cadastro;
+  - a passkey não funciona fora de `admin.segueovoto.com.br` (nem no alias `*.vercel.app` nem em `localhost`);
+  - 25 pacotes novos de dependência no build da central (o site não os carrega);
+  - o primeiro cadastro ainda é confiança no primeiro uso, mas só dentro da janela de 30 min que o dono abre: quem tiver a caixa de e-mail do admin nesse intervalo cadastra a dele.
+- **Provas:**
+  - `admin-passkey.test.ts`: 9 testes com autenticador de software P-256 contra a verificação real da biblioteca (desafio reutilizado, de outro navegador, vencido ou inventado; origem, RP ID, chave ou credencial erradas; sem UV; contador que não sobe ou desce; concorrência; não admin; resposta malformada);
+  - `e2e-admin/login-banco.mjs`: o SQL e os gatilhos como `admin_central` num Postgres real;
+  - `e2e-admin/login-http.mjs`: o fluxo inteiro por HTTP no build de produção, com o banco atrás de TLS. Tudo passou.
+- **Não provado:** um autenticador físico de verdade (Touch ID, Face ID, chave), que depende do navegador do dono em `admin.segueovoto.com.br`.
+

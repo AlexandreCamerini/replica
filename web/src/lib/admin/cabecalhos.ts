@@ -9,7 +9,7 @@
 //                           Em produção E só nas páginas de entrada, challenges.cloudflare.com: o Turnstile (o mesmo componente do site). As demais páginas da central não o citam.
 //   style-src 'self' 'unsafe-inline'   atributo `style=` e <style> inline não aceitam nonce no CSP2/3 sem custo alto; o ganho de um CSS inline injetado é pequeno perto do script
 //                           e esta é a única diretiva afrouxada. Alternativa (nonce em todo estilo) exige mexer nos componentes, fora do escopo.
-//   img-src 'self'          sem `data:`: o cadastro do fator mostra o segredo em texto e um link `otpauth:`, não um QR em data URI (D335).
+//   img-src 'self'          sem `data:`: nenhuma imagem inline (o segundo fator é passkey, D337; não há QR).
 //   font-src 'self'         as fontes do Fontsource são empacotadas.
 //   connect-src 'self'      o navegador só fala com a própria central (fetch de /admin/api e RSC). E-mail e conferência do Turnstile saem SÓ do servidor (lib/admin/provedores.ts).
 //                           Nas páginas de entrada em produção, challenges.cloudflare.com também (o Turnstile faz requisição da própria página).

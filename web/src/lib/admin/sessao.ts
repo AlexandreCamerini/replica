@@ -8,9 +8,9 @@ import { SQL_ADMIN_ATIVO } from "./sql.ts";
 
 // Identidade do operador da central (AC-23). Função única `operadorAtual()`; ninguém mais diz "quem é" (o `por` do corpo é ignorado).
 //   Modo local:    ADMIN_LOCAL_EMAIL (obrigatória; sem ela, 404) procurado como admin ATIVO em `adm_admins` pelo pool da central. Sem login nem MFA.
-//   Modo produção: sessão própria da central (cookie assinado, D335) de nível 2 (e-mail + TOTP), e-mail ativo em `adm_admins`, fator verificado em `login.central_fatores`
-//                  e sessão emitida DEPOIS da verificação do fator atual (trocar o fator derruba as sessões antigas). Qualquer falta = 404.
-//                  Exceção: sessão de admin ativo no nível 1 (só e-mail) vai para o cadastro/verificação do fator (/admin/entrar/fator).
+//   Modo produção: sessão própria da central (cookie assinado, D335) de nível 2 (e-mail + passkey, D337), e-mail ativo em `adm_admins`, passkey em `login.central_passkeys`
+//                  e sessão emitida DEPOIS do cadastro da passkey atual, do último "sair" e da última reabertura pelo dono. Qualquer falta = 404.
+//                  Exceção: sessão de admin ativo no nível 1 (só e-mail) vai para o cadastro/uso da passkey (/admin/entrar/fator).
 // Falha de banco = 404 (fecha), com só o código no log.
 
 export type Operador = { userId: string | null; email: string; nome: string };
@@ -41,7 +41,7 @@ export const resolverOperador = cache(async (): Promise<Resolucao> => {
     const a = await adminAtivo(sessao.email);
     if (!a) return NEGADO;
     if (sessao.nivel !== 2) return { ok: false, destino: "fator" };
-    // nível 2 só vale com o fator atual verificado e sessão emitida depois dele e de `sessoes_desde`: fator apagado, trocado ou sessões revogadas pelo dono = sessões anteriores caem
+    // nível 2 só vale com passkey cadastrada e sessão emitida depois dela, do "sair" e da reabertura: sem passkey (inclusive cookie do TOTP antigo) ou revogada = cai
     const desde = await fatorDesde(sessao.email);
     if (desde === null || sessao.iat < desde) return NEGADO;
     return { ok: true, operador: { userId: a.user_id, email: a.email.toLowerCase(), nome: a.nome } };

@@ -37,7 +37,7 @@ test("o grupo (admin) existe: layout e as sete rotas de API", () => {
   const esperadas = ["estado", "relatorio/[rodada]", "fila", "ficha/[classe]/[chave]", "pedidos", "decisoes", "sair"].map((p) => join(GRUPO, "admin/api", p, "route.admin.ts"));
   assert.deepEqual(rotas, [...esperadas].sort());
   // F3-C1: mais as quatro rotas de API da entrada (as server actions de entrada.ts deixaram de existir)
-  assert.deepEqual(rotasDeEntrada, ["codigo", "fator/confirmar", "fator/iniciar", "verificar"].map((p) => join(GRUPO, "admin/api/entrar", p, "route.admin.ts")).sort());
+  assert.deepEqual(rotasDeEntrada, ["codigo", "fator/confirmar", "fator/opcoes", "verificar"].map((p) => join(GRUPO, "admin/api/entrar", p, "route.admin.ts")).sort());
 });
 
 test("F3-C1: as rotas da entrada só exportam POST real (via rotaDeEntrada, guarda na primeira instrução) e 404 nos outros métodos; nenhuma server action na central", () => {
@@ -124,7 +124,7 @@ test("sqlAdmin() recusa com a central fechada e só cria o pool dentro da funç�
 
 test("guarda, db e consultas são server-only; sql e as regras puras não importam Next", () => {
   for (const n of ["guarda.ts", "db.ts", "consultas.ts", "sessao.ts", "login.ts", "provedores.ts", "entrada.ts"]) assert.match(ler(join(LIB, n)), /^import "server-only";/, n);
-  for (const n of ["sql.ts", "guarda-regra.ts", "tipos.ts", "agregacao.ts", "cabecalhos.ts", "tempo-minimo.ts", "totp.ts", "sessao-cookie.ts", "login-core.ts", "login-store.ts"]) {
+  for (const n of ["sql.ts", "guarda-regra.ts", "tipos.ts", "agregacao.ts", "cabecalhos.ts", "tempo-minimo.ts", "passkey-core.ts", "sessao-cookie.ts", "login-core.ts", "login-store.ts"]) {
     const src = semComentarios(ler(join(LIB, n)));
     assert.ok(!/server-only|from "next|from "react|from "@\//.test(src), `${n} é puro: não importa server-only, Next, React nem alias`);
   }
@@ -196,7 +196,7 @@ test("nenhum arquivo do grupo nem de lib/admin faz requisição para fora, excet
   assert.match(src, /^import "server-only";/);
   assert.deepEqual([...src.matchAll(/https?:\/\/[^"'`\s]+/g)].map((m) => m[0]).sort(), ["https://api.resend.com/emails", "https://challenges.cloudflare.com/turnstile/v0/siteverify"]);
   assert.deepEqual([...src.matchAll(/\bfetch\s*\(\s*([^,)]*)/g)].map((m) => m[1].trim()).sort(), ["URL_RESEND", "URL_TURNSTILE"]);
-  assert.deepEqual([...src.matchAll(/^import .*$/gm)].map((m) => m[0]), ['import "server-only";', 'import { HOST_CENTRAL_PRODUCAO } from "./guarda-regra.ts";'], "provedores.ts só importa a constante do host: nem banco, nem sessão, nem cookie");
+  assert.deepEqual([...src.matchAll(/^import .*$/gm)].map((m) => m[0]), ['import "server-only";', 'import { hostsDaCentralProducao } from "./guarda-regra.ts";'], "provedores.ts só importa a lista de hosts da central: nem banco, nem sessão, nem cookie");
   // quem pode chamar a saída: só a entrada (captcha) e a ligação do login (e-mail)
   for (const f of codigo) {
     if (/from "(?:\.\/|@\/lib\/admin\/)provedores(?:\.ts)?"/.test(semComentarios(ler(f)))) assert.ok(["entrada.ts", "login.ts"].some((n) => f === join(LIB, n)), `${rel(f)} importa provedores.ts`);

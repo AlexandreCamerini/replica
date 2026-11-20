@@ -1,5 +1,5 @@
 // Guarda da central na borda da requisição (critério 15; AC-23). Roda ANTES do roteador do Next, para QUALQUER método e qualquer requisição, inclusive RSC e prefetch:
-//   1. central fechada -> 404 sem corpo;  2. Host fora do permitido do modo (local: localhost; produção: admin.segueovoto.com.br) -> 404;
+//   1. central fechada -> 404 sem corpo;  2. Host fora do permitido do modo (local: localhost; produção: admin.segueovoto.com.br, mais ADMIN_HOST_PROVISORIO se declarado) -> 404;
 //   3. modo produção: sessão própria da central (cookie assinado, D335; confere assinatura e validade, sem rede nem banco); sem sessão -> 404, EXCETO a página de e-mail e código (/admin/entrar).
 // Em TODA resposta (inclusive os 404) entram os cabeçalhos de segurança (CSP com nonce, X-Frame-Options, Referrer-Policy). Este arquivo só existe no build da central (AC-29); o site público não tem middleware.
 // (`next/server.js` com extensão: o `node --test` só resolve assim, e o webpack do Next aceita igual.)
