@@ -97,13 +97,13 @@ test("SQL_ADMIN_ATIVO só lê adm_admins (email, nome, user_id, ativo) e os inse
   for (const [nome, sql] of Object.entries(CONSULTAS_PROPRIAS)) assert.ok(!/adm_admins_log|(insert into|update)\s+adm_admins\b/i.test(sql), nome);
 });
 
-test("nenhuma consulta da central escreve fora de adm_pedidos e adm_pedidos_decisao", () => {
+test("nenhuma consulta da central escreve fora de adm_pedidos, adm_pedidos_decisao e adm_pedidos_fonte", () => {
   const todas: Record<string, string> = { ...CONSULTAS_PROPRIAS, ...Object.fromEntries(COPIADAS_DO_ETL.map((c) => [c.python, c.sql])) };
   assert.ok(Object.keys(todas).length > 40);
   for (const [nome, sql] of Object.entries(todas)) {
     const sem = sql.replace(/'(?:[^']|'')*'/g, "''"); // sem literais: 'update' dentro de texto não conta
     assert.ok(!/\b(update|delete|truncate|alter|drop|create|grant|revoke|copy|call|do|merge|lock|vacuum)\b/i.test(sem), `${nome} tem comando que não é leitura`);
-    for (const m of sem.matchAll(/\binsert\s+into\s+([a-z_]+)/gi)) assert.ok(["adm_pedidos", "adm_pedidos_decisao"].includes(m[1].toLowerCase()), `${nome} insere em ${m[1]}`);
+    for (const m of sem.matchAll(/\binsert\s+into\s+([a-z_]+)/gi)) assert.ok(["adm_pedidos", "adm_pedidos_decisao", "adm_pedidos_fonte"].includes(m[1].toLowerCase()), `${nome} insere em ${m[1]}`);
     if (/\binsert\b/i.test(sem)) assert.match(sem, /where not exists/, `${nome}: o insert de pedido precisa do where not exists`);
     assert.ok(!/\bfor\s+(update|share)\b/i.test(sem), `${nome}: bloqueio de linha exige privilégio de escrita`);
   }
@@ -236,4 +236,17 @@ test("validarDecisao: justificativa não vazia; corrigir exige valor; só aprova
 // executor recusa o pedido. Toda consulta própria da central passa o JSON como `$n::text::jsonb`.
 test("nenhuma consulta própria usa $n::jsonb direto (só $n::text::jsonb)", () => {
   for (const [nome, sql] of Object.entries(CONSULTAS_PROPRIAS)) assert.ok(!/\$\d+::jsonb/.test(sql), `${nome}: use $n::text::jsonb`);
+});
+
+// D338.F5b: vetores de ouro do pedido de fonte (`fonte`, em executor.py). A normalização e o diferencial com o Python estão em admin-sql-fonte.test.ts.
+test("vetores de ouro do pedido de fonte: a chave da central = os dois vetores 'fonte' de VETORES_DE_OURO do executor.py", () => {
+  const py = readFileSync(new URL("../../../../etl/civico_etl/admin/executor.py", import.meta.url), "utf8");
+  const vetores: Array<[Record<string, unknown>, string]> = [
+    [{ fonte_slug: "camara", acao: "suspender", valor: null }, "504875e92e6062dbf9e6c9ba02acd003089a6efdff41f2dc3f5fdd36922e9169"],
+    [{ fonte_slug: "camara", acao: "sla", valor: 48 }, "2a8ed00878f5648251b3330c924d281c31034fb8d6dd3b8d447b18cef0a30ed3"],
+  ];
+  for (const [parametros, h] of vetores) {
+    assert.ok(py.includes(h), `vetor ${h} não está em executor.py`);
+    assert.equal(chaveIdemPedido("fonte", parametros), h);
+  }
 });

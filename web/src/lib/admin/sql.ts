@@ -12,6 +12,7 @@
 //   `classes.canonico` do ETL: sort_keys, ensure_ascii=False, separators=(",", ":")) de
 //     - adm_pedidos:         {"tipo": <tipo>, "parametros": <parametros normalizados como em executor.normalizar>}
 //     - adm_pedidos_decisao: {"tipo": "decisao", "parametros": {"pendencia_id", "acao", "valor", "por_nome", "aplicar"}}  (`valor` ausente = null; justificativa fica FORA)
+//     - adm_pedidos_fonte:   {"tipo": "fonte", "parametros": {"fonte_slug", "acao", "valor"}}  (D338.F4.c; justificativa e nome FORA; `valor` normalizado como `parametros_fonte` do executor: ver `validarPedidoFonte`)
 //   Dois pedidos iguais enquanto o primeiro está na_fila/em_execucao dão o mesmo id (índice único parcial da tabela + `where not exists` abaixo).
 //
 // Parâmetros ($1, $2...) sempre com cast explícito: o driver manda tipo desconhecido e o Postgres infere pelo cast. Lista de valores vai
@@ -41,6 +42,10 @@ export const chaveIdemPedido = (tipo: string, parametros: unknown): string => sh
 
 export const chaveIdemDecisao = (d: { pendencia_id: string; acao: string; valor: unknown; por_nome: string; aplicar: boolean }): string =>
   sha256(jsonCanonico({ tipo: "decisao", parametros: { pendencia_id: d.pendencia_id, acao: d.acao, valor: d.valor === undefined ? null : d.valor, por_nome: d.por_nome, aplicar: d.aplicar } }));
+
+/** Chave do pedido de fonte: só `fonte_slug`, `acao` e `valor` (`CHAVE_FONTE` do executor). Justificativa e nome de quem pediu ficam de fora: duas pessoas pedindo o mesmo = um clique repetido. */
+export const chaveIdemFonte = (d: { fonte_slug: string; acao: string; valor: unknown }): string =>
+  sha256(jsonCanonico({ tipo: "fonte", parametros: { fonte_slug: d.fonte_slug, acao: d.acao, valor: d.valor === undefined ? null : d.valor } }));
 
 // ============================================================================================================================
 // PARTE 1: constantes COPIADAS do ETL (critério 19). Só a sintaxe de parâmetro mudou (`%(nome)s` -> `$n`). Não edite à mão: o teste
@@ -539,13 +544,16 @@ export const SQL_EXECUTOR_ESTADO = `select count(*) filter (where status = 'na_f
        extract(epoch from now() - max(batimento_em) filter (where status = 'em_execucao'))::float8 as ultimo_batimento_s,
        now() as agora
 from (select status, criado_em, iniciado_em, batimento_em from adm_pedidos
-      union all select status, criado_em, iniciado_em, batimento_em from adm_pedidos_decisao) p
+      union all select status, criado_em, iniciado_em, batimento_em from adm_pedidos_decisao
+      union all select status, criado_em, iniciado_em, batimento_em from adm_pedidos_fonte) p
 `;
 /** Pedidos mais recentes das duas filas, $1 = limite. */
 export const SQL_PEDIDOS_RECENTES = `select origem, id, tipo, status, criado_em, iniciado_em, batimento_em, finalizado_em, rodada_id, andamento, erro
 from (select 'pedido'::text as origem, id::text as id, tipo, status, criado_em, iniciado_em, batimento_em, finalizado_em, rodada_id::text as rodada_id, andamento, erro from adm_pedidos
       union all
-      select 'decisao'::text, id::text, acao, status, criado_em, iniciado_em, batimento_em, finalizado_em, null::text, null::jsonb, erro from adm_pedidos_decisao) p
+      select 'decisao'::text, id::text, acao, status, criado_em, iniciado_em, batimento_em, finalizado_em, null::text, null::jsonb, erro from adm_pedidos_decisao
+      union all
+      select 'fonte'::text, id::text, 'fonte_' || acao, status, criado_em, iniciado_em, batimento_em, finalizado_em, null::text, null::jsonb, erro from adm_pedidos_fonte) p
 order by criado_em desc, id limit $1::int
 `;
 /** Rodadas ainda não terminadas (aberta, em_andamento). */
@@ -585,6 +593,19 @@ returning id::text as id
 export const SQL_PEDIDO_DECISAO_EXISTENTE = `select id::text as id from adm_pedidos_decisao where chave_idem = $1::text and status in ('na_fila', 'em_execucao') order by criado_em desc, id limit 1
 `;
 
+/**
+ * Pedido de fonte (migração 0186). $1 fonte_slug, $2 acao, $3 valor (JSON em texto ou nulo), $4 por_nome (o NOME DA TABELA DE ADMINS; o gatilho o sobrescreve, mas a coluna é `not null`), $5 justificativa,
+ * $6 chave_idem, $7 por_user_id (uuid ou nulo), $8 por_email (da sessão). O gatilho `adm_pedido_fonte_identidade` confere o admin e freia o ritmo (20 por 60 s, SQLSTATE 54000), nesta tabela.
+ */
+export const SQL_PEDIDO_FONTE_INSERIR = `insert into adm_pedidos_fonte (fonte_slug, acao, valor, por_nome, justificativa, chave_idem, por_user_id, por_email)
+select $1::text, $2::text, $3::text::jsonb, $4::text, $5::text, $6::text, $7::uuid, $8::text
+where not exists (select 1 from adm_pedidos_fonte where chave_idem = $6::text and status in ('na_fila', 'em_execucao'))
+returning id::text as id
+`;
+/** $1 chave_idem. */
+export const SQL_PEDIDO_FONTE_EXISTENTE = `select id::text as id from adm_pedidos_fonte where chave_idem = $1::text and status in ('na_fila', 'em_execucao') order by criado_em desc, id limit 1
+`;
+
 // ============================================================================================================================
 // Identidade: só leitura de `adm_admins` (migração 0156; o `admin_central` tem `select`). Comparação em minúsculas dos dois lados (a tabela já guarda minúsculas).
 // ============================================================================================================================
@@ -597,7 +618,7 @@ export const SQL_ADMIN_ATIVO = `select email, nome, user_id::text as user_id, at
 export const CONSULTAS_PROPRIAS: Readonly<Record<string, string>> = {
   SQL_FICHAS, SQL_FICHA_BASE, SQL_FICHAS_POR_CHAVES, SQL_FILA_PROPOSTAS, SQL_VIGENTE_SAPL, SQL_VIGENTE_COBERTURA, SQL_VIGENTE_CONTATOS, SQL_VIGENTE_IDENTIDADE,
   SQL_FICHA_PENDENCIAS, SQL_FICHA_PROPOSTAS, SQL_FICHA_DECISOES, SQL_FICHA_PARECERES, SQL_FICHA_PEDIDOS_DECISAO, SQL_RODADAS, SQL_RODADA, SQL_RODADA_PEDIDOS, SQL_EXECUTOR_ESTADO,
-  SQL_PEDIDOS_RECENTES, SQL_RODADAS_EM_CURSO, SQL_PENDENCIAS_ABERTAS_POR_CLASSE, SQL_PEDIDO_INSERIR, SQL_PEDIDO_EXISTENTE, SQL_PEDIDO_DECISAO_INSERIR, SQL_PEDIDO_DECISAO_EXISTENTE, SQL_ADMIN_ATIVO,
+  SQL_PEDIDOS_RECENTES, SQL_RODADAS_EM_CURSO, SQL_PENDENCIAS_ABERTAS_POR_CLASSE, SQL_PEDIDO_INSERIR, SQL_PEDIDO_EXISTENTE, SQL_PEDIDO_DECISAO_INSERIR, SQL_PEDIDO_DECISAO_EXISTENTE, SQL_PEDIDO_FONTE_INSERIR, SQL_PEDIDO_FONTE_EXISTENTE, SQL_ADMIN_ATIVO,
 };
 
 // ============================================================================================================================
@@ -717,4 +738,64 @@ export function validarDecisao(corpo: unknown): DecisaoValidada {
   if (c.aplicar !== undefined && typeof c.aplicar !== "boolean") invalido("aplicar tem de ser verdadeiro ou falso");
   if (c.aplicar === true && acao !== "aprovar" && acao !== "corrigir") invalido("só aprovar e corrigir se aplicam");
   return { pendencia_id: (c.pendencia_id as string).toLowerCase(), acao, justificativa, valor: c.valor, aplicar: c.aplicar === true };
+}
+
+// ----------------------------------------------------------------------------------------------------------------------------
+// Pedido de FONTE (D338.F5b). Espelho de `parametros_fonte` e `_texto_fonte` (etl/civico_etl/admin/executor.py): a MESMA normalização antes do hash, senão a tela e a CLI dariam chaves diferentes
+// para o mesmo pedido. Regras do Python reproduzidas aqui (o teste admin-sql.test.ts compara as duas implementações entrada a entrada, quando há ambiente Python):
+//   - `fonte_slug`: strip e `[a-z0-9-]+` inteiro; `acao` de lista fechada; `justificativa` obrigatória (strip);
+//   - `valor`: suspender e reativar não levam valor; responsavel (até 120) e anotacao (até 2000) = texto com strip, vazio vira nulo; sla = inteiro > 0 ou nulo (booleano recusado);
+//   - o tamanho conta pontos de código (como `len` do Python), não unidades UTF-16.
+// NFC: o Python NÃO normaliza Unicode (só `strip`), então aqui também não (premissa D338.F5b.c): normalizar só de um lado faria o mesmo texto dar chaves diferentes na tela e na CLI.
+// `aposentar` existe no executor mas NÃO é aceito pela central (ação irreversível e fora das ações da tela, spec 3.2): fica para a CLI.
+// ----------------------------------------------------------------------------------------------------------------------------
+
+export const ACOES_FONTE_TELA = ["suspender", "reativar", "responsavel", "sla", "anotacao"] as const;
+export type AcaoFonte = (typeof ACOES_FONTE_TELA)[number];
+export const MAX_RESPONSAVEL = 120;
+export const MAX_ANOTACAO = 2000;
+export const MAX_JUSTIFICATIVA_FONTE = 4000;
+const SLA_MAXIMO = 999_999_999; // o check da 0186 aceita até 9 dígitos
+
+/** `str.strip()` do Python: remove os caracteres onde `isspace()` é verdadeiro (inclui \x1c-\x1f e \x85; NÃO remove \ufeff, que o `trim` do JS remove). */
+export const pyStrip = (s: string): string => s.replace(/^[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+|[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/g, "");
+
+const pontos = (s: string): number => [...s].length;
+
+function textoDaFonte(valor: unknown, nome: string, max: number): string | null {
+  if (valor === null || valor === undefined) return null;
+  if (typeof valor !== "string") return invalido(`${nome}: esperado texto`);
+  const v = pyStrip(valor);
+  if (pontos(v) > max) invalido(`${nome}: ${pontos(v)} caracteres (máximo ${max})`);
+  if (v.includes("\u0000")) invalido(`${nome}: caractere inválido`);
+  return v === "" ? null : v;
+}
+
+export type PedidoFonteValidado = { fonte_slug: string; acao: AcaoFonte; valor: string | number | null; justificativa: string };
+
+/**
+ * Corpo de POST /admin/api/pedidos com tipo "fonte": `parametros` = { fonte_slug, acao, justificativa, valor? }. Quem pede vem da sessão (`operadorAtual()`), nunca do corpo; nome e e-mail no corpo são recusados.
+ * Saída NORMALIZADA como `parametros_fonte`; a `chave_idem` (`chaveIdemFonte`) usa só fonte_slug, acao e valor.
+ */
+export function validarPedidoFonte(parametros: unknown): PedidoFonteValidado {
+  const p = objeto(parametros, "parametros");
+  soChaves(p, ["fonte_slug", "acao", "valor", "justificativa"], "pedido de fonte");
+  const slug = typeof p.fonte_slug === "string" ? pyStrip(p.fonte_slug) : "";
+  if (!/^[a-z0-9-]+$/.test(slug)) invalido("fonte inválida (esperado letras minúsculas, números e hífen)");
+  if (typeof p.acao !== "string" || !(ACOES_FONTE_TELA as readonly string[]).includes(p.acao)) return invalido("ação inválida (esperado suspender, reativar, responsavel, sla ou anotacao)");
+  const acao = p.acao as AcaoFonte;
+  const justificativa = typeof p.justificativa === "string" ? pyStrip(p.justificativa) : "";
+  if (justificativa === "") invalido("a justificativa é obrigatória: todo pedido sobre uma fonte diz por quê");
+  if (pontos(justificativa) > MAX_JUSTIFICATIVA_FONTE) invalido(`justificativa: no máximo ${MAX_JUSTIFICATIVA_FONTE} caracteres`);
+  if (justificativa.includes("\u0000")) invalido("justificativa: caractere inválido");
+  let valor: string | number | null;
+  if (acao === "suspender" || acao === "reativar") {
+    if (p.valor !== undefined && p.valor !== null) invalido(`${acao} não leva valor`);
+    valor = null;
+  } else if (acao === "responsavel") valor = textoDaFonte(p.valor, "responsável", MAX_RESPONSAVEL);
+  else if (acao === "anotacao") valor = textoDaFonte(p.valor, "anotação", MAX_ANOTACAO);
+  else if (p.valor === undefined || p.valor === null) valor = null;
+  else if (typeof p.valor !== "number" || !Number.isInteger(p.valor) || p.valor <= 0 || p.valor > SLA_MAXIMO) return invalido("sla: esperado número inteiro de horas maior que zero (ou vazio para remover)");
+  else valor = p.valor;
+  return { fonte_slug: slug, acao, valor, justificativa };
 }

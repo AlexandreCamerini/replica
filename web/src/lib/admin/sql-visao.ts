@@ -12,6 +12,10 @@ export const SQL_ATIVIDADE = `with a as (
   union all
   select 'decisao'::text, id::text, acao, status, criado_em, finalizado_em, por_email, erro, null::text, null::jsonb, pendencia_id::text
     from adm_pedidos_decisao
+  union all
+  select 'fonte'::text, id::text, 'fonte_' || acao, status, criado_em, finalizado_em, por_email, erro, null::text,
+         jsonb_build_object('fonte_slug', fonte_slug, 'acao', acao, 'valor', valor), null::text
+    from adm_pedidos_fonte
 )
 select origem, id, tipo, status, criado_em, finalizado_em, por_email, erro, rodada_id, parametros, pendencia_id,
        to_char(criado_em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_ts

@@ -3,7 +3,7 @@
 import { descreverRecorte, nomeDaClasse, nomeDaUf, tipoDoPedido, ufDe } from "./rotulos.ts";
 import type { ParamsUrl } from "./tabela-url.ts";
 
-export const TIPOS_ACAO = ["rodada", "recoleta", "parecer", "aprovar", "corrigir", "descartar", "pedir_confirmacao"] as const;
+export const TIPOS_ACAO = ["rodada", "recoleta", "parecer", "aprovar", "corrigir", "descartar", "pedir_confirmacao", "fonte_suspender", "fonte_reativar", "fonte_responsavel", "fonte_sla", "fonte_anotacao"] as const;
 export const ESTADOS_ACAO = ["na_fila", "em_execucao", "concluido", "falhou", "interrompido"] as const;
 export const PERIODOS = [
   { valor: "24h", rotulo: "Últimas 24 horas", horas: 24 },
@@ -53,7 +53,7 @@ export function decodificarCursor(texto: string | null | undefined): CursorAtivi
 // ------------------------------------------------------------------------------------------------------------------------ linha da tela
 
 export type LinhaAtividade = {
-  origem: "pedido" | "decisao";
+  origem: "pedido" | "decisao" | "fonte";
   id: string;
   tipo: string;
   status: string;
@@ -86,6 +86,7 @@ export function causaLegivel(l: Pick<LinhaAtividade, "origem" | "status" | "tipo
   if (/chave|api[_ ]?key|token/.test(e)) return "Faltou uma chave de acesso no ambiente do processador.";
   if (l.tipo === "rodada" || l.tipo === "recoleta") return "A execução falhou no processador. O que já foi gravado ficou; coletar de novo não duplica nada.";
   if (l.origem === "decisao") return "O processador não conseguiu registrar a decisão.";
+  if (l.origem === "fonte") return "O processador recusou ou não conseguiu aplicar a mudança na fonte. O estado da fonte não mudou.";
   return "O processador não conseguiu concluir a ação.";
 }
 
@@ -94,6 +95,7 @@ export function escopoDaAcao(l: Pick<LinhaAtividade, "origem" | "tipo" | "parame
   const p = l.parametros;
   if (l.origem === "decisao" || p === null || typeof p !== "object" || Array.isArray(p)) return "—";
   const o = p as Record<string, unknown>;
+  if (l.origem === "fonte") return typeof o.fonte_slug === "string" ? `fonte ${o.fonte_slug}` : "—";
   if (l.tipo === "rodada") {
     if (typeof o.repetir === "string") return o.so_pendencias === true ? "mesmo escopo, só pendências" : "mesmo escopo";
     const nome = typeof o.coletor === "string" ? o.coletor : "";

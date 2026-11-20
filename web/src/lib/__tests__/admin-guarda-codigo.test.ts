@@ -172,12 +172,21 @@ test("a central inteira (menos o widget Turnstile) não carrega nada de fora: ne
 
 test("nenhum arquivo do grupo nem de lib/admin faz requisição para fora, exceto provedores.ts (D335: e-mail do código e Turnstile, pelo servidor)", () => {
   const SAIDA = join(LIB, "provedores.ts");
+  const DICIONARIO_GERADO = join(LIB, "dicionario-gerado.ts");
   for (const f of codigo) {
     const src = semComentarios(ler(f));
     assert.ok(!/["'`]\s*\/\//.test(src), `${rel(f)} tem string começando com // (URL sem esquema)`);
     assert.ok(!/XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator\.sendBeacon/.test(src), `${rel(f)} abre conexão do navegador`);
     assert.ok(!/<script[^>]*\bsrc\s*=|<link[^>]*\bhref\s*=\s*["']?https?:|@import\s+url\(|<img[^>]*\bsrc\s*=\s*["']?https?:/i.test(src), `${rel(f)} carrega recurso externo`);
     if (f === SAIDA) continue;
+    if (f === DICIONARIO_GERADO) {
+      // D338.F5b: dado gerado do dicionário (F3b). Uma regra de coluna cita um endereço de exemplo ("https://sapl.cidade.uf.leg.br") como TEXTO; nada o lê como recurso.
+      // Só vale como texto de `"regra"`: URL em qualquer outro lugar do arquivo continua reprovando.
+      const fora = src.split("\n").filter((l) => /https?:\/\//i.test(l) && !/^\s*"regra":\s*"/.test(l));
+      assert.deepEqual(fora, [], `${rel(f)}: URL absoluta fora de um texto de regra`);
+      assert.ok(!/\bfetch\s*\(/.test(src), `${rel(f)} chama fetch(`);
+      continue;
+    }
     assert.ok(!/https?:\/\//i.test(src), `${rel(f)} tem URL absoluta`);
     assert.ok(!/\bfetch\s*\(/.test(src), `${rel(f)} chama fetch(`);
   }

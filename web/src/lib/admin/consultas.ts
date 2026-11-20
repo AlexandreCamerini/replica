@@ -28,6 +28,8 @@ import {
   SQL_PEDIDO_DECISAO_EXISTENTE,
   SQL_PEDIDO_DECISAO_INSERIR,
   SQL_PEDIDO_EXISTENTE,
+  SQL_PEDIDO_FONTE_EXISTENTE,
+  SQL_PEDIDO_FONTE_INSERIR,
   SQL_PEDIDO_INSERIR,
   SQL_PENDENCIAS_ABERTAS_POR_CLASSE,
   SQL_PENDENCIAS_LIGADAS,
@@ -53,11 +55,13 @@ import {
   SQL_VIGENTE_IDENTIDADE,
   SQL_VIGENTE_SAPL,
   chaveIdemDecisao,
+  chaveIdemFonte,
   chaveIdemPedido,
   ehUuid,
   jsonCanonico,
   validarDecisao,
   validarPedido,
+  validarPedidoFonte,
 } from "./sql.ts";
 import { CLASSES, NIVEL_POR_KIND } from "./tipos.ts";
 import type { Classe, Ficha, MotivoSemMapa, Territorio } from "./tipos.ts";
@@ -568,7 +572,7 @@ async function gravando(fn: (q: Consulta) => Promise<PedidoGravado>): Promise<Pe
     if (e instanceof ErroDaCentral || e instanceof ErroPedidoInvalido) throw e;
     const codigo = codigoDe(e);
     console.error("[admin] erro ao gravar pedido:", codigo);
-    if (codigo === "23503") throw new ErroPedidoInvalido("a pendência não existe");
+    if (codigo === "23503") throw new ErroPedidoInvalido("a pendência ou a fonte não existe");
     if (codigo === "54000" && mensagemDe(e).startsWith("pedido recusado:")) throw new ErroRitmo();
     if (codigo === "42501" && mensagemDe(e).startsWith("pedido recusado:")) throw new ErroOperadorRecusado();
     throw new ErroGravacaoBanco();
@@ -621,6 +625,20 @@ export async function pedirDecisao(corpo: unknown): Promise<PedidoGravado> {
       [d.pendencia_id, d.acao, op.nome, d.justificativa, d.valor === undefined ? null : jsonCanonico(d.valor), d.aplicar, chave, op.userId, op.email],
       chave,
     ),
+  );
+}
+
+/**
+ * Pedido de FONTE (suspender, reativar, responsável, SLA ou anotação; `adm_pedidos_fonte`, migração 0186). A tela só grava o pedido: o processador valida e muda `cad_fonte_estado` (AC-19).
+ * Quem pede é o `operadorAtual()`; a `chave_idem` usa só fonte, ação e valor (como a do executor). O 21º pedido do mesmo e-mail em 60 s o gatilho do banco recusa (54000): vira `ErroRitmo` (429).
+ */
+export async function pedirFonte(parametros: unknown): Promise<PedidoGravado> {
+  await exigirAdmin();
+  const d = validarPedidoFonte(parametros);
+  const op = await operadorAtual();
+  const chave = chaveIdemFonte(d);
+  return gravando((q) =>
+    inserirOuExistente(q, SQL_PEDIDO_FONTE_INSERIR, SQL_PEDIDO_FONTE_EXISTENTE, [d.fonte_slug, d.acao, d.valor === null ? null : jsonCanonico(d.valor), op.nome, d.justificativa, chave, op.userId, op.email], chave),
   );
 }
 
