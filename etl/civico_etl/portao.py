@@ -101,7 +101,18 @@ def justificativa_forcada(dataset: str | None) -> str | None:
 
 
 def volume_aceito(dataset: str | None) -> str | None:
-    return _justificativa(ENV_ACEITAR_VOLUME, ENV_ACEITAR_DATASET, dataset)
+    """`--aceitar-volume` ou `--forcar-delete` nomeando o dataset: quem força o delete de um conjunto que encolheu aceita o tamanho novo dele."""
+    return (_justificativa(ENV_ACEITAR_VOLUME, ENV_ACEITAR_DATASET, dataset)
+            or _justificativa(ENV_FORCAR, ENV_FORCAR_DATASET, dataset))
+
+
+def exigir_sem_bloqueio(r: "Run") -> None:
+    """Job que capturou o PortaoReprovado (um `except Exception` em volta de `apagar`) e seguiu: o run não fecha como succeeded."""
+    ruim = [d for d in r.deltas if d.bloqueado]
+    reprovada = [e for e in r.etapas if e.situacao == "reprovada"]
+    if ruim or reprovada:
+        e = reprovada[0] if reprovada else None
+        raise PortaoReprovado((e.regra if e else None) or "proporcao_delete", (e.motivo if e else None) or f"{ruim[0].tabela}: delete bloqueado e ignorado pelo job")
 
 
 def validar_justificativa(j: str | None) -> str:
@@ -137,9 +148,13 @@ def apagar(
     t = sql.Identifier(tabela)
     esc, alv, ch = sql.SQL(escopo), sql.SQL(alvo), sql.SQL(chave)
     den = conn.execute(sql.SQL("select count(*) as n from {} where ({})").format(t, esc), list(escopo_params)).fetchone()["n"]
-    chaves = [str(x["k"]) for x in conn.execute(
-        sql.SQL("select ({})::text as k from {} where ({}) and ({})").format(ch, t, esc, alv), [*escopo_params, *alvo_params])]
-    n = len(chaves)
+    if limite is None:  # só registra (substitui escopo): contar basta; guardar até 10.000 chaves por run, todo dia, é custo sem uso
+        chaves = []
+        n = conn.execute(sql.SQL("select count(*) as n from {} where ({}) and ({})").format(t, esc, alv), [*escopo_params, *alvo_params]).fetchone()["n"]
+    else:
+        chaves = [str(x["k"]) for x in conn.execute(
+            sql.SQL("select ({})::text as k from {} where ({}) and ({})").format(ch, t, esc, alv), [*escopo_params, *alvo_params])]
+        n = len(chaves)
     d = Delta(tabela, rotulo or escopo, n, den, limite, chaves=chaves[:MAX_CHAVES])
     esvazia = den > 0 and n == den
     if n and limite is not None and (esvazia or (n > PISO_DELETE and n / den > limite)):

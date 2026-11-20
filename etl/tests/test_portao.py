@@ -118,9 +118,16 @@ def test_portao_delete_legitimo_registra_chaves(banco_isolado, monkeypatch, tmp_
 
 
 def test_portao_forcar_delete_com_justificativa_passa(banco_isolado, monkeypatch, tmp_path):
+    """Com 5 runs de base o contrato de volume já vale: forçar o delete de um conjunto também aceita o tamanho novo dele."""
     c = _iso(banco_isolado)
     try:
         _equipe_base(c)
+        src = c.execute("select id from sources where slug = 'camara'").fetchone()["id"]
+        c.execute("delete from ingest_runs where dataset = 'camara.equipe'")
+        for _ in range(5):  # base do contrato de volume: 5 runs succeeded com 20 linhas
+            rid = c.execute("insert into ingest_runs (source_id, dataset, status, finished_at) values (%s, 'camara.equipe', 'succeeded', now()) returning id", (src,)).fetchone()["id"]
+            c.execute("insert into col_etapas (run_id, etapa, situacao, regra, medido) values (%s, 'portao_carga', 'ok', 'volume', 20)", (rid,))
+        c.commit()
         monkeypatch.setattr(E, "fetch", lambda url: _csv(tmp_path, [_linha(0)]))
         monkeypatch.setenv(portao.ENV_FORCAR, "Câmara trocou o gabinete inteiro na posse")
         monkeypatch.setenv(portao.ENV_FORCAR_DATASET, "camara.equipe")
@@ -289,11 +296,12 @@ def test_publicar_com_tudo_ok_revalida(rw, monkeypatch):
     rw.commit()
 
 
-def test_cli_derive_com_invariante_quebrada_nao_revalida_e_sai_0(conn, monkeypatch):
+def test_cli_derive_com_invariante_quebrada_nao_revalida_e_sai_0(banco_isolado, monkeypatch):
     """Caminho da CLI direta e do executor da central (catalogo/contrato.py chama cli.main). D338.9: a carga boa sai 0; a retenção fica
     em col_publicacoes; quem sai 3 é `civico-etl publicar`."""
     from civico_etl.jobs import derive_stats as ds
 
+    monkeypatch.setenv("ETL_DATABASE_URL", banco_isolado)  # cli.main comita em col_publicacoes: nunca no banco da suíte
     monkeypatch.delenv(portao.ENV_ADIADO, raising=False)
     monkeypatch.setenv("REVALIDATE_URL", "https://example.invalid/api/revalidate")
     monkeypatch.setenv("REVALIDATE_SECRET", "x")
@@ -304,10 +312,11 @@ def test_cli_derive_com_invariante_quebrada_nao_revalida_e_sai_0(conn, monkeypat
     assert cli.main(["publicar"]) == 3
 
 
-def test_cli_derive_adiado_nao_publica(conn, monkeypatch):
+def test_cli_derive_adiado_nao_publica(banco_isolado, monkeypatch):
     """No run-due as tarefas não publicam: a agenda publica uma vez no fim."""
     from civico_etl.jobs import derive_stats as ds
 
+    monkeypatch.setenv("ETL_DATABASE_URL", banco_isolado)
     monkeypatch.setenv(portao.ENV_ADIADO, "1")
     monkeypatch.setattr(ds, "run_derive", lambda c: None)
     monkeypatch.setattr(K, "run_checks", lambda c: (_ for _ in ()).throw(AssertionError("não deveria checar")))
@@ -327,3 +336,40 @@ def test_run_derive_nao_revalida_mais(banco_isolado, monkeypatch):
         ds.run_derive(c)  # faz commit: só no banco isolado
     finally:
         c.close()
+
+
+def test_job_que_engole_o_portao_nao_fecha_como_succeeded(rw, vol):
+    """Um `except Exception` do job em volta de `apagar` não pode esconder o bloqueio: o run fecha `bloqueado`, não `succeeded`."""
+    rw.execute("create temp table zz_engole (k text)")
+    rw.execute("insert into zz_engole select g::text from generate_series(1, 50) g")
+    with pytest.raises(portao.PortaoReprovado):
+        with D.run(rw, vol, SRC) as r:
+            try:
+                portao.apagar(rw, "zz_engole", escopo="true", alvo="true", chave="k", r=r)
+            except Exception:  # noqa: BLE001 (o job ruim)
+                pass
+    assert _ultimo_run(rw, vol)["status"] == "bloqueado"
+
+
+def test_gravar_quebrado_nao_deixa_o_run_running_nem_troca_o_erro(rw, vol, monkeypatch):
+    """Etapa ou delta que falha ao gravar não pode deixar o run órfão nem mascarar o erro do job."""
+    def quebra(*a, **k):
+        raise RuntimeError("gravar quebrou")
+
+    monkeypatch.setattr(portao, "gravar", quebra)
+    with pytest.raises(ZeroDivisionError):
+        with D.run(rw, vol, SRC) as r:
+            r.etapas.append(portao.Etapa("portao_carga", "ok", "volume", 1))
+            1 / 0
+    assert _ultimo_run(rw, vol)["status"] == "failed"
+    with D.run(rw, vol, SRC) as r:  # e uma carga boa com gravar quebrado também fecha succeeded
+        r.tamanho_conjunto = 1
+    assert _ultimo_run(rw, vol)["status"] == "succeeded"
+
+
+def test_substitui_escopo_nao_guarda_chaves(rw, vol):
+    rw.execute("create temp table zz_subst (k text)")
+    rw.execute("insert into zz_subst select g::text from generate_series(1, 30) g")
+    with D.run(rw, vol, SRC) as r:
+        n = portao.apagar(rw, "zz_subst", escopo="true", alvo="true", limite=None, r=r)
+        assert n == 30 and r.deltas[0].chaves == [] and r.deltas[0].apagadas == 30

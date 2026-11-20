@@ -131,9 +131,19 @@ def _fail(conn: psycopg.Connection, r: Run, t0: float, e: BaseException) -> None
     conn.rollback()
     _keep_partial(r)
     _close(conn, r, "failed", t0, error=f"{type(e).__name__}: {e}"[:2000], tb=traceback.format_exc()[-4000:])
-    portao.marcar_desfeitos(r)
-    portao.gravar(conn, r)
-    conn.commit()
+    conn.commit()  # o fechamento do run vem primeiro: nunca fica `running` por causa de etapa ou delta
+    _gravar_portao(conn, r)
+
+
+def _gravar_portao(conn: psycopg.Connection, r: Run) -> None:
+    """Etapas e deltas depois do fechamento do run, em commit à parte. Falhar aqui só deixa aviso: o run já está fechado e o erro original segue."""
+    try:
+        portao.marcar_desfeitos(r)
+        portao.gravar(conn, r)
+        conn.commit()
+    except Exception as e:  # noqa: BLE001
+        conn.rollback()
+        log.warning("%s: etapas e deltas não foram gravados: %s", r.dataset, e)
 
 
 def _bloquear(conn: psycopg.Connection, r: Run, t0: float, e: portao.PortaoReprovado) -> None:
@@ -143,9 +153,8 @@ def _bloquear(conn: psycopg.Connection, r: Run, t0: float, e: portao.PortaoRepro
     _keep_partial(r)
     novo = portao.tem_portao(conn)
     _close(conn, r, "bloqueado" if novo else "failed", t0, error=(f"bloqueado pelo portão: {e}" if not novo else str(e))[:2000])
-    portao.marcar_desfeitos(r)
-    portao.gravar(conn, r)
     conn.commit()
+    _gravar_portao(conn, r)
 
 
 @contextmanager
@@ -208,10 +217,15 @@ def run(conn: psycopg.Connection, dataset: str, source_slug: str, *, input_check
         else:
             status = "partial" if r.partial_why else "succeeded"
             try:
+                portao.exigir_sem_bloqueio(r)  # um job que engoliu o PortaoReprovado não fecha como succeeded
                 portao.contrato_volume(conn, r)
                 rawstore.finalize_run(conn, r)  # D12: cópia datada do bruto; nunca derruba a carga, só deixa nota em r.notes
                 _close(conn, r, status, t0, error=_text(r.partial_why, 2000))
-                portao.gravar(conn, r)
+                try:
+                    with conn.transaction():  # savepoint: etapa ou delta que falha ao gravar não derruba uma carga boa
+                        portao.gravar(conn, r)
+                except Exception as e:  # noqa: BLE001
+                    log.warning("%s: etapas e deltas não foram gravados: %s", dataset, e)
                 _stamp(conn, dataset, src, r.id)
                 conn.commit()
             except portao.PortaoReprovado as e:

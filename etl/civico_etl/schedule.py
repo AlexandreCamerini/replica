@@ -634,8 +634,13 @@ def run_due(*, only: list[str] | None = None, dry_run: bool = False, force: bool
                     log.warning("move_legacy_notes falhou: %s", e)
                 due, rep.skipped = plan(c, now, only, force, has_repairs, include, exclude)
             today = now.date()
+            with _connect(url) as c:
+                conjuntos = estado_dos_conjuntos(c)
+            inativas = frozenset(f for _lit, f, off in conjuntos if off)  # D338.6: fonte suspensa/aposentada por pessoa não gera alerta
             for t in TASKS:
                 if (not only or t.name in only) and (include is None or t.name in include) and t.name not in exclude and t.window and not (t.needs_env and not env_ok(t.needs_env)):
+                    if fonte_inativa(t, today, conjuntos):
+                        continue
                     with _connect(url) as c:
                         m = missed_window(t, last_stamp(c, t, now.date()), now)
                     if m:
@@ -651,8 +656,11 @@ def run_due(*, only: list[str] | None = None, dry_run: bool = False, force: bool
                 with _connect(url) as c:
                     mark_attempt(c, t.name, start=False, exit_code=res["exit"], tail=res["tail"])
                 rep.ran.append({"task": t.name, "why": why, **res})
-                people_ran |= t.people and res["exit"] == 0
-                need_derive |= not t.derives and res["exit"] == 0
+                # exit 3 = um conjunto foi bloqueado pelo portão, mas o resto foi gravado: deriva do mesmo jeito (senão o publicar revalidaria dado bruto novo com derivado velho)
+                ok = res["exit"] in (0, 3)
+                people_ran |= t.people and ok
+                # tarefa que já deriva sozinha (derives=True) não chegou ao derive se saiu 3: a agenda deriva por ela
+                need_derive |= (not t.derives and ok) or res["exit"] == 3
             if rep.missed:  # depois das tarefas: o que ganhou carimbo desde a abertura da janela perdida deixa de ser alerta
                 by = {t.name: t for t in TASKS}
                 with _connect(url) as c:
@@ -671,7 +679,7 @@ def run_due(*, only: list[str] | None = None, dry_run: bool = False, force: bool
             rep.check_ok = _run_cli(["publicar"] if derive_ok else ["check"], 1, log_dir)["exit"] == 0
             with _connect(url) as c:
                 stamps, aw = source_stamps(c), awaiting_key_sources()
-                rep.overdue = overdue_sources(stamps, datetime.now(timezone.utc), aw, ignore_src, only_src)
+                rep.overdue = overdue_sources(stamps, datetime.now(timezone.utc), aw, ignore_src | inativas, only_src)
                 rep.awaiting = sorted(src for src in aw if stamps.get(src) is None)
                 rep.partial = partial_runs(c, os.environ["ETL_INVOCATION"])
                 mark_attempt(c, attempt_key, start=False, exit_code=2 if rep.alert else 0)

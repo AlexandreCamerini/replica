@@ -171,6 +171,22 @@ def test_run_due_com_derive_falhando_nao_publica(agenda):
     assert agenda.calls == ["ibge.places", "derive.stats", "check"]
 
 
+def test_run_due_com_fonte_suspensa_nao_alerta_por_prazo_nem_janela_perdida(agenda, monkeypatch):
+    """D338.6: fonte suspensa por pessoa não deixa o run-due sair 2 todo dia (prazo vencido e janela perdida são esperados)."""
+    agenda.stamps["tcu"] = datetime.now(timezone.utc) - timedelta(hours=S.MAX_AGE_H["tcu"] + 1)
+    assert S.main(ARGV) == 2  # sem suspensão, o prazo vencido alerta
+    monkeypatch.setattr(S, "estado_dos_conjuntos", lambda c: [("sancoes.tcu", "tcu", True)])
+    assert S.main(ARGV) == 0
+
+
+def test_run_due_tarefa_que_sai_3_deriva_mesmo_assim(agenda):
+    """camara.diario sai 3 (cota bloqueada) sem ter chegado ao derive dele: a agenda deriva por ele antes de publicar."""
+    agenda.due = [(next(t for t in S.TASKS if t.name == "camara.diario"), "vencida")]
+    agenda.exits["camara.diario"] = 3
+    S.main(["run-due", "--only", "camara.diario"])
+    assert agenda.calls == ["camara.diario", "derive.stats", "publicar"]
+
+
 def test_run_due_com_tarefa_que_falha_sai_2(agenda):
     agenda.due = [(next(t for t in S.TASKS if t.name == "ibge.places"), "nunca carregada")]
     agenda.exits["ibge.places"] = 3

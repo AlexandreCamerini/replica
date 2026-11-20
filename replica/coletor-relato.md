@@ -14,7 +14,7 @@ Documentos de origem:
 
 | Verificação | Comando | Resultado |
 |---|---|---|
-| Suíte do ETL | `cd etl && uv run --frozen --extra dev pytest -q -rs`, banco preparado como o CI (migrações, `seed`, `base.sql`) | **1779 passed**, 33 skipped, 4 xfailed |
+| Suíte do ETL | `cd etl && uv run --frozen --extra dev pytest -q -rs`, banco preparado como o CI (migrações, `seed`, `base.sql`) | **1784 passed**, 33 skipped, 4 xfailed |
 | Linha de base antes da D338 | mesmo comando, commit `376cdfc` | 1502 passed; 1 falha de ambiente (cópia sem `.git`, `code_version` nulo) |
 | Web: tipos | `tsc` sobre `src`, `e2e` e `e2e-admin` | limpo |
 | Web: testes unitários | `npm run test:unit` | 480 de 480 |
@@ -34,7 +34,8 @@ Documentos de origem:
 | **F4 · avaliação** | `cad_fonte_metricas` (5 medidas); transições automáticas; `adm_pedidos_fonte`; pedido de fonte no executor e na CLI | `test_avaliacao.py`, `test_admin_pedidos_fonte.py` | Feita. 12 achados Opus incorporados antes, 7 confirmados depois e corrigidos. |
 | **F5b · telas** | Fontes, Execuções (etapas, Delta, publicação retida), Dicionário, alertas na Visão geral, lado TS do pedido de fonte | 480 testes web; vetores de ouro iguais em Python e TS | Feita. Playwright escrito e **não executado**. Nada foi visto em navegador. |
 | **F6 · normalização** | `normalizar.py` com 4 regras versionadas; adoção em `camara.equipe`, `tse.candidatos` e `receita.arrecadacao`; `col_amostras_brutas` | `test_normalizar.py` (cerca de 100 casos); retratos sem diff | Feita. A adoção é parcial (seção 4). |
-| **Agenda e fonte suspensa** | `schedule.plan` pula tarefa de fonte suspensa ou aposentada (D338.14) | `test_agenda_fonte_suspensa.py` | Feita. |
+| **Agenda e fonte suspensa** | `schedule.plan` pula tarefa de fonte suspensa ou aposentada (D338.14); o run-due não alerta prazo nem janela perdida dessa fonte (D338.15) | `test_agenda_fonte_suspensa.py`, `test_codigos_saida.py` | Feita. |
+| **Revisão Opus da integração** | 4 defeitos confirmados e 6 plausíveis entre as frentes | 5 novos testes em `test_portao.py` e `test_codigos_saida.py` | Corrigidos (D338.15), exceto 3 pendências registradas (abaixo). |
 
 ## 3. Os riscos do diagnóstico, hoje
 
@@ -59,6 +60,8 @@ Documentos de origem:
 - **UX:** a avaliação é do Opus lendo o código. O critério "do alerta à etapa e ao motivo em até 2 cliques" é cumprido por construção, não por teste de uso.
 
 **Lacunas de funcionalidade, registradas nas decisões:**
+- **`parlamento.extras`** consta só na fonte `camara` no cadastro, mas grava dado do Senado: suspender a Câmara pula o Senado junto (D338.15).
+- **Bloqueio do portão aborta a tarefa inteira** em `ale.todas`, `sancoes.cgu` e `tse.contas`: um ano ou lista bloqueada impede os seguintes (só `camara.diario` segue o ciclo).
 - **Amostrador de normalização (F6):** desligado por padrão (`ETL_AMOSTRAS_BRUTAS=1`) e, hoje, só útil em `camara.equipe`. `data_fuso_brasilia@1` ficou sem adoção: `camara_equipe` grava `as_of = date.today()` no relógio do contêiner.
 - **Conformidade (F4):** a medida está inerte, porque nada grava a etapa `validar_contrato`.
 - **SLA vencido (F4):** a varredura só roda quando um run fecha. Com o ETL parado nada degrada; o console calcula na hora.
