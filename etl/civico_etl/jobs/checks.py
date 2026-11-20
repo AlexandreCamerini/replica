@@ -16,120 +16,30 @@ from .derive_stats import party_obs_tiebreak  # D201: mesmo desempate do PARTY_S
 
 log = logging.getLogger("etl.check")
 
-# D92: municípios sem prefeito titular em exercício com motivo conferido na fonte (consulta_cand_2024 do TSE, 03/11/2026).
-# Exceção sai da lista quando a fonte resolver (o check avisa quando uma exceção já tem prefeito: exceção vencida).
-SEM_ELEITO_2024 = "TSE: eleição de 2024 sem eleito válido (totalização #NULO/NÃO ELEITO após cassação ou anulação); interino (presidente da Câmara) não está em fonte aberta"
-PREFEITO_EXCECOES: dict[str, str] = {
-    "5300108": "Brasília: o DF não tem município nem prefeito (CF art. 32)",
-    "2605459": "Fernando de Noronha: distrito estadual administrado por PE, sem prefeito eleito",
-    "5200852": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "5210208": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "2100709": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "2104909": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "2110237": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "3141603": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "2403400": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "2800605": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "2801603": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "2804805": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "3551207": SEM_ELEITO_2024 + "; suplementar ainda não publicada",
-    "1508100": SEM_ELEITO_2024 + "; suplementar de 03/08/2025 publicada sem totalização (#NULO)",
-    "3532207": SEM_ELEITO_2024 + "; suplementar de 25/10/2026 ainda sem eleito totalizado",
-    "2412559": SEM_ELEITO_2024 + "; suplementar marcada para 06/12/2026",
-}
-_EXC = ", ".join(f"'{k}'" for k in sorted(PREFEITO_EXCECOES))
+# D338.5 / F3a: o dado de referência (governo por UF, totais do TSE, cota por deputado, exceções de prefeito, governador e vereador,
+# faixas de vereador) mora nas tabelas ref_* (migrações 0170-0171), cada linha com url_evidencia, conferido_em e valido_ate. Aqui só há
+# SQL que lê essas tabelas. Para mudar uma referência: atualizar a linha (e conferido_em/valido_ate) por migração ou pelo cadastro;
+# o texto antigo das constantes está no histórico do git (antes do commit D338.5). Referência vencida abre alerta em adm_alertas_referencia.
+REF_TABELAS = ("ref_governo_uf", "ref_governador_excecao", "ref_prefeito_excecao", "ref_presidente_tse", "ref_cota_deputado",
+               "ref_vereador_faixa", "ref_vereador_excecao")
+REFERENCIA_PADRAO_DIAS = 90  # prazo de conferência que a migração grava em valido_ate (conferido_em + 90)
 
-# BUG-019 / D168: votos válidos de presidente por turno publicados pelo TSE (detalhe_votacao_munzona_{ano}_BR.csv, soma de
-# QT_TOTAL_VOTOS_VALIDOS e de QT_APTOS; cdn.tse.jus.br/estatistica/sead/odsele, conferido em 03/11/2026).
-# (ano, turno) -> (votos válidos, eleitorado apto). Ano fora da tabela usa o maior eleitorado conhecido +10% como teto.
-PRESIDENTE_TSE: dict[tuple[int, int], tuple[int, int]] = {
-    (2018, 1): (107_050_749, 147_306_295), (2018, 2): (104_838_753, 147_306_294),
-    (2022, 1): (118_229_719, 156_454_011), (2022, 2): (118_552_353, 156_454_011),
-    (2026, 1): (119_300_788, 158_745_502), (2026, 2): (124_082_273, 158_745_502),
-}
-_PRES_VALUES = ", ".join(f"({y}, {t}, {v}, {a})" for (y, t), (v, a) in sorted(PRESIDENTE_TSE.items()))
-_PRES_TETO = int(max(a for _, a in PRESIDENTE_TSE.values()) * 1.1)
-
-# BUG-024 / D185 e BUG-031 / D203: UF sem governador titular em exercício só com motivo conferido na fonte.
-GOVERNADOR_EXCECOES: dict[str, str] = {
-    "RJ": "exercício interino pelo presidente do TJ-RJ desde 23/03/2026 (STF, Rcl 92644); o interino não é pessoa do diretório",
-    "RR": "exercício interino pelo presidente da ALE-RR desde 30/04/2026 (chapa de 2022 cassada); suplementar de 21/06/2026 sub judice",
-}
-_GOV_EXC = ", ".join(f"'{k}'" for k in sorted(GOVERNADOR_EXCECOES)) or "''"
+_EXC = "(select ibge_code from ref_prefeito_excecao)"
+_GOV_EXC = "(select uf from ref_governador_excecao)"
+_PRES_VALUES = "select ano, turno, votos_validos, aptos from ref_presidente_tse"
+_PRES_TETO = "(select (max(aptos) * 11 / 10) from ref_presidente_tse)"  # ano fora da tabela: maior eleitorado conhecido + 10%
+_GOV_VALUES = ("select uf, 'governador', governador_slug from ref_governo_uf "
+               "union all select uf, 'vice_governador', vice_slug from ref_governo_uf")
+_COTA_VALUES = "select deputado_id, ano, centavos from ref_cota_deputado"
+_VER_FAIXAS = "select populacao_ate, cadeiras from ref_vereador_faixa"
+_VER_EXC = "select ibge_code, cadeiras from ref_vereador_excecao"
 _GOVERNADORES_POR_UF = """
     select pl.uf, (select count(*) from mandates m join offices o on o.id = m.office_id
                    where m.place_id = pl.id and o.slug = 'governador' and m.role = 'titular' and m.status = 'em_exercicio'
                      and m.started_on <= current_date and m.ends_on > current_date) as n
     from places pl where pl.kind = 'uf'"""
 
-# BUG-031 / D203: quem exerce hoje governo e vice em cada UF, conferido em fonte oficial em 03/11/2026 (portal do governo, diário
-# oficial, Assembleia, tribunal ou TSE). O check exige que o banco tenha exatamente estas pessoas em exercício. None = ninguém do
-# diretório em exercício (interino de outro Poder, cargo vago ou fonte oficial que não confirma), e o último mandato que deixou o
-# cargo tem de trazer o motivo (`vacancy_note`) para a tela mostrar "—" com ele. Mudou na fonte: atualizar aqui e na lista
-# EXECUTIVO_FORA_DO_TSE (derive_stats). (UF) -> (governador, vice, fonte do governador)
-GOVERNO_POR_UF: dict[str, tuple[str | None, str | None, str]] = {
-    "AC": ("mailza", None, "https://agencia.ac.gov.br/gladson-cameli-transmite-governo-do-acre-para-mailza-assis-que-define-saude-emprego-e-seguranca-como-prioridades-um-tempo-de-trabalho-uniao-e-avanco/"),
-    "AL": ("paulo-dantas", None, "https://alagoas.al.gov.br/governo/governador-de-alagoas"),
-    "AM": ("roberto-cidade", "serafim-correa", "https://www.amazonas.am.gov.br/orgaos_entidades/governadoria/"),  # vice: ALEAM 14/10/2026 (D228)
-    "AP": ("clecio", "teles-jr", "https://diofe.portal.ap.gov.br/portal/edicoes/download/10141"),
-    "BA": ("jeronimo", "geraldo-junior", "https://www.tse.jus.br/comunicacao/noticias/2026/Outubro/jeronimo-rodrigues-pt-e-reeleito-governador-da-bahia-no-1o-turno"),
-    "CE": ("elmano-de-freitas", "jade-romero", "https://www.tse.jus.br/comunicacao/noticias/2026/Outubro/elmano-de-freitas-e-reeleito-governador-do-ceara"),
-    "DF": ("celina-leao", None, "https://www.cl.df.gov.br/-/celina-leao-toma-posse-como-governadora-do-distrito-federal"),
-    "ES": ("ricardo-ferraco", None, "https://www.es.gov.br/Noticia/ricardo-ferraco-toma-posse-como-governador-do-espirito-santo"),
-    "GO": ("daniel-vilela", None, "https://goias.gov.br/abc/daniel-vilela-toma-posse-como-governador-de-goias/"),
-    "MA": ("carlos-brandao", "felipe-camarao", "https://egma.ma.gov.br/noticias/brandao-recebe-novo-presidente-da-famem-no-palacio-dos-leoes-e-celebra-a-unidade-entre-os-prefeitos-maranhenses"),
-    "MG": ("professor-mateus", None, "https://www.mg.gov.br/governador/mateus-simoes-de-almeida"),
-    "MS": ("eduardo-riedel", "barbosinha", "https://www.tse.jus.br/comunicacao/noticias/2026/Outubro/eduardo-riedel-pp-e-eleito-governador-de-mato-grosso-do-sul"),
-    "MT": ("otaviano-pivetta", None, "https://www.al.mt.gov.br/midia/texto/almt-da-posse-a-otaviano-pivetta-como-governador-apos-renuncia-de-mauro-mendes/visualizar"),
-    "PA": ("hana", None, "https://www.seplad.pa.gov.br/2026/04/07/governadora-do-para-hana-ghassan-destaca-avancos-e-projeto-proximos-passos-do-estado/"),
-    "PB": ("lucas-ribeiro", None, "https://auniao.pb.gov.br/noticias/caderno_politicas/lucas-ribeiro-assume-governo-da-pb"),
-    "PE": ("raquel-lyra", "priscila-krause", "https://portal.tjpe.jus.br/-/presidente-do-tjpe-retransmite-governo-do-estado-a-raquel-lyra"),
-    "PI": ("rafael-fonteles", "themistocles-filho", "https://www.tse.jus.br/comunicacao/noticias/2026/Outubro/rafael-fonteles-pt-e-reeleito-governador-do-piaui"),
-    "PR": ("carlos-massa-ratinho-junior", "darci-piana", "https://www.parana.pr.gov.br/aen/Noticia/Ratinho-Junior-assina-decreto-que-estabelece-regras-da-transicao-para-governador-eleito"),
-    "RJ": (None, None, "https://noticias.stf.jus.br/postsnoticias/stf-decide-que-presidente-do-tj-deve-ser-mantido-como-governador-do-rio-de-janeiro/"),
-    "RN": ("fatima-bezerra", "walter-alves", "https://webdisk.diariooficial.rn.gov.br/Jornal/12026-10-30.pdf"),
-    "RO": ("coronel-marcos-rocha", "sergio-goncalves", "https://rondonia.ro.gov.br/encontro-de-catadores-de-materiais-reciclaveis-de-rondonia-aponta-a-consolidacao-da-politica-publica-de-reciclagem/"),
-    "RR": (None, None, "https://al.rr.leg.br/2026/04/30/apos-decisao-do-tse-alerr-oficializa-troca-de-comando-interina-nos-poderes-executivo-e-legislativo/"),
-    "RS": ("eduardo-leite", "gabriel-souza", "https://www.estado.rs.gov.br/vice-governador"),
-    "SC": ("jorginho-mello", "delegada-marilisa", "https://portal.doe.sea.sc.gov.br/repositorio/2026/20261016/Jornal/22862.pdf"),
-    "SE": ("fabio", "zezinho", "https://www.tse.jus.br/comunicacao/noticias/2026/Outubro/em-sergipe-fabio-mitidieri-psd-e-reeleito-governador-do-estado"),
-    "SP": ("tarcisio", "felicio-ramuth", "https://www.sp.gov.br/sp/institucional/estrutura/governador"),
-    "TO": ("wanderlei-barbosa", "laurez-moreira", "https://www.to.gov.br/secom/noticias/governador-wanderlei-barbosa-entrega-veiculos-e-fortalece-a-rede-de-assistencia-social-em-17-municipios/74pk0974rl81"),
-}
-def _sql_slug(x: str | None) -> str:
-    return f"'{x}'" if x else "null"
 
-
-_GOV_VALUES = ", ".join(
-    f"('{uf}', 'governador', {_sql_slug(g)}), ('{uf}', 'vice_governador', {_sql_slug(v)})" for uf, (g, v, _) in sorted(GOVERNO_POR_UF.items())
-)
-
-# BUG-020 / D183: cota parlamentar de uma amostra fixa contra o total da Câmara (arquivo Ano-AAAA.csv.zip + linhas que só a API
-# tem, D181), conferido em 03/11/2026 na API /deputados/{id}/despesas e na página camara.leg.br/deputados/{id}?ano=AAAA.
-# (id da Câmara, ano) -> centavos. Tolerância de 0,5% para republicação da fonte; o defeito do BUG-020 era -9% a -14%.
-COTA_REFERENCIA: dict[tuple[str, int], int] = {
-    ("204528", 2024): 6_712_529, ("204528", 2025): 10_469_375,    # Adriana Ventura (2025: 104.693,75; antes da correção 89.595,04)
-    ("178975", 2024): 31_139_916, ("178975", 2025): 37_720_507,   # Baleia Rossi (2025 antes: 343.601,05)
-    ("204534", 2024): 51_872_520, ("204534", 2025): 53_151_883,   # Tabata Amaral
-    ("204536", 2024): 16_236_521, ("204536", 2025): 15_175_134,   # Kim Kataguiri
-    ("209787", 2024): 41_202_602, ("209787", 2025): 46_343_464,   # Nikolas Ferreira
-    # BUG-030 / D200: deputados com "complementação do auxílio-moradia" (subcota 40), que a Câmara soma e o banco subtraía.
-    # Página camara.leg.br/deputados/{id}?ano=AAAA lida em 03/11/2026; entre parênteses, o banco antes da correção.
-    ("220616", 2024): 51_637_469,   # Luciano Vieira (PL-RJ): 516.374,69 (antes 449.993,86)
-    ("220645", 2025): 50_661_691,   # Erika Hilton (PSOL-SP): 506.616,91 (antes 444.871,49)
-    ("104552", 2024): 58_455_230,   # Socorro Neri (AC, Norte): 584.552,30 (antes 489.824,30)
-    ("180214", 2025): 62_110_520,   # Pastor Diniz (RR, Norte): 621.105,20 (antes 529.871,20)
-    ("141464", 2024): 56_585_432,   # José Airton Félix Cirilo (CE, Nordeste): 565.854,32 (antes 476.820,32)
-    ("204431", 2025): 57_080_589,   # Marcos Aurélio Sampaio (PI, Nordeste): 570.805,89 (antes 528.877,89)
-    # "passagem aérea - missão oficial" (subcota 996): mesmo sinal invertido, e a API repetia a linha sem documento
-    ("160541", 2025): 43_540_301,   # 435.403,01 (antes 249.604,71)
-    # BUG-034 / D230: linha com glosa e líquido = documento - 2 x glosa; a página soma o documento.
-    ("92346", 2020): 31_837_074,    # Eduardo Bolsonaro: 318.370,74 (antes 310.702,74; fev 6800/3834/-868)
-    ("141421", 2021): 49_125_201,   # Eduardo da Fonte: 491.252,01 (antes 464.478,01; ago e set, 3 linhas)
-    ("204409", 2022): 35_495_817,   # Daniel Trzeciak: 354.958,17 (antes 352.526,55; mesmo documento duas vezes na subcota 3)
-    # Enio Verri 2020 (132504) fica fora: a página dá 423.942,17 e a linha 6550/4431.33/-1762.66 não tem regra que a
-    # explique (D230); o banco mantém o valor da fonte, 416.179,51.
-}
 def stamp_regua_h(tasks=None) -> dict[str, int]:
     """BUG-055: prefixo de dataset -> horas até o carimbo vencer, para as tarefas com cadência maior que 48 h (cadência +
     STAMP_FOLGA_H). Só prefixos fixos (as famílias por ano do TSE têm a régua própria de 60 dias). O resto fica em 48 h."""
@@ -145,63 +55,60 @@ STAMP_DIARIO_H = 48  # régua das famílias diárias (votações, deputados, pre
 STAMP_FOLGA_H = 48  # folga sobre a cadência da tarefa: uma falha, a nova tentativa (retry de 24 h) e a próxima chamada
 _STAMP_REGUA_VALUES = ", ".join(f"('{p}', {h})" for p, h in sorted(stamp_regua_h().items())) or "(null, null)"
 
-_COTA_VALUES = ", ".join(f"('{d}', {y}, {c})" for (d, y), c in sorted(COTA_REFERENCIA.items())) or "(null, null, null)"
-
 _PREFEITOS_POR_MUNICIPIO = f"""
     select pl.ibge_code, (select count(*) from mandates m join offices o on o.id = m.office_id
                           where m.place_id = pl.id and o.slug = 'prefeito' and m.role = 'titular' and m.status = 'em_exercicio'
                             and m.started_on <= current_date and m.ends_on > current_date) as n
     from places pl where pl.kind = 'municipio'"""
 
-# BUG-049 / D251: vereadores em exercício por município <= cadeiras da CF art. 29, IV (EC 58/2009), pela população do IBGE.
-# O teto é calculado com a população de hoje (places.population); a Câmara fixa as cadeiras pela Lei Orgânica com a população
-# da época da eleição, então município que encolheu de faixa elege mais do que o teto de hoje. Esses ficam aqui, com o número
-# de eleitos do TSE como teto deles (não passa sem limite) e o motivo. Conferido em 04/11/2026: os 25 têm exatamente os
-# eleitos do TSE 2024 em exercício. Manacapuru (21) está acima do teto da CF até pela população do Censo; é o que o TSE publicou.
-VEREADOR_FAIXAS: list[tuple[int, int]] = [
-    (15_000, 9), (30_000, 11), (50_000, 13), (80_000, 15), (120_000, 17), (160_000, 19), (300_000, 21), (450_000, 23), (600_000, 25),
-    (750_000, 27), (900_000, 29), (1_050_000, 31), (1_200_000, 33), (1_350_000, 35), (1_500_000, 37), (1_800_000, 39), (2_400_000, 41),
-    (3_000_000, 43), (4_000_000, 45), (5_000_000, 47), (6_000_000, 49), (7_000_000, 51), (8_000_000, 53), (2_147_483_647, 55),
-]
-VEREADOR_EXCECOES: dict[str, tuple[int, str]] = {
-    "1302504": (21, "Manacapuru/AM: o TSE elegeu 21 em 2024; IBGE 2026 = 113.042 hab."),
-    "1303569": (13, "Rio Preto da Eva/AM: o TSE elegeu 13 em 2024; IBGE 2026 = 25.342 hab."),
-    "1303601": (11, "Santa Isabel do Rio Negro/AM: o TSE elegeu 11 em 2024; IBGE 2026 = 13.724 hab."),
-    "1503457": (13, "Ipixuna do Pará/PA: o TSE elegeu 13 em 2024; IBGE 2026 = 28.403 hab."),
-    "1506708": (13, "Santana do Araguaia/PA: o TSE elegeu 13 em 2024; IBGE 2026 = 29.273 hab."),
-    "2100477": (13, "Alto Alegre do Pindaré/MA: o TSE elegeu 13 em 2024; IBGE 2026 = 26.241 hab."),
-    "2102077": (11, "Bom Lugar/MA: o TSE elegeu 11 em 2024; IBGE 2026 = 12.333 hab."),
-    "2102358": (11, "Buritirana/MA: o TSE elegeu 11 em 2024; IBGE 2026 = 13.098 hab."),
-    "2102408": (11, "Cajapió/MA: o TSE elegeu 11 em 2024; IBGE 2026 = 10.331 hab."),
-    "2103307": (19, "Codó/MA: o TSE elegeu 19 em 2024; IBGE 2026 = 118.272 hab."),
-    "2106300": (11, "Magalhães de Almeida/MA: o TSE elegeu 11 em 2024; IBGE 2026 = 13.873 hab."),
-    "2106904": (13, "Monção/MA: o TSE elegeu 13 em 2024; IBGE 2026 = 28.526 hab."),
-    "2110278": (11, "Santo Amaro do Maranhão/MA: o TSE elegeu 11 em 2024; IBGE 2026 = 14.294 hab."),
-    "2111029": (11, "São João do Carú/MA: o TSE elegeu 11 em 2024; IBGE 2026 = 12.305 hab."),
-    "2112704": (15, "Vargem Grande/MA: o TSE elegeu 15 em 2024; IBGE 2026 = 44.359 hab."),
-    "2114007": (15, "Zé Doca/MA: o TSE elegeu 15 em 2024; IBGE 2026 = 41.704 hab."),
-    "2300705": (11, "Alto Santo/CE: o TSE elegeu 11 em 2024; IBGE 2026 = 14.327 hab."),
-    "2801504": (11, "Carmópolis/SE: o TSE elegeu 11 em 2024; IBGE 2026 = 14.226 hab."),
-    "2804201": (11, "Monte Alegre de Sergipe/SE: o TSE elegeu 11 em 2024; IBGE 2026 = 14.829 hab."),
-    "2805406": (13, "Poço Redondo/SE: o TSE elegeu 13 em 2024; IBGE 2026 = 29.352 hab."),
-    "2905156": (11, "Caetanos/BA: o TSE elegeu 11 em 2024; IBGE 2026 = 11.370 hab."),
-    "3134004": (11, "Itinga/MG: o TSE elegeu 11 em 2024; IBGE 2026 = 13.928 hab."),
-    "3145307": (13, "Novo Cruzeiro/MG: o TSE elegeu 13 em 2024; IBGE 2026 = 27.094 hab."),
-    "5007935": (11, "Sonora/MS: o TSE elegeu 11 em 2024; IBGE 2026 = 14.804 hab."),
-    "5107701": (11, "Rosário Oeste/MT: o TSE elegeu 11 em 2024; IBGE 2026 = 14.848 hab."),
-}
+# BUG-049 / D251: vereadores em exercício por município <= cadeiras da CF art. 29, IV (EC 58/2009), pela população do IBGE; faixas e
+# exceções (com motivo e evidência) em ref_vereador_faixa e ref_vereador_excecao.
+_cache_ref: dict | None = None
 
 
-def vereador_seats(population: int) -> int:
-    """Cadeiras máximas de vereador pela população (CF art. 29, IV)."""
-    return next(s for lim, s in VEREADOR_FAIXAS if population <= lim)
+def carregar_referencia(conn: psycopg.Connection) -> dict:
+    """Lê as tabelas ref_* para as estruturas que o código e os testes usam (mesmo formato das antigas constantes)."""
+    q = lambda sql: [tuple(r.values()) if hasattr(r, "values") else tuple(r) for r in conn.execute(sql).fetchall()]
+    return {
+        "GOVERNO_POR_UF": {uf: (g, v, f) for uf, g, v, f in q("select uf, governador_slug, vice_slug, url_evidencia from ref_governo_uf")},
+        "GOVERNADOR_EXCECOES": dict(q("select uf, motivo from ref_governador_excecao")),
+        "PREFEITO_EXCECOES": dict(q("select ibge_code, motivo from ref_prefeito_excecao")),
+        "PRESIDENTE_TSE": {(y, t): (v, a) for y, t, v, a in q("select ano, turno, votos_validos, aptos from ref_presidente_tse")},
+        "COTA_REFERENCIA": {(d, y): c for d, y, c in q("select deputado_id, ano, centavos from ref_cota_deputado")},
+        "VEREADOR_FAIXAS": q("select populacao_ate, cadeiras from ref_vereador_faixa order by populacao_ate"),
+        "VEREADOR_EXCECOES": {k: (n, m) for k, n, m in q("select ibge_code, cadeiras, motivo from ref_vereador_excecao")},
+    }
 
 
-_VER_FAIXAS = ", ".join(f"({l}, {s})" for l, s in VEREADOR_FAIXAS)
-_VER_EXC = ", ".join(f"('{k}', {n})" for k, (n, _) in sorted(VEREADOR_EXCECOES.items()))
+def __getattr__(name: str):
+    """Compatibilidade: as antigas constantes de módulo (GOVERNO_POR_UF etc.) agora vêm do banco, na primeira leitura (cache por processo).
+    Conecta por ETL_DATABASE_URL/DATABASE_URL; sem eles, usa o banco local de desenvolvimento (porta 54329) SEM gravar no ambiente.
+    Sem banco, levanta AttributeError (hasattr dá False). O código de produção não usa isto: run_checks lê pela própria conexão."""
+    global _cache_ref
+    if name not in ("GOVERNO_POR_UF", "GOVERNADOR_EXCECOES", "PREFEITO_EXCECOES", "PRESIDENTE_TSE", "COTA_REFERENCIA", "VEREADOR_FAIXAS", "VEREADOR_EXCECOES"):
+        raise AttributeError(name)
+    if _cache_ref is None:
+        import os
+
+        from psycopg.rows import dict_row
+
+        url = os.environ.get("ETL_DATABASE_URL") or os.environ.get("DATABASE_URL") or "postgres://postgres@localhost:54329/civico"
+        try:
+            with psycopg.connect(url, row_factory=dict_row, connect_timeout=5) as c:
+                _cache_ref = carregar_referencia(c)
+        except psycopg.Error as e:
+            raise AttributeError(f"{name}: referência indisponível ({type(e).__name__})") from e
+    return _cache_ref[name]
+
+
+def vereador_seats(population: int, faixas: list[tuple[int, int]] | None = None) -> int:
+    """Cadeiras máximas de vereador pela população (CF art. 29, IV), das faixas em ref_vereador_faixa (`faixas` = já lidas pela conexão do check)."""
+    return next(s for lim, s in (faixas if faixas is not None else __getattr__("VEREADOR_FAIXAS")) if population <= lim)
+
+
 VEREADORES_ACIMA_DO_TETO = f"""
-    with f(lim, seats) as (values {_VER_FAIXAS}),
-         exc(ibge_code, seats) as (values {_VER_EXC}),
+    with f(lim, seats) as ({_VER_FAIXAS}),
+         exc(ibge_code, seats) as ({_VER_EXC}),
          cad as (select pl.id, pl.ibge_code, coalesce(x.seats, (select min(f.seats) from f where pl.population <= f.lim)) seats
                  from places pl left join exc x on x.ibge_code = pl.ibge_code where pl.kind = 'municipio' and pl.population is not null),
          ex as (select m.place_id, count(*) n from mandates m join offices o on o.id = m.office_id and o.slug = 'vereador'
@@ -214,7 +121,7 @@ CHECKS: list[tuple[str, str]] = [
         # das candidaturas carregadas nunca passa do total de válidos do TSE (nem do eleitorado, em ano fora da tabela);
         # nenhuma candidatura passa do total; e a soma por município nunca passa do voto da candidatura (exterior fica fora).
         "presidente: votos por turno <= votos válidos do TSE (ou eleitorado) e votos por município <= total da candidatura",
-        f"""with tse (year, round, validos, aptos) as (values {_PRES_VALUES}),
+        f"""with tse (year, round, validos, aptos) as ({_PRES_VALUES}),
            s as (select e.year, e.round, sum(c.votes) as soma, max(c.votes) as maior
                  from candidacies c join elections e on e.id = c.election_id join contests ct on ct.id = c.contest_id
                  join offices o on o.id = ct.office_id
@@ -278,7 +185,7 @@ CHECKS: list[tuple[str, str]] = [
     ),
     (
         "cota: amostra fixa de deputados e anos = total da Câmara (±0,5%)",
-        f"""with ref (dep, year, cents) as (values {_COTA_VALUES}),
+        f"""with ref (dep, year, cents) as ({_COTA_VALUES}),
            d as (select r.dep, r.year, r.cents,
                         (select coalesce(sum(x.amount_cents), 0) from expenses x
                          join legislative_bodies b on b.id = x.body_id and b.kind = 'camara_deputados'
@@ -320,14 +227,14 @@ CHECKS: list[tuple[str, str]] = [
     ),
     (
         "UF: exatamente 1 governador titular em exercício (salvo exceção listada com motivo)",
-        f"select count(*) from ({_GOVERNADORES_POR_UF}) x where x.n <> 1 and x.uf not in ({_GOV_EXC})",
+        f"select count(*) from ({_GOVERNADORES_POR_UF}) x where x.n <> 1 and x.uf not in {_GOV_EXC}",
     ),
     (
         # BUG-031 / D203: contar linhas não basta (DF, RJ e RR passavam com quem já tinha saído). Cada UF: a pessoa em exercício
         # é a da lista conferida na fonte (GOVERNO_POR_UF), para governador e para vice; sem ninguém, o último mandato que deixou
         # o cargo explica a vaga (vacancy_note), e a UF sem governador tem de estar em GOVERNADOR_EXCECOES.
         "UF: governador e vice em exercício = lista conferida na fonte oficial (GOVERNO_POR_UF), e vaga com motivo",
-        f"""with ref (uf, cargo, slug) as (values {_GOV_VALUES}),
+        f"""with ref (uf, cargo, slug) as ({_GOV_VALUES}),
            ex as (select pl.uf, o.slug as cargo, string_agg(p.slug, ',' order by p.slug) as slugs
                   from mandates m join offices o on o.id = m.office_id join places pl on pl.id = m.place_id join people p on p.id = m.person_id
                   where pl.kind = 'uf' and o.slug in ('governador', 'vice_governador') and m.status = 'em_exercicio'
@@ -339,7 +246,7 @@ CHECKS: list[tuple[str, str]] = [
                    order by pl.uf, o.slug, m.started_on desc)
            select (select count(*) from ref r left join ex e using (uf, cargo) where e.slugs is distinct from r.slug)
                 + (select count(*) from ref r left join ult u using (uf, cargo) where r.slug is null and u.vacancy_note is null)
-                + (select count(*) from ref r where r.cargo = 'governador' and r.slug is null and r.uf not in ({_GOV_EXC}))
+                + (select count(*) from ref r where r.cargo = 'governador' and r.slug is null and r.uf not in {_GOV_EXC})
                 + (select count(*) from (select distinct uf from ref) u where u.uf not in (select uf from places where kind = 'uf'))
                 + abs((select count(*) from places where kind = 'uf') - (select count(distinct uf) from ref))""",
     ),
@@ -365,7 +272,7 @@ CHECKS: list[tuple[str, str]] = [
     (
         # D92 / BUG-014: a regressão de cassação "com recurso" tirou o prefeito de 7 cidades e nenhum check pegou
         "município: exatamente 1 prefeito titular em exercício (salvo exceção listada com motivo)",
-        f"select count(*) from ({_PREFEITOS_POR_MUNICIPIO}) x where x.n <> 1 and x.ibge_code not in ({_EXC})",
+        f"select count(*) from ({_PREFEITOS_POR_MUNICIPIO}) x where x.n <> 1 and x.ibge_code not in {_EXC}",
     ),
     (
         "mesma pessoa com dois mandatos sobrepostos no mesmo cargo (deveria ser impossível pela exclusão)",
@@ -525,6 +432,46 @@ CHECKS: list[tuple[str, str]] = [
 ]
 
 
+def _alertas_referencia(conn: psycopg.Connection) -> list[dict]:
+    """Referência vencida (valido_ate < hoje) em qualquer ref_*: abre alerta em adm_alertas_referencia, fecha o que foi reconferido.
+    Não afeta o resultado do check (só o log). Grava por conexão própria (o check não comita a dele); falha ao gravar degrada para aviso."""
+    union = " union all ".join(
+        f"select '{t}' as tabela, {chave} as chave, {motivo} as motivo, url_evidencia, conferido_em, valido_ate from {t} where valido_ate < current_date"
+        for t, chave, motivo in (
+            ("ref_governo_uf", "uf", "'governo e vice da UF'"),
+            ("ref_governador_excecao", "uf", "motivo"),
+            ("ref_prefeito_excecao", "ibge_code", "motivo"),
+            ("ref_presidente_tse", "ano::text || '/' || turno::text", "'totais do TSE (presidente)'"),
+            ("ref_cota_deputado", "deputado_id || '/' || ano::text", "'cota parlamentar da amostra'"),
+            ("ref_vereador_faixa", "populacao_ate::text", "'faixa de cadeiras de vereador (CF art. 29)'"),
+            ("ref_vereador_excecao", "ibge_code", "motivo"),
+        )
+    )
+    vencidas = list(conn.execute(f"select * from ({union}) v order by tabela, chave"))
+    try:
+        from .. import db
+
+        w = db.connect()
+        try:
+            w.execute("set lock_timeout = '5s'")  # não trava o check por causa de um lock alheio: estourou, vira aviso
+            w.execute("set statement_timeout = '30s'")
+            w.execute("create temp table _venc (tabela text, chave text, motivo text, url_evidencia text, conferido_em date, valido_ate date) on commit drop")
+            with w.cursor() as cur:
+                cur.executemany("insert into _venc values (%s, %s, %s, %s, %s, %s)",
+                                [(r["tabela"], r["chave"], r["motivo"], r["url_evidencia"], r["conferido_em"], r["valido_ate"]) for r in vencidas])
+            w.execute("""insert into adm_alertas_referencia (tabela, chave, motivo, url_evidencia, conferido_em, valido_ate)
+                         select tabela, chave, motivo, url_evidencia, conferido_em, valido_ate from _venc
+                         on conflict (tabela, chave) where resolvido_em is null do nothing""")
+            w.execute("""update adm_alertas_referencia a set resolvido_em = now()
+                         where a.resolvido_em is null and not exists (select 1 from _venc v where v.tabela = a.tabela and v.chave = a.chave)""")
+            w.commit()
+        finally:
+            w.close()
+    except (Exception, SystemExit) as e:
+        log.warning("referência vencida: não consegui gravar adm_alertas_referencia (%s: %s)", type(e).__name__, e)
+    return vencidas
+
+
 def run_checks(conn: psycopg.Connection) -> int:
     failed = 0
     for name, q in CHECKS:
@@ -534,17 +481,22 @@ def run_checks(conn: psycopg.Connection) -> int:
             log.error("FALHOU: %s (%s)", name, n)
         else:
             log.info("ok: %s", name)
-    stale = [r["ibge_code"] for r in conn.execute(f"select ibge_code from ({_PREFEITOS_POR_MUNICIPIO}) x where x.n = 1 and x.ibge_code in ({_EXC})")]
+    stale = [r["ibge_code"] for r in conn.execute(f"select ibge_code from ({_PREFEITOS_POR_MUNICIPIO}) x where x.n = 1 and x.ibge_code in {_EXC}")]
     if stale:
         log.warning("exceção vencida (o município já tem prefeito; tirar de PREFEITO_EXCECOES): %s", ", ".join(sorted(stale)))
-    log.info("prefeito: %d município(s) em exceção listada (PREFEITO_EXCECOES, com motivo)", len(PREFEITO_EXCECOES))
+    log.info("prefeito: %d município(s) em exceção listada (PREFEITO_EXCECOES, com motivo)", conn.execute("select count(*) n from ref_prefeito_excecao").fetchone()["n"])
+    faixas = [(r["populacao_ate"], r["cadeiras"]) for r in conn.execute("select populacao_ate, cadeiras from ref_vereador_faixa order by populacao_ate")]
     sobra = [r["ibge_code"] for r in conn.execute(
         """select pl.ibge_code, pl.population, (select count(*) from mandates m join offices o on o.id = m.office_id and o.slug = 'vereador'
                   where m.place_id = pl.id and m.status = 'em_exercicio' and m.started_on <= current_date and m.ends_on > current_date) n
-           from places pl where pl.kind = 'municipio' and pl.ibge_code = any(%s)""", (sorted(VEREADOR_EXCECOES),))
-             if r["population"] is not None and r["n"] <= vereador_seats(r["population"])]
+           from places pl where pl.kind = 'municipio' and pl.ibge_code in (select ibge_code from ref_vereador_excecao)""")
+             if r["population"] is not None and r["n"] <= vereador_seats(r["population"], faixas)]
     if sobra:
         log.warning("exceção de vereador vencida (o município já cabe no teto pela população; tirar de VEREADOR_EXCECOES): %s", ", ".join(sorted(sobra)))
+    venc = _alertas_referencia(conn)
+    if venc:
+        log.warning("referência vencida (valido_ate < hoje; alerta em adm_alertas_referencia): %s",
+                    "; ".join(f"{r['tabela']}:{r['chave']} (até {r['valido_ate']})" for r in venc[:20]) + (f" e mais {len(venc) - 20}" if len(venc) > 20 else ""))
     failed += run_identity_checks(conn)
     if failed:
         log.error("%d invariante(s) quebrada(s)", failed)

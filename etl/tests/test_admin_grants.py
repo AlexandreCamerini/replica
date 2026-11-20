@@ -35,6 +35,7 @@ ADM = {
     "adm_rodadas", "adm_tentativas", "adm_evidencias", "adm_vinculos", "adm_propostas", "adm_pendencias",
     "adm_pendencia_propostas", "adm_decisoes", "adm_overrides", "adm_pareceres", "adm_pedidos", "adm_pedidos_decisao",
     "adm_admins",  # 0156: o admin_central só lê
+    "adm_alertas_referencia",  # 0172 (D338.5/F3a): alerta de referência vencida, só leitura
 }
 ADM_SEM_ACESSO = {"adm_admins_log"}  # 0156: só o dono lê e acrescenta; nenhum grant, nenhuma policy
 DOMINIO = {
