@@ -195,12 +195,14 @@ source "$ROOT/db/railway/lib-uri.sh"
 
 LOG="${D338_LOG:-$HOME/Library/Logs/civico-d338-subir.log}"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/Backups/segueovoto}"
-SIMULAR=0; SEM_CENTRAL=0; DESDE=3
+SIMULAR=0; SEM_CENTRAL=0; DESDE=3; ENSAIO=0
+ROLES="${ROLES:-$HOME/.config/segueovoto/railway-roles.env}"
 _PGDIR=""; PG_SAFE=""; FULL=""; DBNAME=""; PENDENTES=""; N_PEND=0; BACKUP_FILE=""
 
 usage() {
   cat <<'USO'
-Uso: bash etl/deploy/d338-subir.sh [--simular] [--sem-central] [--desde N]
+Uso: bash etl/deploy/d338-subir.sh [--ensaio] [--simular] [--sem-central] [--desde N]
+  --ensaio       lê a URI do civico_etl do ensaio direto de ~/.config/segueovoto/railway-roles.env (sem colar nada) e só aceita o database civico_ensaio.
   --simular      só confere (preflight, conexão, pendentes). Não faz backup, não migra, não faz deploy.
   --sem-central  não faz o deploy da central (estágio 7).
   --desde N      retoma a partir do estágio N (3 a 8). Os estágios 1 e 2 (só leitura) sempre rodam.
@@ -211,6 +213,7 @@ while (( $# )); do
   # o macOS e alguns terminais trocam "--" por travessão (— ou –) ao digitar ou colar: aceita as duas formas
   arg="${1//—/-}"; arg="${arg//–/-}"
   case "$arg" in
+    --ensaio|-ensaio) ENSAIO=1 ;;
     --simular|-simular) SIMULAR=1 ;;
     --sem-central|-sem-central) SEM_CENTRAL=1 ;;
     --desde|-desde) shift; DESDE="${1:-}"; [[ "$DESDE" =~ ^[3-8]$ ]] || { echo "--desde espera 3 a 8"; exit 2; } ;;
@@ -258,10 +261,21 @@ logline "preflight ok $BRANCH@$HEAD_SHA"
 
 # ── 2. Conexão e estado da produção ───────────────────────────────────────
 stage "Conectar na produção e conferir o estado (só leitura)"
-say "Cole a URI de escrita do role civico_etl no database do Segue o Voto."
-note "Formato: postgres://civico_etl:SENHA@host:porta/civico   (entrada oculta; nada é exibido nem gravado)."
-ask_secret PROD_URL "URI:"
+if (( ENSAIO )); then
+  [[ -r "$ROLES" ]] || die "falta $ROLES (configurar-dono.sh --etapa roles)."
+  PROD_URL="$(grep '^civico_etl_URL=' "$ROLES" | head -1 | cut -d= -f2-)"
+  [[ -n "$PROD_URL" ]] || die "$ROLES não tem a linha civico_etl_URL=."
+  [[ "$(uri db "$PROD_URL")" == "civico_ensaio" ]] || die "--ensaio só aceita o database civico_ensaio (a URI do arquivo aponta para '$(uri db "$PROD_URL")')."
+  say "URI do ensaio lida de $ROLES (nada foi digitado nem colado)."
+else
+  say "Cole a URI de escrita do role civico_etl no database do Segue o Voto."
+  note "Formato: postgres://civico_etl:SENHA@host:porta/civico   (entrada oculta; nada é exibido nem gravado)."
+  ask_secret PROD_URL "URI:"
+fi
 [[ "$PROD_URL" =~ ^postgres(ql)?:// ]] || die "não começa com postgres://."
+if [[ "$(uri host "$PROD_URL")" == *supabase.co* ]]; then
+  die "essa URI é do SUPABASE, a produção de hoje (ainda na 0144). O D338 não vai para lá: vai para o Railway, depois do corte. Para ensaiar, use --ensaio."
+fi
 if is_local "$PROD_URL" && [[ "${D338_PERMITE_LOCAL:-0}" != 1 ]]; then die "é um banco local. (Ensaio local: D338_PERMITE_LOCAL=1.)"; fi
 FULL="$(secure "$PROD_URL")"; unset PROD_URL
 _PGDIR="$(mktemp -d "${TMPDIR:-/tmp}/d338.XXXXXX")"; chmod 700 "$_PGDIR"
