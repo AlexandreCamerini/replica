@@ -54,13 +54,13 @@ test("município de coletor que não apaga: o recorte territorial dispensa a con
   assert.equal(r.confirmacao, null, "escopo municipal, sem política que apaga: envia direto");
   const v = validarPedido("rodada", r.pedido.parametros);
   assert.deepEqual((v.parametros.recorte as { ibges: string[] }).ibges, ["3304557", "3550308"]);
-  assert.match(r.resumo, /^Coleta SAPL · câmaras municipais · São Paulo e Rio de Janeiro; sem apagamento declarado de ausentes\.$/);
+  assert.match(r.resumo, /^Coleta Câmaras Municipais \(SAPL\) · São Paulo e Rio de Janeiro; sem apagamento declarado de ausentes\.$/);
 });
 
 test("resumo em uma linha: coletor, UFs, anos e política de ausentes", () => {
   const r = montarColeta(cat, { ...base, coletor: "tse.candidatos", ufs: ["SP", "MG"], anoDe: "2024", anoAte: "2026" });
   assert.ok(r.ok, r.ok ? "" : r.erro);
-  if (r.ok) assert.equal(r.resumo, "Coleta TSE · candidatos · SP e MG, 2024–2026; pode apagar ausentes.");
+  if (r.ok) assert.equal(r.resumo, "Coleta TSE · candidaturas e eleitos · SP e MG, 2024–2026; pode apagar ausentes.");
 });
 
 test("coletor que apaga ausentes pede confirmação mesmo com escopo estadual", () => {
