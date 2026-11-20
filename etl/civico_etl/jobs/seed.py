@@ -121,6 +121,9 @@ def _projetar_cadastro(conn: psycopg.Connection) -> None:
     if not conn.execute("select to_regclass('public.cad_fontes') is not null as ok").fetchone()["ok"]:
         log.warning("seed: cad_fontes não existe (migração 0165 pendente); cadastro não projetado")
         return
+    if not cadastro.CADASTRO.is_dir():  # imagem do executor: o pacote instalado não carrega etl/cadastro (o seed de verdade roda do repositório)
+        log.warning("seed: %s não existe (pacote instalado sem o cadastro); cadastro não projetado", cadastro.CADASTRO)
+        return
     r = cadastro.projetar(conn)
     log.info("seed: cadastro projetado: inseridos=%s alterados=%s eventos=%d", r.inseridos, r.alterados, r.eventos)
 

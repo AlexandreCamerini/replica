@@ -304,3 +304,25 @@ def test_seed_projeta_o_cadastro(tx):
     seed._projetar_cadastro(tx)
     assert tx.execute("select count(*) as n from cad_conjuntos").fetchone()["n"] >= 40
     assert tx.execute("select count(*) as n from cad_fonte_estado").fetchone()["n"] >= 21
+
+
+def test_sources_ts_mantem_o_tipo_fora_do_bloco_gerado():
+    t = C.SOURCES_TS.read_text(encoding="utf-8")
+    assert "export type SourceMeta" in t[: t.index(C.MARCA_INI)]  # tsc/next build precisam dele; dentro do bloco o gerador o apagaria
+
+
+def test_seed_sem_diretorio_do_cadastro_nao_quebra(tx, monkeypatch):
+    _tem_cad(tx)
+    monkeypatch.setattr(C, "CADASTRO", C.CADASTRO / "nao-existe")
+    seed._projetar_cadastro(tx)  # imagem do executor: pula com aviso
+
+
+def test_linha_de_estado_nao_se_apaga(tx, cad):
+    _tem_cad(tx)
+    import psycopg
+
+    C.projetar(tx, cad)
+    for q in ("delete from cad_fonte_estado where fonte_slug = 'tse'", "truncate cad_fonte_estado"):
+        with pytest.raises(psycopg.errors.RaiseException, match="não se apaga"):
+            with tx.transaction():
+                tx.execute(q)

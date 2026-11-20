@@ -1,6 +1,10 @@
 // Metadados editoriais das fontes (S24): o que cada uma traz e a cadência esperada. Os carimbos vêm do banco;
 // aqui fica só o que o banco não sabe. Funções puras, testáveis sem servidor.
 
+// everyHours = de quanto em quanto tempo a agenda do ETL (etl/civico_etl/schedule.py, Task.every_h) lê a fonte; maxAgeHours = prazo do site.
+// SOURCE_META é GERADO do cadastro (etl/cadastro/fontes.toml); o tipo fica aqui, fora do bloco gerado.
+export type SourceMeta = { brings: string; cadence: string; everyHours: number; maxAgeHours: number };
+
 // <cadastro-gerado>
 // GERADO por `python -m civico_etl.cadastro gerar` a partir de etl/cadastro/fontes.toml. NÃO EDITE aqui: edite o cadastro e gere de novo.
 // everyHours = de quanto em quanto tempo a agenda do ETL (etl/civico_etl/schedule.py, Task.every_h) lê a fonte; maxAgeHours = prazo do site.

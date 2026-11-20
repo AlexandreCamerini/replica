@@ -84,6 +84,16 @@ end $$;
 drop trigger if exists cad_fonte_estado_guard on cad_fonte_estado;
 create trigger cad_fonte_estado_guard before update on cad_fonte_estado for each row execute function cad_fonte_estado_guard();
 
+-- a linha de estado não se apaga (apagar uma fonte aposentada a faria renascer `ativa` na próxima projeção)
+create or replace function cad_fonte_estado_sem_apagar() returns trigger language plpgsql as $$
+begin
+  raise exception 'cad_fonte_estado: a linha de estado não se apaga (% não permitido); aposente a fonte', tg_op;
+end $$;
+drop trigger if exists cad_fonte_estado_sem_apagar on cad_fonte_estado;
+create trigger cad_fonte_estado_sem_apagar before delete on cad_fonte_estado for each row execute function cad_fonte_estado_sem_apagar();
+drop trigger if exists cad_fonte_estado_sem_truncar on cad_fonte_estado;
+create trigger cad_fonte_estado_sem_truncar before truncate on cad_fonte_estado for each statement execute function cad_fonte_estado_sem_apagar();
+
 create table cad_fonte_eventos (
   id uuid primary key default gen_random_uuid(),
   fonte_slug text not null references cad_fontes(slug),
