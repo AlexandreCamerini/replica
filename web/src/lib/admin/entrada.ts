@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { ipDoPedido } from "./login-core.ts";
-import { gravarSessao, loginDaCentral, passkeysDaCentral, sessaoDoCookie, temPasskey } from "./login.ts";
+import { estadoDaPasskey, gravarSessao, loginDaCentral, passkeysDaCentral, sessaoDoCookie } from "./login.ts";
 import { captchaOk } from "./provedores.ts";
 import { NONCE, novoNonce } from "./sessao-cookie.ts";
 import { adminAtivo, resolverOperador } from "./sessao.ts";
@@ -101,13 +101,14 @@ async function sessaoParaFator(): Promise<{ email: string } | { barrado: Resulta
 
 // Nonce da etapa da passkey (D337): o desafio WebAuthn fica no banco com o hash deste nonce, e só conclui no navegador que pediu as opções. httpOnly, host-only, Strict, só em /admin, 5 min.
 const COOKIE_PASSKEY = "adm_passkey_nonce";
+const CADASTRO_FECHADO = "O cadastro da passkey está fechado. Peça ao responsável pelo banco para abri-lo e entre de novo em até 30 minutos.";
 const ehAdminAtivo = async (email: string): Promise<boolean> => (await adminAtivo(email)) !== null;
 
-/** A página do fator mostra o cadastro ou a entrada com passkey? `true` = o e-mail da sessão já tem passkey. Só para sessão de nível 1 de admin ativo; senão `null`. */
-export async function fatorJaCadastrado(): Promise<boolean | null> {
+/** O que a página do fator mostra: entrada (já há passkey), cadastro (janela aberta pelo dono) ou cadastro fechado. Só para sessão de nível 1 de admin ativo; senão `null`. */
+export async function estadoDoFator(): Promise<"entrada" | "cadastro" | "fechado" | null> {
   const s = await sessaoParaFator();
   if ("barrado" in s) return null;
-  return temPasskey(s.email);
+  return estadoDaPasskey(s.email);
 }
 
 /**
@@ -121,6 +122,7 @@ export async function opcoesPasskey(): Promise<Resultado> {
     const nonce = novoNonce();
     const r = await passkeysDaCentral(ehAdminAtivo).opcoes(s.email, nonce);
     if (r.tipo === "nao_admin") return NAO_ENCONTRADO;
+    if (r.tipo === "fechado") return { status: 409, corpo: { erro: CADASTRO_FECHADO } };
     (await cookies()).set(COOKIE_PASSKEY, nonce, { httpOnly: true, sameSite: "strict", secure: true, path: "/admin", maxAge: 5 * 60 });
     return { status: 200, corpo: { tipo: r.tipo, opcoes: r.opcoes } };
   } catch (e) {
@@ -153,6 +155,7 @@ export async function confirmarPasskey(corpo: Record<string, unknown>): Promise<
           : "invalido";
     if (r === "nao_admin") return NAO_ENCONTRADO;
     if (r === "ja_tem") return { status: 409, corpo: { erro: "Já existe uma passkey cadastrada. Use-a para entrar." } };
+    if (r === "fechado") return { status: 409, corpo: { erro: CADASTRO_FECHADO } };
     if (r === "sem_passkey") return { status: 409, corpo: { erro: "Não há passkey cadastrada. Recarregue a página para cadastrar." } };
     if (r !== "ok") return { status: 400, corpo: { erro: "A passkey não foi aceita. Tente de novo." } };
     await gravarSessao(s.email, 2);

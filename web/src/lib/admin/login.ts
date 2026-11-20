@@ -19,9 +19,11 @@ export function passkeysDaCentral(adminAtivo: (email: string) => Promise<boolean
   return criarPasskeys({ store: passkeyStore(sqlAdmin()), env: process.env, agora: () => Date.now(), adminAtivo });
 }
 
-/** O e-mail já tem passkey cadastrada? */
-export async function temPasskey(email: string): Promise<boolean> {
-  return (await passkeyStore(sqlAdmin()).passkey(email)) !== null;
+/** Entrada (já tem passkey), cadastro (janela aberta pelo dono) ou fechado. */
+export async function estadoDaPasskey(email: string): Promise<"entrada" | "cadastro" | "fechado"> {
+  const st = passkeyStore(sqlAdmin());
+  if ((await st.passkey(email)) !== null) return "entrada";
+  return (await st.cadastroAberto(email)) ? "cadastro" : "fechado";
 }
 
 /** A sessão do cookie desta requisição (assinatura e validade conferidas); `null` = sem sessão. Admin ativo e fator são de sessao.ts. */

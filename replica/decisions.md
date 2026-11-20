@@ -1213,12 +1213,20 @@ Numeração: a última D em `origin/main` é a D336. A D337 (passkey) e a D338 (
     - exige credencial descoberta (`residentKey: required`) e um fluxo sem e-mail;
     - o e-mail continua sendo a âncora da recuperação.
   - Recomendação: manter código por e-mail + passkey (o mínimo pedido). Rever quando houver mais de um admin ou o e-mail virar gargalo. A troca é local (`opcoes` sem sessão com `allowCredentials` vazio).
-- **Recuperação:** não há "pular o fator". `central-ensaio.sh reabrir`, como `civico_etl` (dono das tabelas; menos privilégio que superusuário, e basta), apaga a passkey e grava `passkey_reaberta_em` numa transação. Isso cai em `adm_admins_log`, e as sessões caem.
+- **Janela de cadastro armada pelo dono (achado médio da revisão independente, corrigido):** sem passkey, a central só cadastra se `adm_admins.passkey_cadastro_ate` estiver no futuro. Essa coluna é gravada pelas etapas `admin` e `reabrir` do `central-ensaio.sh`, por 30 min, e o gatilho também confere. Sem isso, logo depois da 0159 ou de um `reabrir`, quem tivesse só a caixa de e-mail do admin cadastraria a própria passkey.
+- **Recuperação:** não há "pular o fator". `central-ensaio.sh reabrir`, como `civico_etl` (dono das tabelas; menos privilégio que superusuário, e basta), apaga a passkey e grava `passkey_reaberta_em` e a janela numa transação. Isso cai em `adm_admins_log`, e as sessões caem.
+- **Outros achados da revisão, corrigidos:**
+  - a 0159 adianta `sessoes_desde` de todo fator TOTP, então um deploy anterior à D337 também não aceita mais os cookies dele;
+  - o desafio é consumido antes de ler a resposta (a falha sempre o queima);
+  - o gatilho limita a validade do desafio a 5 min e o salto do contador a 2^20;
+  - o `userID` é aleatório a cada cadastro (a passkey do ensaio não é sobrescrita pela do `civico`);
+  - o erro do banco no cadastro e no contador vai para o log.
 - **O que se paga:**
   - uma passkey por admin (trocar = reabrir);
+  - a janela de 30 min exige o dono no banco a cada cadastro;
   - a passkey não funciona fora de `admin.segueovoto.com.br` (nem no alias `*.vercel.app` nem em `localhost`);
   - 25 pacotes novos de dependência no build da central (o site não os carrega);
-  - o primeiro cadastro continua sendo confiança no primeiro uso: quem tiver a caixa de e-mail do admin enquanto não há passkey cadastra a dele.
+  - o primeiro cadastro ainda é confiança no primeiro uso, mas só dentro da janela de 30 min que o dono abre: quem tiver a caixa de e-mail do admin nesse intervalo cadastra a dele.
 - **Provas:**
   - `admin-passkey.test.ts`: 9 testes com autenticador de software P-256 contra a verificação real da biblioteca (desafio reutilizado, de outro navegador, vencido ou inventado; origem, RP ID, chave ou credencial erradas; sem UV; contador que não sobe ou desce; concorrência; não admin; resposta malformada);
   - `e2e-admin/login-banco.mjs`: o SQL e os gatilhos como `admin_central` num Postgres real;

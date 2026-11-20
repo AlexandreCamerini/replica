@@ -4,8 +4,9 @@
 #                as dez (0150..0159), ou a 0144 + as dez (com confirmação separada para a 0144); qualquer outro conjunto é recusado.
 #   role      -> admin_central LOGIN + senha gerada + connection limit 5 + timeouts no database (precisa da URI de superusuário, lida do `railway variables`).
 #   admin     -> primeiro admin em adm_admins, como civico_etl (o dono da tabela; o admin_central só lê).
-#   reabrir   -> (D337) o admin perdeu o aparelho: apaga a passkey dele e grava adm_admins.passkey_reaberta_em, numa transação, como civico_etl (dono das tabelas;
-#                menos privilégio que superusuário). Fica em adm_admins_log; as sessões de nível 2 caem; o próximo login cadastra outra passkey.
+#   reabrir   -> (D337) abre a janela de cadastro da passkey (30 min) e, se o admin já tinha passkey (perdeu o aparelho), apaga-a; grava adm_admins.passkey_reaberta_em
+#                e passkey_cadastro_ate numa transação, como civico_etl (dono das tabelas; menos privilégio que superusuário). Fica em adm_admins_log; as sessões de
+#                nível 2 caem. Use também logo depois de aplicar a 0159 (nenhum admin tem passkey ainda) e quando a janela da etapa `admin` vencer.
 #   verificar -> só leitura: migrações, donos, tabelas, privilégios do admin_central, admins.
 # Toda etapa confere current_database() = civico_ensaio e o current_user esperado ANTES de escrever, imprime os dois e grava o horário em $LOG (sem segredo).
 # Uso: bash db/railway/central-ensaio.sh migrar|role|admin|reabrir|verificar|tudo
@@ -151,9 +152,11 @@ etapa_admin() {
   [[ -n "${nome// }" ]] || { echo "   nome vazio" >&2; exit 1; }
   # psql -c não interpola :'var'; por isso o insert vai por stdin
   psql "$url" -X -v ON_ERROR_STOP=1 -q -v email="$email" -v nome="$nome" <<'SQL'
-insert into adm_admins (email, nome) values (:'email', :'nome') on conflict (email) do update set ativo = true, nome = excluded.nome;
+insert into adm_admins (email, nome, passkey_cadastro_ate) values (:'email', :'nome', clock_timestamp() + interval '30 minutes')
+  on conflict (email) do update set ativo = true, nome = excluded.nome, passkey_cadastro_ate = excluded.passkey_cadastro_ate;
 SQL
-  registra "admin: $email ativo em adm_admins"
+  registra "admin: $email ativo em adm_admins; janela de cadastro da passkey aberta por 30 min"
+  echo "   Entre na central e cadastre a passkey nos próximos 30 min (depois disso: bash db/railway/central-ensaio.sh reabrir)"
   psql "$url" -X -At -c "select email || ' ativo=' || ativo || ' desde ' || criado_em from adm_admins order by criado_em"
 }
 
@@ -199,7 +202,7 @@ select n.nspname || '.' || c.relname as tabela,
 select n.nspname || '.' || p.proname as funcao from pg_proc p join pg_namespace n on n.oid = p.pronamespace
  where p.prosecdef and n.nspname in ('public','login','auth') and has_function_privilege('admin_central', p.oid, 'EXECUTE') order by 1;
 \echo '-- admins e passkeys'
-select a.email, a.nome, a.ativo, a.passkey_reaberta_em, p.criado_em as passkey_desde, p.ultimo_uso, p.counter
+select a.email, a.nome, a.ativo, a.passkey_cadastro_ate, a.passkey_reaberta_em, p.criado_em as passkey_desde, p.ultimo_uso, p.counter
   from adm_admins a left join login.central_passkeys p on p.email = a.email order by a.criado_em;
 SQL
 }
@@ -214,16 +217,17 @@ etapa_reabrir() {
 select 'admin: ' || coalesce((select email || ' ativo=' || ativo from adm_admins where email = :'email'), 'NÃO EXISTE')
     || ' | passkey: ' || coalesce((select 'desde ' || criado_em || ', último uso ' || coalesce(ultimo_uso::text, 'nunca') from login.central_passkeys where email = :'email'), 'nenhuma');
 SQL
-  ask_yes "   Reabrir o cadastro de $email (a passkey atual deixa de valer e as sessões caem)?" || { echo "   nada alterado"; return; }
+  ask_yes "   Abrir o cadastro de $email por 30 min (a passkey atual, se houver, deixa de valer e as sessões caem)?" || { echo "   nada alterado"; return; }
   psql "$url" -X -v ON_ERROR_STOP=1 -q -v email="$email" <<'SQL'
 begin;
 select 1 / (count(*))::int from adm_admins where email = :'email';  -- aborta (divisão por zero) se o admin não existe
 delete from login.central_passkeys where email = :'email';
 delete from login.central_passkey_desafios where email = :'email';
-update adm_admins set passkey_reaberta_em = clock_timestamp() where email = :'email';
+update adm_admins set passkey_reaberta_em = clock_timestamp(), passkey_cadastro_ate = clock_timestamp() + interval '30 minutes' where email = :'email';
 commit;
 SQL
-  registra "reabrir: passkey de $email apagada; adm_admins.passkey_reaberta_em gravado (adm_admins_log)"
+  registra "reabrir: passkey de $email apagada; janela de cadastro aberta por 30 min (adm_admins_log)"
+  echo "   Entre na central agora e cadastre a passkey (a janela fecha em 30 min)"
   psql "$url" -X -At -v email="$email" <<'SQL' || true
 select 'log: ' || em || ' ' || operacao || ' por ' || por_role from adm_admins_log where depois->>'email' = :'email' order by em desc limit 1;
 SQL

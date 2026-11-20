@@ -63,19 +63,30 @@ export function passkeyStore(sql: postgres.Sql): PasskeyStore {
         values (${email}, ${nonceHash}, ${desafio}, ${tipo}, ${new Date(expiraMs)}::timestamptz)
         on conflict (email) do update set nonce_hash = excluded.nonce_hash, desafio = excluded.desafio, tipo = excluded.tipo, expira_em = excluded.expira_em`;
     },
-    async consumirDesafio(email, nonceHash, desafio, tipo: TipoDesafio, agoraMs) {
-      const linhas = await sql`
-        update login.central_passkey_desafios set desafio = ''
-        where email = ${email} and nonce_hash = ${nonceHash} and tipo = ${tipo} and desafio = ${desafio} and desafio <> '' and expira_em > ${new Date(agoraMs)}::timestamptz
-        returning 1`;
-      return linhas.length > 0;
+    async consumirDesafio(email, nonceHash, tipo: TipoDesafio, agoraMs) {
+      // consome e devolve o valor anterior numa instrução só (a linha fica travada entre ler e zerar: dois consumos simultâneos, só um recebe o desafio)
+      const [r] = await sql`
+        with alvo as (
+          select email, desafio from login.central_passkey_desafios
+          where email = ${email} and nonce_hash = ${nonceHash} and tipo = ${tipo} and desafio <> '' and expira_em > ${new Date(agoraMs)}::timestamptz
+          for update)
+        update login.central_passkey_desafios d set desafio = '' from alvo where d.email = alvo.email
+        returning alvo.desafio`;
+      return r ? String(r.desafio) : null;
+    },
+    async cadastroAberto(email) {
+      const [r] = await sql`select passkey_cadastro_ate >= clock_timestamp() as aberto from adm_admins where email = ${email} and ativo`;
+      return r?.aberto === true;
     },
     async gravarPasskey(email, p: Passkey, agoraMs) {
       const linhas = await sql`
         insert into login.central_passkeys (credential_id, email, public_key, counter, transports, criado_em)
         values (${p.credentialId}, ${email}, ${Buffer.from(p.publicKey)}, ${p.counter}, ${p.transports}::text[], ${new Date(agoraMs)}::timestamptz)
         on conflict do nothing
-        returning 1`;
+        returning 1`.catch((e: { code?: string }) => {
+        console.error("[admin] passkey: cadastro recusado pelo banco", e?.code ?? "?");
+        return [];
+      });
       return linhas.length > 0;
     },
     async usarPasskey(credentialId, contadorLido, contadorNovo, agoraMs) {
@@ -85,8 +96,9 @@ export function passkeyStore(sql: postgres.Sql): PasskeyStore {
           where credential_id = ${credentialId} and counter = ${contadorLido}
           returning 1`;
         return linhas.length > 0;
-      } catch {
-        return false; // o gatilho recusou (contador que não sobe): fecha
+      } catch (e) {
+        console.error("[admin] passkey: contador recusado pelo banco", (e as { code?: string })?.code ?? "?"); // gatilho (contador, relógio): fecha
+        return false;
       }
     },
   };
