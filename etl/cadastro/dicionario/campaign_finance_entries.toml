@@ -37,7 +37,7 @@ regra = "Nome da contraparte (doador ou fornecedor). Hoje nulo na carga agregada
 nome = "counterpart_doc"
 tipo_negocio = "documento"
 nulavel = true
-regra = "CNPJ da contraparte quando houver; hoje nulo na carga agregada. Pessoa física nunca é gravada, então não entra CPF."
+regra = "Documento da contraparte (a 0001 prevê CNPJ ou CPF mascarado); hoje a carga agregada grava nulo e nenhum check impede CPF: exposição em aberto se um escritor futuro o gravar."
 
 [[coluna]]
 nome = "amount_cents"

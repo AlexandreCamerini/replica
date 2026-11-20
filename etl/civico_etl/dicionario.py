@@ -202,7 +202,7 @@ class TabelaBanco:
 
 _RE_ANY = re.compile(r"^CHECK \(+\s*\(?\"?([a-z_][a-z0-9_]*)\"? = ANY \(ARRAY\[(.*)\]\)\)+\s*\)$", re.S)
 _RE_IGUAL = re.compile(r"^CHECK \(+\s*\(?\"?([a-z_][a-z0-9_]*)\"? = ('(?:[^']|'')*'|-?\d+)(?:::\w+)?\)+\s*\)$")
-_RE_ITEM = re.compile(r"'((?:[^']|'')*)'(?:::[\w ]+)?|(-?\d+)")
+_RE_ITEM = re.compile(r"'((?:[^']|'')*)'(?:::[\w ]+)?|(-?\d+(?:\.\d+)?)")
 
 
 def dominio_do_check(definicao: str) -> tuple[str, frozenset[str]] | None:
@@ -246,7 +246,7 @@ def esquema(conn: Any, role: str = ROLE_PUBLICO) -> dict[str, TabelaBanco]:
             checks[k] = checks[k] & conj if k in checks else conj  # dois checks de lista na mesma coluna: vale a interseção
     tabelas: dict[str, TabelaBanco] = {}
     for r in cols:
-        t = tabelas.setdefault(r["relname"], TabelaBanco(r["relname"], "visao" if r["relkind"] in ("v", "m") else "tabela"))
+        t = tabelas.setdefault(r["relname"], TabelaBanco(r["relname"], {"v": "visao", "m": "matview"}.get(r["relkind"], "tabela")))
         t.colunas[r["attname"]] = ColunaBanco(r["attname"], r["tipo"], bool(r["nulavel"]), bool(r["legivel"]), checks.get((r["relname"], r["attname"])), r["description"])
     return {n: t for n, t in tabelas.items() if t.legivel}
 
@@ -326,9 +326,9 @@ def render_migracao(dic: dict[str, Tabela]) -> str:
          "-- Retrato completo e idempotente: pode ser reaplicado. Só muda comentário; nenhuma tabela, coluna, privilégio ou dado muda. Para desfazer: `comment on ... is null`.\n",
          "-- Migração publicada não se edita: uma mudança no dicionário sai numa migração nova (`gerar --migracao NNNN_nome.sql`).\n"]
     for nome, t in sorted(dic.items()):
-        L.append(f"comment on {'view' if t.objeto == 'visao' else 'table'} public.{nome} is {_sql(t.descricao)};\n")
+        L.append(f"comment on {'view' if t.objeto == 'visao' else 'table'} public.\"{nome}\" is {_sql(t.descricao)};\n")
         for c in t.coluna:
-            L.append(f"comment on column public.{nome}.{c.nome} is {_sql(comentario_coluna(c))};\n")
+            L.append(f"comment on column public.\"{nome}\".\"{c.nome}\" is {_sql(comentario_coluna(c))};\n")
     return "".join(L)
 
 
@@ -377,9 +377,14 @@ def divergentes(dic: dict[str, Tabela]) -> list[Path]:
 
 
 def gerar(dic: dict[str, Tabela], migracao: str | None = None) -> list[Path]:
-    """Escreve as cópias que mudaram (LF, UTF-8). Sem `migracao`, atualiza a migração gerada de maior número (ou cria a 0181). Segunda chamada devolve []."""
+    """Escreve as cópias que mudaram (LF, UTF-8). Sem `migracao`: cria a 0181 se não há migração gerada; se há e ela diverge, RECUSA (DicionarioInvalido),
+    porque migração publicada não se edita: use `--migracao NNNN_nome.sql` (nova, ou o nome da vigente enquanto ela ainda não foi aplicada). Segunda chamada devolve []."""
     mudou = []
-    alvo_m = MIGRACOES / migracao if migracao else (migracao_gerada_atual() or MIGRACOES / MIGRACAO_PADRAO)
+    vigente = migracao_gerada_atual()
+    if migracao is None and vigente is not None and vigente.read_text(encoding="utf-8") != render_migracao(dic):
+        raise DicionarioInvalido(f"{vigente.name} já existe e diverge do dicionário: não a reescrevo (migração aplicada não se edita). "
+                                 f"Gere uma nova com `gerar --migracao NNNN_nome.sql` (ou repita o nome da vigente, só se ela ainda não foi aplicada em nenhum ambiente).")
+    alvo_m = MIGRACOES / migracao if migracao else (vigente or MIGRACOES / MIGRACAO_PADRAO)
     for p, esperado in ((TS_GERADO, render_ts(dic)), (alvo_m, render_migracao(dic))):
         atual = p.read_text(encoding="utf-8") if p.exists() else None
         if atual != esperado:
@@ -406,6 +411,8 @@ def projetar(conn: Any, dic: dict[str, Tabela] | None = None) -> dict[str, Any]:
             tb = banco.get(nome)
             for i, c in enumerate(t.coluna, start=1):
                 cb = tb.colunas.get(c.nome) if tb else None
+                if c.sensivel and cb and cb.legivel:
+                    raise DicionarioInvalido(f"{nome}.{c.nome}: coluna sensivel legível pelo {ROLE_PUBLICO}; corrija antes de projetar (validar aponta)")
                 novo = {"ordem": i, "objeto": t.objeto, "tipo_negocio": c.tipo_negocio, "dominio": c.dominio, "unidade": c.unidade, "nulavel": c.nulavel,
                         "regra": c.regra, "sensivel": c.sensivel, "legivel_publico": bool(cb and cb.legivel)}
                 vistos.add((nome, c.nome))
@@ -452,13 +459,17 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if cmd == "gerar":
         nome = args[args.index("--migracao") + 1] if "--migracao" in args else None
-        mudou = gerar(dic, nome)
+        try:
+            mudou = gerar(dic, nome)
+        except DicionarioInvalido as e:
+            print(e, file=sys.stderr)
+            return 1
         print("gerado: " + (", ".join(str(p.relative_to(REPO)) for p in mudou) if mudou else "nada mudou"))
         return 0
     if cmd == "conferir":
         d = divergentes(dic)
         for p in d:
-            print(f"DIVERGE do dicionário: {p.relative_to(REPO)} (rode: python -m civico_etl.dicionario gerar)", file=sys.stderr)
+            print(f"DIVERGE do dicionário: {p.relative_to(REPO)} (rode: python -m civico_etl.dicionario gerar --migracao NNNN_nome.sql; sem a flag só o .ts é atualizado e a migração vigente é preservada)", file=sys.stderr)
         print("cópias geradas conferem com o dicionário" if not d else "")
         return 1 if d else 0
     from .db import connect

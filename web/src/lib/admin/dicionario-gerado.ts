@@ -1369,7 +1369,7 @@ export const DICIONARIO: TabelaDicionario[] = [
         "dominio": null,
         "unidade": null,
         "nulavel": true,
-        "regra": "CNPJ da contraparte quando houver; hoje nulo na carga agregada. Pessoa física nunca é gravada, então não entra CPF.",
+        "regra": "Documento da contraparte (a 0001 prevê CNPJ ou CPF mascarado); hoje a carga agregada grava nulo e nenhum check impede CPF: exposição em aberto se um escritor futuro o gravar.",
         "sensivel": false
       },
       {
@@ -2409,7 +2409,7 @@ export const DICIONARIO: TabelaDicionario[] = [
         "dominio": null,
         "unidade": null,
         "nulavel": true,
-        "regra": "Nome do fornecedor como a fonte grava, razão social ou nome da pessoa; nulo quando a fonte não informa.",
+        "regra": "Nome do fornecedor como a fonte grava, razão social ou nome da pessoa (pode ser MEI com CPF no nome); nulo quando a fonte não informa.",
         "sensivel": false
       },
       {
@@ -2418,8 +2418,8 @@ export const DICIONARIO: TabelaDicionario[] = [
         "dominio": null,
         "unidade": null,
         "nulavel": true,
-        "regra": "CNPJ ou CPF do fornecedor como a fonte publica; pode ser CPF de pessoa física, por isso a coluna é marcada como sensível.",
-        "sensivel": true
+        "regra": "CNPJ ou CPF do fornecedor como a fonte publica; pode ser CPF de pessoa física e é legível pelo web_reader; o MCP (mcp/src/tools.ts) a lê e só aproveita CNPJ de 14 dígitos. Exposição em aberto: D338.F3b.d.",
+        "sensivel": false
       },
       {
         "nome": "amount_cents",

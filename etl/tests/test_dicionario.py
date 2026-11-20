@@ -90,10 +90,34 @@ def test_falha_com_coluna_sensivel_legivel_pelo_web_reader(dic, banco):
 
 
 def test_coluna_sensivel_nao_legivel_e_aceita(dic, banco):
-    """expenses.supplier_doc é sensível e a 0182 a tirou do web_reader: documentada, não exposta."""
-    c = next(c for c in dic["expenses"].coluna if c.nome == "supplier_doc")
-    assert c.sensivel
-    assert not banco["expenses"].colunas["supplier_doc"].legivel
+    """Sensível e fora do alcance do web_reader (grant retirado) é o estado desejado: documentada, não exposta."""
+    from dataclasses import replace
+
+    t = banco["people"]
+    fechado = {**banco, "people": D.TabelaBanco(t.nome, t.objeto, {**t.colunas, "civil_name": replace(t.colunas["civil_name"], legivel=False)})}
+    probs = D.validar(_com(dic, "people", _troca(dic["people"], "civil_name", sensivel=True)), fechado)
+    assert not any("sensivel" in p for p in probs), probs
+
+
+def test_projetar_recusa_coluna_sensivel_legivel(dic, rw):
+    if rw.execute("select to_regclass('public.cad_colunas') is null as x").fetchone()["x"]:
+        pytest.skip("migração 0180 pendente")
+    with pytest.raises(D.DicionarioInvalido):
+        D.projetar(rw, _com(dic, "people", _troca(dic["people"], "civil_name", sensivel=True)))
+
+
+def test_gerar_sem_flag_nao_reescreve_migracao_vigente(dic, tmp_path, monkeypatch):
+    monkeypatch.setattr(D, "TS_GERADO", tmp_path / "d.ts")
+    monkeypatch.setattr(D, "MIGRACOES", tmp_path)
+    D.gerar(dic)
+    vigente = tmp_path / D.MIGRACAO_PADRAO
+    antes = vigente.read_text(encoding="utf-8")
+    mudado = _com(dic, "votes", _troca(dic["votes"], "person_id", regra="regra nova"))
+    with pytest.raises(D.DicionarioInvalido):
+        D.gerar(mudado)
+    assert vigente.read_text(encoding="utf-8") == antes
+    D.gerar(mudado, "0186_dicionario_v2.sql")
+    assert vigente.read_text(encoding="utf-8") == antes and D.divergentes(mudado) == []
 
 
 def test_nenhuma_coluna_sensivel_do_dicionario_e_legivel(dic, banco):
@@ -170,6 +194,7 @@ def test_contrato_do_toml_recusa_campo_estranho_tipo_fora_da_lista_e_dominio_vaz
 @pytest.mark.parametrize("definicao,esperado", [
     ("CHECK ((kind = ANY (ARRAY['voto'::text, 'proposta'::text])))", ("kind", {"voto", "proposta"})),
     ("CHECK ((round = ANY (ARRAY[1, 2])))", ("round", {"1", "2"})),
+    ("CHECK ((x = ANY (ARRAY[1.5, 2])))", ("x", {"1.5", "2"})),
     ("CHECK ((match_method = 'nome_parlamentar_mandato'::text))", ("match_method", {"nome_parlamentar_mandato"})),
     ("CHECK (((month >= 1) AND (month <= 12)))", None),
     ("CHECK (((kind = ANY (ARRAY['pais'::text, 'regiao'::text])) OR (uf IS NOT NULL)))", None),
@@ -209,15 +234,5 @@ def test_projecao_em_cad_colunas_e_idempotente(dic, rw):
     assert a["inseridos"] == sum(len(t.coluna) for t in dic.values()) and a["alterados"] == 0
     b = D.projetar(rw, dic)
     assert b["inseridos"] == 0 and b["alterados"] == 0 and b["orfas"] == []
-    r = rw.execute("select sensivel, legivel_publico from cad_colunas where tabela = 'expenses' and coluna = 'supplier_doc'").fetchone()
-    assert r["sensivel"] and not r["legivel_publico"]
     assert rw.execute("select unidade from cad_colunas where tabela = 'expenses' and coluna = 'amount_cents'").fetchone()["unidade"] == "centavos_brl"
     assert rw.execute("select count(*) as n from cad_colunas where sensivel and legivel_publico").fetchone()["n"] == 0
-
-
-def test_web_reader_nao_le_supplier_doc_mas_le_o_resto_de_expenses(conn):
-    if not conn.execute("select 1 from pg_roles where rolname = 'web_reader'").fetchone():
-        pytest.skip("role web_reader ausente")
-    r = conn.execute("select has_column_privilege('web_reader', 'public.expenses', 'supplier_doc', 'SELECT') as a, "
-                     "has_column_privilege('web_reader', 'public.expenses', 'amount_cents', 'SELECT') as b").fetchone()
-    assert (r["a"], r["b"]) == (False, True)

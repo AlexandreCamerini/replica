@@ -138,7 +138,11 @@ def _projetar_dicionario(conn: psycopg.Connection) -> None:
     if not dicionario.DICIONARIO.is_dir():
         log.warning("seed: %s não existe (pacote instalado sem o dicionário); dicionário não projetado", dicionario.DICIONARIO)
         return
-    r = dicionario.projetar(conn)
+    try:
+        r = dicionario.projetar(conn)
+    except dicionario.DicionarioInvalido as e:  # o seed não pode cair por causa do dicionário; `civico_etl.dicionario validar` é a guarda
+        log.error("seed: dicionário não projetado: %s", e)
+        return
     log.info("seed: dicionário projetado: inseridos=%d alterados=%d", r["inseridos"], r["alterados"])
 
 
