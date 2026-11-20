@@ -89,9 +89,9 @@ O que já está certo e fica:
 - painéis Coleta e Revisão nunca somados;
 - fila sem ordenação por pessoa ou partido.
 
-## 6. Riscos ordenados
+## 6. Riscos ordenados (estado em 20/11/2026, depois da execução; detalhe em `replica/coletor-relato.md`)
 
-1. **Publicar dado errado.** O `check` não é portão, e delete sem trava apaga dado bom quando a fonte devolve arquivo truncado. Correção: fase 1 do ADR.
-2. **Divergência entre as listas sobrepostas do cadastro.** Correção: fase 2.
-3. **Operador sem visão de fonte**, o que leva a diagnóstico por terminal. Correção: fase 4.
-4. **Dado de referência no código.** Exemplo: quem governa cada UF é atualizado por commit. Correção: fase 3.
+1. **Publicar dado errado.** Contido, não eliminado. O delete sem trava foi fechado (10.3). O `check` global retém o revalidate, mas o dado gravado aparece em até 1 h (10.1).
+2. **Listas sobrepostas do cadastro.** Fechado: geradas de `etl/cadastro/`, com teste.
+3. **Operador sem visão de fonte.** Fechado no código (Fontes, Execuções, Dicionário); falta ver a tela funcionando.
+4. **Dado de referência no código.** Fechado para `checks.py`; resta `derive_stats.EXECUTIVO_FORA_DO_TSE`.
