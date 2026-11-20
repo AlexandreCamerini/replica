@@ -36,7 +36,7 @@ MARCA = "FABRICADO"
 #: identidade e auditoria do banco: mudam a cada execução sem mudar o que o coletor faz
 IDENTIDADE = ("id", "created_at", "updated_at")
 #: referência a run
-RUN = ("run_id", "last_run_id")
+RUN = ("run_id", "last_run_id", "ingest_run_id")  # ingest_run_id: 0167 (D338.4), nulo até a F1 preencher; linhagem não é comportamento do coletor
 #: horário de execução (existem no schema: dataset_stamps.refreshed_at, ingest_runs.started_at/finished_at/duration_ms/code_version/invocation,
 #: person_period_stats.computed_at). `as_of` NÃO entra por padrão: em várias tabelas é data da fonte e precisa ser comparada;
 #: quem sabe que o `as_of` da sua tabela é a data da carga (staff_members) passa em Tabela.ignorar.

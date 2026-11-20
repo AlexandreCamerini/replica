@@ -138,6 +138,8 @@ def test_colunas_existentes_nao_mudam(db):
                 assert {x[0] for x in antes} == set(tabelas)
                 assert not c.execute("select 1 from pg_tables where tablename like 'adm\\_%'").fetchall()
     depois = db.x(q, (list(tabelas),)).fetchall()
+    # Diferença declarada: a 0167 (D338.4, F2) acrescenta `ingest_run_id` (nula, ao fim) em mandate_contacts, uma das tabelas consultadas aqui.
+    depois = [r for r in depois if (r["table_name"], r["column_name"]) != ("mandate_contacts", "ingest_run_id")]
     assert [tuple(r.values()) for r in depois] == [tuple(r) for r in antes]
 
 

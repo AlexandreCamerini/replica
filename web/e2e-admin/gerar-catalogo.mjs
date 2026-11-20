@@ -13,24 +13,10 @@ export const WEB = path.resolve(AQUI, "..");
 export const ETL = path.resolve(WEB, "..", "etl");
 export const ARQUIVO = path.join(WEB, "src", "lib", "admin", "catalogo.json");
 
-// O catálogo não tem rótulo legível: o rótulo é o próprio id (nada é inventado aqui). `recortes` = os recortes que o coletor ACEITA (anos, ufs, casas, ibges ou o nome de um extra, como "escopo").
-// `modos` = só os que o coletor suporta; `modos_recusados` traz o motivo declarado no catálogo.
+// Um gerador só: etl/civico_etl/cadastro.py (catalogo_json). O rótulo legível vem de etl/cadastro/rotulos.toml; o resto, do catálogo de coletores.
 const PY = String.raw`
-import json
-from civico_etl.catalogo import COLETORES
-saida = []
-for c in COLETORES:
-    saida.append({
-        "id": c.id,
-        "rotulo": c.id,
-        "territorio": c.territorio,
-        "fontes": [f.slug for f in c.fontes],
-        "modos": [m for m in ("descobrir", "recoletar", "reprocessar") if c.modos[m].suporta],
-        "modos_recusados": {m: c.modos[m].motivo for m in ("descobrir", "recoletar", "reprocessar") if not c.modos[m].suporta},
-        "recortes": list(c.recortes_aceitos),
-        "exige_chave": c.env is not None,
-    })
-print(json.dumps({"fonte": "etl/civico_etl/catalogo (COLETORES)", "coletores": saida}, ensure_ascii=False, sort_keys=True, indent=2))
+from civico_etl.cadastro import catalogo_json
+print(catalogo_json(), end="")
 `;
 
 /** Roda o Python do ETL. `uv run --frozen` primeiro; sem uv, `python3` com o pacote no caminho. Devolve { ok, json?, motivo? }. */

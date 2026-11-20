@@ -54,8 +54,12 @@ def _fonte(arquivo: str) -> str:
 
 def _constante(arquivo: str, nome: str):
     """Valor literal de uma constante de módulo, por AST (sem importar o job: sapl.py e assembleias.py alteram http.RATE no import)."""
+    if arquivo == "jobs/seed.py" and nome in ("SOURCES", "SALARY_NORMS"):
+        arquivo = "cadastro_gerado.py"  # D338.1: o seed importa as fontes do cadastro gerado
     for n in ast.parse(_fonte(arquivo)).body:
         if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == nome for t in n.targets):
+            return ast.literal_eval(n.value)
+        if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.target.id == nome:
             return ast.literal_eval(n.value)
     raise AssertionError(f"{nome} não encontrado em {arquivo}")
 

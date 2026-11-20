@@ -1,0 +1,28 @@
+# Cadastro D338.1: fonte de verdade. Gerado a partir daqui: etl/civico_etl/cadastro_gerado.py, SOURCE_META em web/src/lib/sources.ts e web/src/lib/admin/catalogo.json (python -m civico_etl.cadastro gerar).
+# Nome legível de cada coletor do catálogo (UX spec, seção 1). O id continua sendo a chave.
+
+[coletor]
+"camara.equipe" = "Câmara · equipe de gabinete"
+"sapl.camaras" = "Câmaras Municipais (SAPL)"
+"camara.diario" = "Câmara · carga diária"
+"camara.noturna" = "Câmara · conferência noturna"
+"tse.candidatos" = "TSE · candidaturas e eleitos"
+"tse.votos" = "TSE · votos por município"
+"tse.contas" = "TSE · contas de campanha"
+"sancoes.tcu" = "TCU · inabilitados"
+"sancoes.cgu" = "CGU · sanções (CEIS e CNEP)"
+"transparencia.emendas" = "Portal da Transparência · emendas"
+"ale.custom" = "Assembleias · SP e MG (adaptador próprio)"
+"sapl.assembleias" = "Assembleias (SAPL)"
+"senado.diario" = "Senado · carga diária"
+"senado.noturna" = "Senado · conferência noturna"
+"senado.secretas" = "Senado · votações secretas"
+"agenda.congresso" = "Congresso · agenda"
+"pauta" = "Congresso · pauta"
+"parlamento.extras" = "Parlamento · contatos, comissões e discursos"
+"camara.presenca" = "Câmara · presença em sessão"
+"ibge.places" = "IBGE · territórios"
+"ibge.populacao" = "IBGE · população"
+"ibge.malhas" = "IBGE · malhas"
+"governos.indicadores" = "Indicadores de governo (SIDRA e BCB)"
+"receita.arrecadacao" = "Receita Federal · arrecadação"

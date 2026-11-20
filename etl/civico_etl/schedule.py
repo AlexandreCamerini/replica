@@ -62,26 +62,9 @@ RESERVE_MIN = 45  # minutos guardados no fim para identity.repairs, derive.stats
 # Datasets que carimbam sem trazer dado da casa (descoberta do SAPL): não contam como "fonte em dia".
 NOT_FRESHNESS = ("sapl.descoberta", "sapl-ale.descoberta")
 
-# Mesma régua de web/src/lib/sources.ts (SOURCE_META[*].maxAgeHours); test_schedule.py falha se divergir.
-MAX_AGE_H: dict[str, int] = {
-    "camara": 36,
-    "senado": 36,
-    "tse": 60 * D,
-    "ibge": 400 * D,
-    "alesp": 8 * D,
-    "alemg": 8 * D,
-    "sapl": 8 * D,
-    "sapl-ale": 8 * D,  # catálogo D09
-    "tcu": 35 * D,
-    "ibge-sidra": 120 * D,
-    "bcb-sgs": 120 * D,
-    "receita-federal": 60 * D,
-    "transparencia": 14 * D,  # catálogo D02: emendas, lidas toda semana
-    "cgu": 14 * D,  # catálogo D03: CEIS e CNEP, lidos toda semana
-}
-
-# Fonte -> variável de ambiente sem a qual a carga não roda (catálogo D01). Sem a variável e sem carga alguma, a fonte "aguarda a chave" em vez de alertar.
-SOURCE_ENV: dict[str, str] = {"transparencia": "TRANSPARENCIA_API_KEY", "cgu": "TRANSPARENCIA_API_KEY"}
+# D338.1 (F2): prazo por fonte e chave exigida vêm do cadastro (etl/cadastro/*.toml), gerados em cadastro_gerado.py.
+# Mesma régua de web/src/lib/sources.ts (SOURCE_META, também gerado); test_schedule.py e test_cadastro.py falham se divergirem.
+from .cadastro_gerado import MAX_AGE_H, SOURCE_ENV  # noqa: E402
 
 # catálogo D13: de quanto em quanto tempo a agenda é chamada (cron do .github/workflows/etl.yml: minuto 17, a cada 3 h UTC). A "próxima leitura prevista"
 # do site arredonda para o próximo desses momentos. web/src/lib/sources.ts repete as duas constantes; test_schedule.py confere as três réguas.

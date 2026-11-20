@@ -44,7 +44,8 @@ DOMINIO = {
     "col_etapas", "col_deltas", "col_publicacoes",  # 0160 (D338.3): o console de coleta lê os portões
 }
 # EXPECTATIVA exata: tabela -> privilégios do admin_central. Toda tabela de `public` fora desta lista não tem nenhum.
-SELECT_EM = ADM | DOMINIO  # tabelas com policy de leitura para o admin_central
+CAD = {"cad_orgaos", "cad_fontes", "cad_conjuntos", "cad_fonte_estado", "cad_fonte_eventos"}  # 0165/0166 (D338.1): projeção do cadastro; a central só lê
+SELECT_EM = ADM | DOMINIO | CAD  # tabelas com policy de leitura para o admin_central
 COLUNAS_SEM_SELECT = {("identity_match_queue", "raw")}  # 0156: `select` por coluna em identity_match_queue, sem `raw`
 SELECT_POR_COLUNA = {"identity_match_queue"}  # sem `select` de tabela inteira (has_table_privilege falso); o privilégio vive nas colunas
 INSERT_EM = {"adm_pedidos", "adm_pedidos_decisao"}
@@ -181,7 +182,7 @@ def test_atributos_do_role_e_nenhuma_heranca(su):
 
 def test_matriz_de_tabelas_exata(su):
     tabelas = _tabelas(su)
-    assert ADM | DOMINIO <= set(tabelas), (ADM | DOMINIO) - set(tabelas)
+    assert ADM | DOMINIO | CAD <= set(tabelas), (ADM | DOMINIO | CAD) - set(tabelas)
     erros = []
     for t in tabelas:
         for priv in PRIVS:
@@ -435,14 +436,14 @@ def test_revoke_efetivo_para_os_roles_do_site(su):
     roles = [r["rolname"] for r in su.execute("select rolname from pg_roles where rolname = any(%s)", (list(ROLES_SEM_ACESSO),)).fetchall()]
     assert {"web_reader", "web_writer", "anon", "authenticated"} <= set(roles), roles
     for role in roles:
-        for t in ADM | ADM_SEM_ACESSO:
+        for t in ADM | ADM_SEM_ACESSO | CAD:
             for priv in PRIVS:
                 assert not su.execute("select has_table_privilege(%s, %s, %s) as p", (role, f"public.{t}", priv)).fetchone()["p"], f"{role} tem {priv} em {t}"
             assert not su.execute("select has_any_column_privilege(%s, %s, 'select,insert,update,references') as p", (role, f"public.{t}")).fetchone()["p"], f"{role}: coluna em {t}"
 
 
 def test_rls_ligada_e_policies_exatas(su):
-    for t in ADM | ADM_SEM_ACESSO:
+    for t in ADM | ADM_SEM_ACESSO | CAD:
         assert su.execute("select relrowsecurity as r from pg_class where oid = %s::regclass", (f"public.{t}",)).fetchone()["r"], f"{t} sem RLS"
     # nenhuma policy de adm_* para outro role que não o admin_central, nenhuma `to public`
     pol = su.execute("select tablename, policyname, roles::text[] as roles, cmd from pg_policies where tablename like 'adm\\_%' order by 1, 2").fetchall()
@@ -461,6 +462,22 @@ def test_rls_ligada_e_policies_exatas(su):
         assert p["qual"] == "true" and p["with_check"] is None, p
     for p in su.execute("select tablename, qual, with_check from pg_policies where policyname = 'admin_central_insere'").fetchall():
         assert p["qual"] is None and "status = 'na_fila'" in p["with_check"], p
+
+
+def test_cad_so_leitura_para_a_central(central, su):
+    """D338.1 (F2): select em cad_* e nenhum insert, update, delete ou truncate, nem em linha que existe."""
+    for t in sorted(CAD):
+        deve_passar(central, f"select * from public.{t} limit 1")
+        deve_negar(central, f"insert into public.{t} default values")
+        deve_negar(central, f"delete from public.{t}")
+        deve_negar(central, f"truncate public.{t}")
+    deve_negar(central, "update public.cad_fonte_estado set estado = 'suspensa'")
+    deve_negar(central, "update public.cad_fontes set nome = nome")
+    for t in sorted(CAD):
+        for r in ("web_reader", "web_writer", "anon", "authenticated"):
+            if su.execute("select 1 from pg_roles where rolname = %s", (r,)).fetchone():
+                for priv in PRIVS:
+                    assert not su.execute("select has_table_privilege(%s, %s, %s) as p", (r, f"public.{t}", priv)).fetchone()["p"], (r, t, priv)
 
 
 def test_gatilhos_das_duas_tabelas_de_pedido_nao_disparam_em_insert(su):

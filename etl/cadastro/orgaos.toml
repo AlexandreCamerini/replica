@@ -1,0 +1,100 @@
+# Cadastro D338.1: fonte de verdade. Gerado a partir daqui: etl/civico_etl/cadastro_gerado.py, SOURCE_META em web/src/lib/sources.ts e web/src/lib/admin/catalogo.json (python -m civico_etl.cadastro gerar).
+
+[[orgao]]
+slug = "tse"
+nome = "TSE"
+nome_completo = "Tribunal Superior Eleitoral"
+esfera = "federal"
+descricao = "Tribunal Superior Eleitoral: órgão da Justiça Eleitoral que publica candidaturas, resultados e prestação de contas de campanha."
+
+[[orgao]]
+slug = "camara"
+nome = "Câmara dos Deputados"
+nome_completo = "Câmara dos Deputados"
+esfera = "federal"
+descricao = "Casa legislativa federal: deputados federais, votações, proposições e cota parlamentar."
+
+[[orgao]]
+slug = "senado"
+nome = "Senado Federal"
+nome_completo = "Senado Federal"
+esfera = "federal"
+descricao = "Casa legislativa federal: senadores, votações abertas e secretas e despesas."
+
+[[orgao]]
+slug = "ibge"
+nome = "IBGE"
+nome_completo = "Instituto Brasileiro de Geografia e Estatística"
+esfera = "federal"
+descricao = "IBGE: regiões, estados, municípios, malhas, população e contas nacionais."
+
+[[orgao]]
+slug = "tcu"
+nome = "TCU"
+nome_completo = "Tribunal de Contas da União"
+esfera = "federal"
+descricao = "TCU: lista de inabilitados para função pública."
+
+[[orgao]]
+slug = "cgu"
+nome = "CGU"
+nome_completo = "Controladoria-Geral da União"
+esfera = "federal"
+descricao = "CGU: Portal da Transparência (emendas parlamentares) e cadastros de sanções CEIS e CNEP."
+
+[[orgao]]
+slug = "bcb"
+nome = "Banco Central"
+nome_completo = "Banco Central do Brasil"
+esfera = "federal"
+descricao = "Banco Central do Brasil: séries temporais do SGS, como a meta da Selic."
+
+[[orgao]]
+slug = "receita-federal"
+nome = "Receita Federal"
+nome_completo = "Receita Federal do Brasil"
+esfera = "federal"
+descricao = "Receita Federal: arrecadação federal por estado, mês e tributo."
+
+[[orgao]]
+slug = "interlegis"
+nome = "Interlegis (SAPL)"
+nome_completo = "Interlegis, Senado Federal"
+esfera = "federal"
+descricao = "Interlegis: mantém o SAPL, sistema de processo legislativo usado por centenas de Câmaras Municipais e algumas Assembleias, cada uma com seu próprio servidor."
+
+[[orgao]]
+slug = "alesp"
+nome = "ALESP"
+nome_completo = "Assembleia Legislativa de São Paulo"
+esfera = "estadual"
+descricao = "Assembleia Legislativa do Estado de São Paulo."
+
+[[orgao]]
+slug = "almg"
+nome = "ALMG"
+nome_completo = "Assembleia Legislativa de Minas Gerais"
+esfera = "estadual"
+descricao = "Assembleia Legislativa do Estado de Minas Gerais."
+
+[[orgao]]
+slug = "planalto"
+nome = "Planalto"
+nome_completo = "Presidência da República"
+esfera = "federal"
+descricao = "Presidência da República: texto consolidado da Constituição Federal."
+
+[[orgao]]
+slug = "imprensa-nacional"
+nome = "Imprensa Nacional"
+nome_completo = "Imprensa Nacional (DOU)"
+esfera = "federal"
+descricao = "Imprensa Nacional: Diário Oficial da União, onde as normas são publicadas."
+
+[[orgao]]
+slug = "projeto"
+nome = "Projeto"
+nome_completo = "Segue o Voto"
+esfera = "interna"
+descricao = "Registro interno do projeto, sem dado de terceiros."
+

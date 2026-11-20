@@ -1,0 +1,303 @@
+# Cadastro D338.1: fonte de verdade. Gerado a partir daqui: etl/civico_etl/cadastro_gerado.py, SOURCE_META em web/src/lib/sources.ts e web/src/lib/admin/catalogo.json (python -m civico_etl.cadastro gerar).
+# `origem`: onde a linha de `sources` nasce (seed = jobs/seed.py, migracao = db/migrations, job = o próprio coletor). Migração publicada não se edita: o gerador só confere que a linha existe.
+# `sla_horas`/`cada_horas`: prazo do site e cadência da agenda; só as fontes com sla_horas entram em MAX_AGE_H e SOURCE_META.
+
+[[fonte]]
+slug = "tse"
+orgao = "tse"
+nome = "TSE · Dados Abertos"
+url_padrao = "https://dadosabertos.tse.jus.br/"
+licenca = "ODbL / Lei 12.527"
+origem = "seed"
+acesso = "arquivo"
+formato = "csv"
+nivel_confianca = "oficial_primaria"
+ordem_site = 3
+sla_horas = 1440
+cada_horas = 168
+cadencia = "a cada divulgação do TSE; conferimos uma vez por mês"
+traz = "candidaturas e eleitos, bens declarados, votos por candidato e por município, receitas e despesas de campanha somadas por categoria e por tipo de fonte (partido, fundos públicos, pessoas físicas, recursos próprios...); só partidos e empresas aparecem com nome de doador, pessoa física nunca"
+
+[[fonte]]
+slug = "tse-titulo"
+orgao = "tse"
+nome = "TSE · título de eleitor (chave interna de identidade)"
+url_padrao = "https://dadosabertos.tse.jus.br/"
+origem = "seed"
+acesso = "arquivo"
+formato = "csv"
+nivel_confianca = "oficial_primaria"
+
+[[fonte]]
+slug = "camara"
+orgao = "camara"
+nome = "Câmara dos Deputados · Dados Abertos"
+url_padrao = "https://dadosabertos.camara.leg.br/"
+licenca = "CC0"
+origem = "seed"
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_primaria"
+ordem_site = 1
+sla_horas = 36
+cada_horas = 20
+cadencia = "todo dia"
+traz = "deputados federais e seus mandatos, lista de presença das sessões, votações nominais e orientações, proposições com autoria e tema, cota parlamentar, comissões, discursos, equipe de gabinete (nome e nível)"
+
+[[fonte]]
+slug = "senado"
+orgao = "senado"
+nome = "Senado Federal · Dados Abertos"
+url_padrao = "https://www12.senado.leg.br/dados-abertos"
+licenca = "Lei 12.527"
+origem = "seed"
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_primaria"
+ordem_site = 2
+sla_horas = 36
+cada_horas = 20
+cadencia = "todo dia"
+traz = "senadores (em exercício e afastados da legislatura) e votações nominais, abertas e secretas"
+
+[[fonte]]
+slug = "ibge"
+orgao = "ibge"
+nome = "IBGE · API de Localidades"
+url_padrao = "https://servicodados.ibge.gov.br/api/docs/localidades"
+licenca = "CC BY 4.0"
+origem = "seed"
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_primaria"
+ordem_site = 4
+sla_horas = 9600
+cada_horas = 8760
+cadencia = "uma vez por ano"
+traz = "regiões, estados, municípios, códigos e contornos"
+
+[[fonte]]
+slug = "norma"
+orgao = "imprensa-nacional"
+nome = "Norma publicada (DOU)"
+url_padrao = "https://www.in.gov.br/"
+origem = "seed"
+acesso = "manual"
+formato = "html"
+nivel_confianca = "oficial_primaria"
+
+[[fonte]]
+slug = "tcu"
+orgao = "tcu"
+nome = "TCU · Dados abertos (inabilitados para função pública)"
+url_padrao = "https://sites.tcu.gov.br/dados-abertos/inidoneos-irregulares/"
+origem = "seed"
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_primaria"
+ordem_site = 8
+sla_horas = 840
+cada_horas = 672
+cadencia = "uma vez por mês"
+traz = "lista de inabilitados para função pública (sem CPF no site)"
+
+[[fonte]]
+slug = "transparencia"
+orgao = "cgu"
+nome = "Portal da Transparência · API de dados (emendas parlamentares)"
+url_padrao = "https://portaldatransparencia.gov.br/api-de-dados"
+licenca = "Decreto 8.777/2016"
+origem = "migracao"
+seed_tambem = true
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_primaria"
+ordem_site = 13
+sla_horas = 336
+cada_horas = 168
+cadencia = "uma vez por semana"
+traz = "emendas parlamentares por ano (2023 em diante): autor, tipo, função, localidade do gasto e os valores empenhado, liquidado e pago. A fonte não traz o objeto da emenda nem o código do município"
+exige_chave = "TRANSPARENCIA_API_KEY"
+
+[[fonte]]
+slug = "cgu"
+orgao = "cgu"
+nome = "CGU · CEIS e CNEP (Portal da Transparência)"
+url_padrao = "https://portaldatransparencia.gov.br/sancoes"
+licenca = "Decreto 8.777/2016"
+origem = "migracao"
+seed_tambem = true
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_primaria"
+ordem_site = 14
+sla_horas = 336
+cada_horas = 168
+cadencia = "uma vez por semana"
+traz = "sanções de pessoas físicas no CEIS e no CNEP (Controladoria-Geral da União), sem CPF; só ligamos à pessoa quando o nome civil é completo, único e o órgão sancionador é estadual ou municipal"
+exige_chave = "TRANSPARENCIA_API_KEY"
+
+[[fonte]]
+slug = "sapl"
+orgao = "interlegis"
+nome = "SAPL das Câmaras Municipais (Interlegis/Senado Federal)"
+url_padrao = "https://www12.senado.leg.br/interlegis/produtos/sapl"
+origem = "seed"
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_secundaria"
+ordem_site = 6
+sla_horas = 192
+cada_horas = 20
+cadencia = "toda câmara lida volta a ser conferida em até uma semana"
+traz = "vereadores das câmaras municipais com SAPL já lidas: projetos com autoria, presença em sessão (sem porcentagem) e votos nominais"
+
+[[fonte]]
+slug = "constituicao"
+orgao = "planalto"
+nome = "Constituição Federal: art. 27 §2º (deputado estadual), art. 32 §3º (distrital), art. 29 VI (vereador)"
+url_padrao = "https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm"
+origem = "seed"
+acesso = "manual"
+formato = "html"
+nivel_confianca = "oficial_primaria"
+
+[[fonte]]
+slug = "dl-276-2014"
+orgao = "camara"
+nome = "Decreto Legislativo nº 276/2014 (subsídio dos membros do Congresso Nacional)"
+url_padrao = "https://www2.camara.leg.br/legin/fed/decleg/2014/decretolegislativo-276-18-dezembro-2014-779806-publicacaooriginal-145682-pl.html"
+origem = "seed"
+acesso = "manual"
+formato = "html"
+nivel_confianca = "oficial_primaria"
+grupo = "norma_salarial"
+
+[[fonte]]
+slug = "dl-277-2014"
+orgao = "camara"
+nome = "Decreto Legislativo nº 277/2014 (subsídio de Presidente, Vice-Presidente e Ministros)"
+url_padrao = "https://www2.camara.leg.br/legin/fed/decleg/2014/decretolegislativo-277-18-dezembro-2014-779807-publicacaooriginal-145683-pl.html"
+origem = "seed"
+acesso = "manual"
+formato = "html"
+nivel_confianca = "oficial_primaria"
+grupo = "norma_salarial"
+
+[[fonte]]
+slug = "dl-172-2022"
+orgao = "camara"
+nome = "Decreto Legislativo nº 172/2022 (subsídios federais escalonados 2023–2025)"
+url_padrao = "https://www2.camara.leg.br/legin/fed/decleg/2022/decretolegislativo-172-21-dezembro-2022-793529-publicacaooriginal-166604-pl.html"
+origem = "seed"
+acesso = "manual"
+formato = "html"
+nivel_confianca = "oficial_primaria"
+grupo = "norma_salarial"
+
+[[fonte]]
+slug = "ibge-sidra"
+orgao = "ibge"
+nome = "IBGE · SIDRA (Contas Nacionais, IPCA, PNAD Contínua)"
+url_padrao = "https://sidra.ibge.gov.br/"
+licenca = "CC BY 4.0"
+origem = "migracao"
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_primaria"
+ordem_site = 10
+sla_horas = 2880
+cada_horas = 1920
+cadencia = "uma vez por trimestre"
+traz = "PIB, inflação (IPCA) e desemprego (PNAD Contínua), ano a ano, para /governos"
+
+[[fonte]]
+slug = "bcb-sgs"
+orgao = "bcb"
+nome = "Banco Central do Brasil · Sistema Gerenciador de Séries Temporais (SGS)"
+url_padrao = "https://www3.bcb.gov.br/sgspub/"
+licenca = "Dados abertos (BCB)"
+origem = "migracao"
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_primaria"
+ordem_site = 11
+sla_horas = 2880
+cada_horas = 1920
+cadencia = "uma vez por trimestre"
+traz = "meta da taxa Selic no fim de cada ano, para /governos"
+
+[[fonte]]
+slug = "receita-federal"
+orgao = "receita-federal"
+nome = "Receita Federal · Arrecadação das Receitas Federais (dados abertos)"
+url_padrao = "https://www.gov.br/receitafederal/dados/arrecadacao-estado.csv"
+licenca = "CC BY 4.0"
+origem = "migracao"
+acesso = "arquivo"
+formato = "csv"
+nivel_confianca = "oficial_primaria"
+ordem_site = 12
+sla_horas = 1440
+cada_horas = 672
+cadencia = "uma vez por mês"
+traz = "arrecadação federal por estado, mês e tributo, para /impostos"
+
+[[fonte]]
+slug = "curadoria"
+orgao = "projeto"
+nome = "Curadoria · decisões registradas na administração de coleta"
+url_padrao = "replica/admin-coleta.md"
+licenca = "Registro interno do projeto (sem dado de terceiros)"
+origem = "migracao"
+acesso = "manual"
+formato = "md"
+nivel_confianca = "curadoria"
+
+[[fonte]]
+slug = "alesp"
+orgao = "alesp"
+nome = "ALESP · Dados Abertos"
+url_padrao = "https://www.al.sp.gov.br/dados-abertos/"
+licenca = "dados abertos da ALESP (uso livre com citação da fonte)"
+origem = "job"
+acesso = "arquivo"
+formato = "xml"
+nivel_confianca = "oficial_primaria"
+ordem_site = 5
+sla_horas = 192
+cada_horas = 144
+cadencia = "uma vez por semana"
+traz = "deputados estaduais de SP: verba de gabinete por mês e proposituras (projetos de lei, de lei complementar, de resolução, de decreto legislativo e PECs) com autoria. Presença e votos em plenário não são publicados em dado aberto"
+
+[[fonte]]
+slug = "alemg"
+orgao = "almg"
+nome = "ALMG · Dados Abertos"
+url_padrao = "https://dadosabertos.almg.gov.br/"
+licenca = "dados abertos da ALMG (uso livre com citação da fonte)"
+origem = "job"
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_primaria"
+ordem_site = 9
+sla_horas = 192
+cada_horas = 144
+cadencia = "uma vez por semana"
+traz = "deputados estaduais de MG: verba indenizatória por mês (valor reembolsado) e proposições (projetos de lei, de lei complementar, de resolução e PECs) com autoria. Presença e votos em plenário não são publicados em dado aberto"
+
+[[fonte]]
+slug = "sapl-ale"
+orgao = "interlegis"
+nome = "SAPL das Assembleias Legislativas (Interlegis)"
+url_padrao = "https://www.interlegis.leg.br/produtos/sapl"
+origem = "job"
+acesso = "api"
+formato = "json"
+nivel_confianca = "oficial_secundaria"
+ordem_site = 7
+sla_horas = 192
+cada_horas = 20
+cadencia = "toda Assembleia lida volta a ser conferida em até uma semana"
+traz = "deputados estaduais de RO, AC, AM, PI e PB: projetos com autoria, presença em sessão plenária (sem porcentagem) e votos nominais, como a Assembleia publica no SAPL"
+
