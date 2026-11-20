@@ -962,3 +962,24 @@ Decisões tomadas sem o dono, sob a autorização prévia da execução. Andamen
   - **Premissas (conservadoras, reversíveis):** `conferido_em` herdado do comentário do código; `valido_ate` = +90 dias; URL de evidência de exceção de prefeito/vereador aponta para o arquivo do TSE; as constantes antigas continuam importáveis por `__getattr__` (lê o banco).
   - **Pendência de integração:** acrescentar `adm_alertas_referencia` às expectativas de `test_admin_grants.py` e `test_admin_migracao.py` (7 testes falham até lá: 5 + 2).
   - **Status:** implementado no branch; sem push; produção é passo do dono (runbook de migrações).
+- **D338.13 · Correções da verificação Opus da F1 (orquestradora, 20/11/2026).** Confirmadas e corrigidas:
+  - **Contrato de volume travava o conjunto para sempre.**
+    - Entrou `--aceitar-volume DATASET "justificativa"`: o run passa com registro e entra na mediana.
+    - Todo dataset do ano corrente (`*.{ano}`) só é cobrado por queda, porque cresce ao longo do ano.
+  - **`ale.*` deixou de revalidar** depois que o revalidate saiu de `run_derive`. Agora `ale_cli` chama `portao.publicar`.
+  - **`camara.diario` engolia o bloqueio da cota** num `except Exception`. Agora guarda o bloqueio, segue os outros anos e sai 3 no fim.
+  - **O contrato de volume ficava fora do `try`**, o que deixava um run `running` órfão. Ele entrou no `try`, com `except PortaoReprovado` antes do genérico.
+  - **Auditoria mentia sobre deletes desfeitos.** `col_deltas.desfeito` marca o delete que o rollback desfez, em run `failed` ou `bloqueado`.
+  - **`--forcar-delete` passa a valer só para o dataset nomeado** (`--forcar-delete DATASET "justificativa"`). O ambiente é restaurado a cada chamada em processo.
+  - **Run-due com `derive.stats` falhando não publica.** Ele só roda `check` e alerta.
+  - **Rodada da central com saída 3** vira `falhou` (regra `bloqueado_portao`), e não `concluida`.
+  - **`cotaapi` só registra**, porque o complemento encolhe por desenho (D181).
+  - **Chaves de `proposal_authors` e `attendance`** agora identificam a linha, o que torna o delete reversível.
+  - **`parlamento_extras`** passou a medir `mandate_contacts`.
+  - **`INCREMENTAIS`**: a configuração sem efeito foi removida.
+
+  **Pendências que ficam:**
+  - **Amostra de 100 chaves alteradas** (D338.4): exige `returning` com diferença no `upsert`. Vai para a F4.
+  - **Denominador depois do upsert** em `camara_diario`, `tse_votos_contas` e `cgu`: dilui a proporção, mas o caso de arquivo vazio continua barrado pela regra de esvaziamento.
+  - **Pauta da agenda com 404 persistente** bloqueia até alguém forçar. Fica assim por ser conservador.
+  - **`transparencia.ping` já usava a saída 3** como "inconclusivo". O significado depende do comando e está documentado na CLI.

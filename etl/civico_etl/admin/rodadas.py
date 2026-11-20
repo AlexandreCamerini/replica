@@ -88,6 +88,7 @@ REGRA_DESFECHO = {
     "reprocessar_sem_cache": "pré-condição do reprocessar falha: coletor não roda -> falhou",
     "nao_suportado": "recorte deixou de ser suportado: coletor não roda -> falhou",
     "codigo_0": "código 0 -> concluida",
+    "bloqueado_portao": "código 3 (portão de carga reprovou, D338.3a: carga desfeita) -> falhou",
     "timeout": "código 124 (timeout) -> interrompida",
     "excecao": "KeyboardInterrupt, SystemExit ou exceção do runner -> interrompida",
     "sem_rede_sem_cache": "SemRedeSemCache no registro -> falhou",
@@ -437,6 +438,8 @@ def _decidir(codigo: int | None, interrupcao: str | None, semcache: list[str], l
         return "interrompida", "timeout"
     if codigo == 0:
         return "concluida", "codigo_0"
+    if codigo == 3:
+        return "falhou", "bloqueado_portao"
     if semcache:
         return "falhou", "sem_rede_sem_cache"
     if lidas is None:

@@ -408,7 +408,7 @@ def write_proposals(conn: psycopg.Connection, a: Assembly, year: int, props: Ite
         ids[(row["type"], int(row["number"]), int(row["year"]))] = str(row["id"])
     # D338.3a: substitui o escopo (só registro; o encolhimento é cobrado pelo contrato de volume)
     escopo_au = "proposal_id in (select id from proposals where body_id = %s and year = %s)"
-    portao.apagar(conn, "proposal_authors", escopo=escopo_au, escopo_params=[a.body_id, year], alvo="true", chave="proposal_id",
+    portao.apagar(conn, "proposal_authors", escopo=escopo_au, escopo_params=[a.body_id, year], alvo="true", chave="proposal_id::text || ':' || person_id::text",
                   limite=None, rotulo=f"autorias {year}")
     au = []
     for p in props:

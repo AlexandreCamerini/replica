@@ -33,7 +33,8 @@ Ficam para resposta a incidente. A rotina roda `identity.repairs` depois de tse.
   civico-etl check                                                   # invariantes; exit 1 se alguma quebrar
   civico-etl run-due [--dry-run] [--only TAREFA --force]             # agenda (D250): roda o que venceu, publica e alerta; exit 2 = alerta
   civico-etl publicar                                                # D338.3b: invariantes e, só se passam, revalidate; exit 3 = retido
-  civico-etl <job> --forcar-delete "JUSTIFICATIVA"                   # D338.3a: passa a trava de proporção do delete, com registro
+  civico-etl <job> --forcar-delete DATASET "JUSTIFICATIVA"           # D338.3a: passa a trava de proporção do delete daquele dataset (prefixo)
+  civico-etl <job> --aceitar-volume DATASET "JUSTIFICATIVA"          # D338.3a: aceita tamanho fora da faixa daquele dataset (prefixo)
 
 Códigos de saída: 0 ok, 1 erro ou check quebrado, 2 alerta da agenda, 3 bloqueado por portão (D338.3: carga desfeita ou publicação retida).
   civico-etl admin inventario|vinculos|previa|rodada|relatorio|proposta|fila|pendencia|decidir|aplicar|identidade|parecer|candidata|executor|pedido [--json]  # administração de coleta: inventário de coletores e vínculos de fonte/URL
@@ -57,25 +58,33 @@ def main(argv: list[str] | None = None) -> int:
     """Ponto de entrada. Tira o --forcar-delete (vale para todo despacho, inclusive os parsers próprios) e traduz o portão
     reprovado em saída 3."""
     args = list(sys.argv[1:] if argv is None else argv)
-    antes = os.environ.pop(portao.ENV_FORCAR, None)  # o executor chama main em processo: a justificativa vale só para esta chamada
+    nomes = (portao.ENV_FORCAR, portao.ENV_FORCAR_DATASET, portao.ENV_ACEITAR_VOLUME, portao.ENV_ACEITAR_DATASET)
+    antes = {k: os.environ.pop(k, None) for k in nomes}  # o executor chama main em processo: vale só para esta chamada
     try:
-        if "--forcar-delete" in args:
-            i = args.index("--forcar-delete")
-            try:
-                os.environ[portao.ENV_FORCAR] = portao.validar_justificativa(args[i + 1] if i + 1 < len(args) else None)
-            except ValueError as e:
-                log.error("%s", e)
-                return 1
-            del args[i:i + 2]
+        for flag, env_j, env_ds in (("--forcar-delete", portao.ENV_FORCAR, portao.ENV_FORCAR_DATASET),
+                                    ("--aceitar-volume", portao.ENV_ACEITAR_VOLUME, portao.ENV_ACEITAR_DATASET)):
+            if flag in args:
+                i = args.index(flag)
+                ds = args[i + 1] if i + 1 < len(args) else ""
+                try:
+                    if not ds or ds.startswith("-") or "." not in ds:
+                        raise ValueError(f"{flag} exige DATASET (ex.: camara.equipe) e depois a justificativa")
+                    os.environ[env_j] = portao.validar_justificativa(args[i + 2] if i + 2 < len(args) else None)
+                except ValueError as e:
+                    log.error("%s", e)
+                    return 1
+                os.environ[env_ds] = ds
+                del args[i:i + 3]
         try:
             return _main(args)
         except portao.PortaoReprovado as e:
             log.error("BLOQUEADO pelo portão de carga: %s", e)
             return 3
     finally:
-        os.environ.pop(portao.ENV_FORCAR, None)
-        if antes is not None:
-            os.environ[portao.ENV_FORCAR] = antes
+        for k, v in antes.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
 
 
 def _main(args: list[str]) -> int:

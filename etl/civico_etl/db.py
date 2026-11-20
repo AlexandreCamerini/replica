@@ -131,6 +131,7 @@ def _fail(conn: psycopg.Connection, r: Run, t0: float, e: BaseException) -> None
     conn.rollback()
     _keep_partial(r)
     _close(conn, r, "failed", t0, error=f"{type(e).__name__}: {e}"[:2000], tb=traceback.format_exc()[-4000:])
+    portao.marcar_desfeitos(r)
     portao.gravar(conn, r)
     conn.commit()
 
@@ -142,6 +143,7 @@ def _bloquear(conn: psycopg.Connection, r: Run, t0: float, e: portao.PortaoRepro
     _keep_partial(r)
     novo = portao.tem_portao(conn)
     _close(conn, r, "bloqueado" if novo else "failed", t0, error=(f"bloqueado pelo portão: {e}" if not novo else str(e))[:2000])
+    portao.marcar_desfeitos(r)
     portao.gravar(conn, r)
     conn.commit()
 
@@ -207,16 +209,15 @@ def run(conn: psycopg.Connection, dataset: str, source_slug: str, *, input_check
             status = "partial" if r.partial_why else "succeeded"
             try:
                 portao.contrato_volume(conn, r)
-            except portao.PortaoReprovado as e:
-                _bloquear(conn, r, t0, e)
-                log.error("%s BLOQUEADO pelo contrato de volume após %.0fs: %s", tag, time.monotonic() - t0, e)
-                raise
-            try:
                 rawstore.finalize_run(conn, r)  # D12: cópia datada do bruto; nunca derruba a carga, só deixa nota em r.notes
                 _close(conn, r, status, t0, error=_text(r.partial_why, 2000))
                 portao.gravar(conn, r)
                 _stamp(conn, dataset, src, r.id)
                 conn.commit()
+            except portao.PortaoReprovado as e:
+                _bloquear(conn, r, t0, e)
+                log.error("%s BLOQUEADO pelo contrato de volume após %.0fs: %s", tag, time.monotonic() - t0, e)
+                raise
             except Exception as e:  # noqa: BLE001 - fechar falhou: a carga volta atrás e o run fica failed com o erro real, não `running` órfão
                 _fail(conn, r, t0, e)
                 log.error("%s falhou ao fechar após %.0fs: %s", tag, time.monotonic() - t0, e)

@@ -649,11 +649,14 @@ def run_due(*, only: list[str] | None = None, dry_run: bool = False, force: bool
             if people_ran and has_repairs:
                 rep.ran.append({"task": "identity.repairs", **_run_cli(["identity.repairs", "--apply"], 2, log_dir)})
                 need_derive = True
+            derive_ok = True
             if need_derive:
                 rep.ran.append({"task": "derive.stats", **_run_cli(["derive.stats"], 2, log_dir)})
+                derive_ok = rep.ran[-1]["exit"] == 0
             os.environ.pop("ETL_PUBLICAR_ADIADO", None)
             # D338.3b: invariantes globais e, só se passam, revalidate. Saída 3 = publicação retida (o dado gravado aparece no TTL).
-            rep.check_ok = _run_cli(["publicar"], 1, log_dir)["exit"] == 0
+            # Derivação que falhou não publica: só confere as invariantes (o alerta sai pela tarefa falhada).
+            rep.check_ok = _run_cli(["publicar"] if derive_ok else ["check"], 1, log_dir)["exit"] == 0
             with _connect(url) as c:
                 stamps, aw = source_stamps(c), awaiting_key_sources()
                 rep.overdue = overdue_sources(stamps, datetime.now(timezone.utc), aw, ignore_src, only_src)

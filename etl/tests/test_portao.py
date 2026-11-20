@@ -123,6 +123,7 @@ def test_portao_forcar_delete_com_justificativa_passa(banco_isolado, monkeypatch
         _equipe_base(c)
         monkeypatch.setattr(E, "fetch", lambda url: _csv(tmp_path, [_linha(0)]))
         monkeypatch.setenv(portao.ENV_FORCAR, "Câmara trocou o gabinete inteiro na posse")
+        monkeypatch.setenv(portao.ENV_FORCAR_DATASET, "camara.equipe")
         E.run_equipe(c)
         assert _staff(c) == 1
         run = _ultimo_run(c, "camara.equipe")
@@ -132,11 +133,76 @@ def test_portao_forcar_delete_com_justificativa_passa(banco_isolado, monkeypatch
         c.close()
 
 
-def test_forcar_delete_sem_justificativa_e_recusado(monkeypatch):
+def test_forcar_delete_sem_dataset_ou_justificativa_e_recusado(monkeypatch):
     monkeypatch.delenv(portao.ENV_FORCAR, raising=False)
     assert cli.main(["camara.equipe", "--forcar-delete"]) == 1
-    assert cli.main(["camara.equipe", "--forcar-delete", "curta"]) == 1
-    assert portao.ENV_FORCAR not in __import__("os").environ  # não vaza para a próxima chamada em processo
+    assert cli.main(["camara.equipe", "--forcar-delete", "camara.equipe"]) == 1
+    assert cli.main(["camara.equipe", "--forcar-delete", "camara.equipe", "curta"]) == 1
+    assert cli.main(["camara.equipe", "--forcar-delete", "Uma justificativa longa sem dataset"]) == 1
+
+
+def test_forcar_delete_so_vale_para_o_dataset_nomeado(banco_isolado, monkeypatch, tmp_path):
+    """Pela CLI, de ponta a ponta: forçar outro dataset não libera camara.equipe (sai 3, bloqueado); forçar o certo passa; o
+    ambiente volta ao que era depois de cada chamada (o executor chama cli.main em processo)."""
+    import os
+
+    c = _iso(banco_isolado)
+    try:
+        _equipe_base(c)
+        monkeypatch.setenv("ETL_DATABASE_URL", banco_isolado)
+        monkeypatch.setattr(E, "fetch", lambda url: _csv(tmp_path, [_linha(0)]))
+        monkeypatch.delenv(portao.ENV_FORCAR, raising=False)
+        monkeypatch.delenv(portao.ENV_FORCAR_DATASET, raising=False)
+        assert cli.main(["camara.equipe", "--forcar-delete", "camara.diario", "Justificativa para outro conjunto"]) == 3
+        assert _staff(c) == 20 and _ultimo_run(c, "camara.equipe")["status"] == "bloqueado"
+        assert portao.ENV_FORCAR not in os.environ and portao.ENV_FORCAR_DATASET not in os.environ
+        assert cli.main(["camara.equipe", "--forcar-delete", "camara.equipe", "Câmara trocou o gabinete inteiro na posse"]) == 0
+        assert _staff(c) == 1
+        assert portao.ENV_FORCAR not in os.environ and portao.ENV_FORCAR_DATASET not in os.environ
+    finally:
+        c.close()
+
+
+def test_volume_aceito_por_pessoa_passa_e_entra_na_mediana(rw, monkeypatch, vol):
+    for _ in range(5):
+        _carga(rw, vol, 100)
+    monkeypatch.setenv(portao.ENV_ACEITAR_VOLUME, "A fonte passou a publicar o histórico inteiro")
+    monkeypatch.setenv(portao.ENV_ACEITAR_DATASET, vol)
+    _carga(rw, vol, 1000)
+    run = _ultimo_run(rw, vol)
+    assert run["status"] == "succeeded"
+    e = rw.execute("select * from col_etapas where run_id = %s and regra = 'volume'", (run["id"],)).fetchone()
+    assert e["situacao"] == "ok" and e["motivo"].startswith("aceito por pessoa")
+
+
+def test_volume_do_ano_corrente_nao_cobra_pico():
+    from datetime import date
+
+    assert portao._incremental(f"camara.despesas.{date.today().year}")
+    assert not portao._incremental(f"camara.despesas.{date.today().year - 1}")
+    assert portao._incremental("x.2026", hoje=date(2026, 5, 1)) and not portao._incremental("x.2025", hoje=date(2026, 5, 1))
+
+
+def test_delta_de_run_que_falhou_fica_marcado_como_desfeito(banco_isolado, monkeypatch, tmp_path):
+    """Delete legítimo seguido de falha no mesmo run: o rollback desfaz o delete e col_deltas diz `desfeito`."""
+    c = _iso(banco_isolado)
+    try:
+        _equipe_base(c)
+        monkeypatch.setattr(E, "fetch", lambda url: _csv(tmp_path, [_linha(i) for i in range(19)]))
+
+        def quebra(*a, **k):
+            raise RuntimeError("falha depois do delete")
+
+        monkeypatch.setattr(E, "upsert", quebra)
+        with pytest.raises(RuntimeError):
+            E.run_equipe(c)
+        assert _staff(c) == 20
+        run = _ultimo_run(c, "camara.equipe")
+        assert run["status"] == "failed"
+        d = c.execute("select * from col_deltas where run_id = %s", (run["id"],)).fetchone()
+        assert d["apagadas"] == 1 and d["desfeito"] and not d["bloqueado"]
+    finally:
+        c.close()
 
 
 # ------------------------------------------------------------------ contrato de volume

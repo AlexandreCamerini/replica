@@ -86,6 +86,7 @@ def run_camara(conn: psycopg.Connection, *, years: list[int], limit: int | None,
     for past in sorted({_legislature_for(date(y, 6, 1)) for y in years} - {leg}):
         link_past_roster(conn, ctx, past)
     falhas: list[str] = []
+    bloqueios: list[str] = []  # D338.3a: anos com a cota bloqueada pelo portão
     for y in years:
         _votes(conn, ctx, y, force)
         _proposals(conn, ctx, y, force)
@@ -94,6 +95,9 @@ def run_camara(conn: psycopg.Connection, *, years: list[int], limit: int | None,
             # o job ainda sai com erro no fim, para a agenda alertar e tentar de novo
             try:
                 _expenses(conn, ctx, y, force)
+            except portao.PortaoReprovado as e:  # D338.3a: o run do ano já fechou como bloqueado; segue o ciclo e sai 3 no fim
+                log.error("câmara: cota de %d BLOQUEADA pelo portão: %s", y, e)
+                bloqueios.append(f"{y}: {e}"[:300])
             except Exception as e:  # noqa: BLE001
                 log.error("câmara: cota de %d falhou, seguindo para o próximo ano", y, exc_info=True)
                 falhas.append(f"{y}: {type(e).__name__}: {e}"[:300])
@@ -101,6 +105,8 @@ def run_camara(conn: psycopg.Connection, *, years: list[int], limit: int | None,
                     conn.rollback()  # falha fora de um run deixaria a sessão em transação abortada para o próximo ano
                 except Exception as e2:  # noqa: BLE001  conexão caída: não há próximo ano, mas o motivo da cota não se perde
                     raise RuntimeError("cota da Câmara falhou em " + "; ".join(falhas) + f"; e a conexão não voltou ({type(e2).__name__})") from e2
+    if bloqueios:  # bloqueio pesa mais que falha: o dado anterior ficou no ar e alguém precisa olhar a fonte
+        raise portao.PortaoReprovado("cota", "cota da Câmara bloqueada em " + "; ".join(bloqueios) + ("; falhou em " + "; ".join(falhas) if falhas else ""))
     if falhas:
         raise RuntimeError("cota da Câmara falhou em " + "; ".join(falhas))
 
@@ -896,8 +902,10 @@ def _write_year(conn: psycopg.Connection, body: str, prefix: str, rows: list[tup
         n += len(upsert(conn, "expenses", EXP_COLS, rows[i:i + 20000], ["body_id", "source_key"], returning=["id"]))
     keys = [r[-1] for r in rows]
     # D338.3a: trava de proporção; arquivo do ano vazio ou truncado bloqueia o run em vez de apagar o ano
+    # cotaapi: o complemento encolhe por desenho quando o arquivo passa a trazer as linhas SIGEPA (D181): só registro
     gone = portao.apagar(conn, "expenses", escopo="body_id = %s and source_key like %s", escopo_params=[body, prefix + ":%"],
-                         alvo="not (source_key = any(%s))", alvo_params=[keys], rotulo=f"{prefix}:*")
+                         alvo="not (source_key = any(%s))", alvo_params=[keys], rotulo=f"{prefix}:*",
+                         limite=None if prefix.startswith("cotaapi") else portao.LIMITE_DELETE_PADRAO)
     if gone:
         log.info("%s: %d lançamentos que a fonte não traz mais apagados", prefix, gone)
     portao.medir(conn, "expenses", escopo="body_id = %s and source_key like %s", escopo_params=[body, prefix + ":%"])

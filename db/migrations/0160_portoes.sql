@@ -45,6 +45,7 @@ create table col_deltas (
   denominador bigint not null,
   limite numeric,             -- fração máxima; nulo = só registro (substitui escopo)
   bloqueado boolean not null default false,
+  desfeito boolean not null default false,  -- o run terminou failed/bloqueado e o rollback desfez este delete
   forcado_justificativa text, -- --forcar-delete
   chaves_apagadas text[] not null default '{}',  -- até 10.000; `apagadas` traz o total
   criado_em timestamptz not null default now()

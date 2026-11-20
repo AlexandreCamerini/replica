@@ -153,7 +153,7 @@ def run_presenca(conn: psycopg.Connection, *, years: list[int], force: bool) -> 
                 y0, y1 = midnight_br(date(year, 1, 1)), midnight_br(date(year + 1, 1, 1))
                 escopo_at = "session_id in (select id from sessions where body_id = %s and starts_at >= %s and starts_at < %s)"
                 # D338.3a: substitui o escopo (só registro; o encolhimento é cobrado pelo contrato de volume)
-                portao.apagar(conn, "attendance", escopo=escopo_at, escopo_params=[body, y0, y1], alvo="true", chave="session_id",
+                portao.apagar(conn, "attendance", escopo=escopo_at, escopo_params=[body, y0, y1], alvo="true", chave="session_id::text || ':' || person_id::text",
                               limite=None, rotulo=f"presença {year}")
                 r.add(len(upsert(conn, "attendance", ["session_id", "person_id", "status"], rows, ["session_id", "person_id"], update=["status"], returning=["id"])))
                 portao.medir(conn, "attendance", escopo=escopo_at, escopo_params=[body, y0, y1])

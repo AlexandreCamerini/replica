@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 import os
 import statistics
+from datetime import date
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Sequence
@@ -40,10 +41,14 @@ MAX_CHAVES = 10_000
 FAIXAS: dict[str, tuple[float, float]] = {
     "tse.": (0.30, 3.00),  # ano eleitoral multiplica candidaturas e contas
 }
-# Carga por cursor: cada run traz só o novo; o tamanho do conjunto não cai, então só a queda é cobrada.
-INCREMENTAIS: tuple[str, ...] = ("sapl.", "pauta", "agenda.")
+# Conjunto que só cresce: o pico não é cobrado, só a queda. Além destes prefixos, todo dataset do ano corrente (`*.{ano}`) cresce
+# ao longo do ano (cota, presença, verba das ALEs) e entra aqui automaticamente (_incremental).
+INCREMENTAIS: tuple[str, ...] = ()
 
-ENV_FORCAR = "ETL_FORCAR_DELETE"  # justificativa; posta pela CLI (--forcar-delete)
+ENV_FORCAR = "ETL_FORCAR_DELETE"  # justificativa; posta pela CLI (--forcar-delete DATASET JUSTIFICATIVA)
+ENV_FORCAR_DATASET = "ETL_FORCAR_DELETE_DATASET"  # prefixo de dataset a que a justificativa vale (vazio = recusa)
+ENV_ACEITAR_VOLUME = "ETL_ACEITAR_VOLUME"  # justificativa do --aceitar-volume DATASET JUSTIFICATIVA
+ENV_ACEITAR_DATASET = "ETL_ACEITAR_VOLUME_DATASET"
 MIN_JUSTIFICATIVA = 15
 
 
@@ -80,11 +85,23 @@ class Delta:
     bloqueado: bool = False
     forcado_justificativa: str | None = None
     chaves: list[str] = field(default_factory=list)
+    desfeito: bool = False  # o run terminou failed/bloqueado e o rollback desfez este delete
 
 
-def justificativa_forcada() -> str | None:
-    j = (os.environ.get(ENV_FORCAR) or "").strip()
-    return j or None
+def _justificativa(env: str, env_ds: str, dataset: str | None) -> str | None:
+    """A justificativa só vale para o dataset (ou prefixo) nomeado junto dela: forçar um conjunto não libera os outros da mesma chamada."""
+    j, ds = (os.environ.get(env) or "").strip(), (os.environ.get(env_ds) or "").strip()
+    if not j or not ds or dataset is None or not dataset.startswith(ds):
+        return None
+    return j
+
+
+def justificativa_forcada(dataset: str | None) -> str | None:
+    return _justificativa(ENV_FORCAR, ENV_FORCAR_DATASET, dataset)
+
+
+def volume_aceito(dataset: str | None) -> str | None:
+    return _justificativa(ENV_ACEITAR_VOLUME, ENV_ACEITAR_DATASET, dataset)
 
 
 def validar_justificativa(j: str | None) -> str:
@@ -126,7 +143,7 @@ def apagar(
     d = Delta(tabela, rotulo or escopo, n, den, limite, chaves=chaves[:MAX_CHAVES])
     esvazia = den > 0 and n == den
     if n and limite is not None and (esvazia or (n > PISO_DELETE and n / den > limite)):
-        forcado = justificativa_forcada()
+        forcado = justificativa_forcada(r.dataset if r is not None else None)
         if not forcado:
             d.bloqueado = True
             motivo = (f"{tabela} ({d.escopo}): apagaria {n} de {den} ({n / den:.0%})"
@@ -165,8 +182,9 @@ def _faixa(dataset: str) -> tuple[float, float]:
     return FAIXA_PADRAO
 
 
-def _incremental(dataset: str) -> bool:
-    return dataset.startswith(INCREMENTAIS)
+def _incremental(dataset: str, hoje: date | None = None) -> bool:
+    ano = (hoje or date.today()).year
+    return (bool(INCREMENTAIS) and dataset.startswith(INCREMENTAIS)) or dataset.endswith(f".{ano}")
 
 
 def contrato_volume(conn: psycopg.Connection, r: "Run") -> None:
@@ -186,6 +204,11 @@ def contrato_volume(conn: psycopg.Connection, r: "Run") -> None:
     lo, hi = int(med * (1 - queda)), (None if _incremental(r.dataset) else int(med * (1 + pico)))
     if n < lo or (hi is not None and n > hi):
         motivo = f"tamanho {n} fora da faixa [{lo}, {hi if hi is not None else '∞'}] (mediana {med:g} dos últimos {MIN_RUNS})"
+        aceito = volume_aceito(r.dataset)
+        if aceito:  # mudança real na fonte: passa com registro, e este run entra na mediana dos próximos
+            r.etapas.append(Etapa("portao_carga", "ok", "volume", n, lo, hi, f"aceito por pessoa: {aceito}; {motivo}"))
+            r.note(f"volume fora da faixa aceito: {aceito}")
+            return
         r.etapas.append(Etapa("portao_carga", "reprovada", "volume", n, lo, hi, motivo))
         raise PortaoReprovado("volume", motivo)
     r.etapas.append(Etapa("portao_carga", "ok", "volume", n, lo, hi))
@@ -211,9 +234,16 @@ def gravar(conn: psycopg.Connection, r: "Run") -> None:
             (r.id, e.etapa, e.situacao, e.regra, e.medido, e.esperado_min, e.esperado_max, (e.motivo or "")[:2000] or None))
     for d in r.deltas:
         conn.execute(
-            """insert into col_deltas (run_id, tabela, escopo, apagadas, denominador, limite, bloqueado, forcado_justificativa, chaves_apagadas)
-               values (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-            (r.id, d.tabela, d.escopo[:500], d.apagadas, d.denominador, d.limite, d.bloqueado, d.forcado_justificativa, d.chaves))
+            """insert into col_deltas (run_id, tabela, escopo, apagadas, denominador, limite, bloqueado, desfeito, forcado_justificativa, chaves_apagadas)
+               values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+            (r.id, d.tabela, d.escopo[:500], d.apagadas, d.denominador, d.limite, d.bloqueado, d.desfeito, d.forcado_justificativa, d.chaves))
+
+
+def marcar_desfeitos(r: "Run") -> None:
+    """Depois do rollback de um run failed/bloqueado, os deletes feitos voltaram: a auditoria tem de dizer isso."""
+    for d in r.deltas:
+        if not d.bloqueado:
+            d.desfeito = True
 
 
 # ------------------------------------------------------------------ portão de publicação

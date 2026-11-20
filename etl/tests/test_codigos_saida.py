@@ -7,6 +7,8 @@ estado vai para tmp_path. O único teste que toca o banco (invariante quebrada d
 
 from __future__ import annotations
 
+import os
+
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -108,6 +110,8 @@ def agenda(monkeypatch, tmp_path):
     s.exits = {}  # nome da tarefa/"publicar" -> exit do subprocesso (padrão 0)
     s.stamps = {src: datetime.now(timezone.utc) for src in S.MAX_AGE_H}  # tudo em dia
     s.calls = []
+    s.adiado = {}  # nome -> valor de ETL_PUBLICAR_ADIADO no momento da chamada (D338.3b)
+    monkeypatch.delenv("ETL_PUBLICAR_ADIADO", raising=False)
     monkeypatch.delenv("ETL_ALERT_WEBHOOK", raising=False)
     monkeypatch.delenv("ETL_TASKS_INCLUDE", raising=False)
     monkeypatch.delenv("ETL_TASKS_EXCLUDE", raising=False)
@@ -118,6 +122,7 @@ def agenda(monkeypatch, tmp_path):
 
     def run_cli(args, timeout_h, log_dir):
         s.calls.append(args[0])
+        s.adiado[args[0]] = os.environ.get("ETL_PUBLICAR_ADIADO")
         return {"args": args, "exit": s.exits.get(args[0], 0), "secs": 0.0, "tail": "dublê", "log": str(log_dir / f"{args[0]}.log")}
 
     monkeypatch.setattr(S, "_connect", lambda url: s.conn)
@@ -148,6 +153,22 @@ def test_run_due_com_check_quebrado_sai_2(agenda):
     agenda.exits["publicar"] = 3  # D338.3b: a agenda publica no fim; invariante quebrada = publicação retida (saída 3)
     assert S.main(ARGV) == 2
     assert "check" not in agenda.calls
+
+
+def test_run_due_tarefas_nao_publicam_e_a_agenda_publica_no_fim(agenda):
+    """D338.3b: as tarefas e o derive.stats rodam com a publicação adiada; o `publicar` do fim roda sem ela, e ela não vaza."""
+    agenda.due = [(next(t for t in S.TASKS if t.name == "ibge.places"), "nunca carregada")]
+    assert S.main(ARGV) == 0
+    assert agenda.adiado == {"ibge.places": "1", "derive.stats": "1", "publicar": None}
+    assert "ETL_PUBLICAR_ADIADO" not in os.environ
+
+
+def test_run_due_com_derive_falhando_nao_publica(agenda):
+    """D338.3b: derivação que falhou não revalida; a agenda só confere as invariantes e alerta."""
+    agenda.due = [(next(t for t in S.TASKS if t.name == "ibge.places"), "nunca carregada")]
+    agenda.exits["derive.stats"] = 1
+    assert S.main(ARGV) == 2
+    assert agenda.calls == ["ibge.places", "derive.stats", "check"]
 
 
 def test_run_due_com_tarefa_que_falha_sai_2(agenda):

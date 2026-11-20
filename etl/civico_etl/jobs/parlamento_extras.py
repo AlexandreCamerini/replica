@@ -126,6 +126,7 @@ def run_extras(conn: psycopg.Connection, *, since: date, force: bool = False) ->
             portao.apagar(conn, "mandate_contacts", escopo="mandate_id = any(%s::uuid[]) and source_id in (select id from sources where slug in ('camara','senado'))",
                           escopo_params=[mids], alvo="true", chave="mandate_id::text || ':' || kind || ':' || value", limite=None, rotulo="contatos camara/senado")
         r.add(len(upsert(conn, "mandate_contacts", ["mandate_id", "kind", "value", "source_id"], contacts, ["mandate_id", "kind", "value"], update=[], returning=["id"])))
+        portao.medir(conn, "mandate_contacts", escopo="source_id in (select id from sources where slug in ('camara','senado'))")
         cid = {}
         for row in upsert(conn, "committees", ["body_id", "acronym", "name", "source_key"], list(comm_rows.values()), ["body_id", "source_key"], update=["acronym", "name"], returning=["id", "body_id", "source_key"]):
             cid[(str(row["body_id"]), row["source_key"])] = str(row["id"])

@@ -51,9 +51,12 @@ def main(argv: list[str]) -> int:
         for line in notes:
             log.info("%s", line)
         if ufs and not a.no_derive:
+            from .. import portao
             from .derive_stats import run_derive
 
             run_derive(conn)
+            if not portao.publicacao_adiada():  # D338.3b: o revalidate saiu de run_derive; publica depois das invariantes
+                portao.publicar(conn, f"cli:{a.job}")
     finally:
         conn.close()
     return 0
