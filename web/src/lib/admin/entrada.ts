@@ -1,13 +1,13 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { ipDoPedido } from "./login-core.ts";
-import { gravarSessao, loginDaCentral, sessaoDoCookie } from "./login.ts";
+import { gravarSessao, loginDaCentral, passkeysDaCentral, sessaoDoCookie, temPasskey } from "./login.ts";
 import { captchaOk } from "./provedores.ts";
 import { NONCE, novoNonce } from "./sessao-cookie.ts";
 import { adminAtivo, resolverOperador } from "./sessao.ts";
 import { completarAte, PISO_ENTRADA_MS, RELOGIO_REAL, responderNoPiso, type Relogio } from "./tempo-minimo.ts";
 
-// Lógica da entrada da central (e-mail -> código -> fator TOTP), só modo produção. Login PRÓPRIO em Postgres (D335; login-core.ts): nenhum provedor de identidade externo.
+// Lógica da entrada da central (e-mail -> código -> passkey, D337), só modo produção. Login PRÓPRIO em Postgres (D335; login-core.ts): nenhum provedor de identidade externo.
 // NÃO são server actions: o Next roteia action pelo ID e não pelo caminho, então uma action sob /admin/* poderia ser invocada por qualquer caminho da central, e uma action PÚBLICA
 // também (A1/A13). Aqui são funções chamadas por route handlers de /admin/api/entrar (subcaminhos) (JSON, mesma origem, guarda própria da entrada na primeira instrução de cada rota).
 // Regras:
@@ -89,7 +89,6 @@ export async function verificarCodigo(corpo: Record<string, unknown>, relogio: R
 }
 
 const NAO_ENCONTRADO: Resultado = { status: 404, corpo: {} };
-const ERRO_PREPARO = "Não foi possível preparar o cadastro agora. Tente de novo.";
 
 /** Sessão de admin ativo que ainda NÃO passou pelo fator (nível 1): devolve o e-mail DA SESSÃO. Nível 2 já vai para a central; qualquer outra coisa = 404. */
 async function sessaoParaFator(): Promise<{ email: string } | { barrado: Resultado }> {
@@ -100,44 +99,65 @@ async function sessaoParaFator(): Promise<{ email: string } | { barrado: Resulta
   return s ? { email: s.email } : { barrado: NAO_ENCONTRADO };
 }
 
-/** A página do fator mostra o cadastro ou a verificação? `true` = o e-mail da sessão já tem fator verificado. Só para sessão de nível 1 de admin ativo; senão `null`. */
+// Nonce da etapa da passkey (D337): o desafio WebAuthn fica no banco com o hash deste nonce, e só conclui no navegador que pediu as opções. httpOnly, host-only, Strict, só em /admin, 5 min.
+const COOKIE_PASSKEY = "adm_passkey_nonce";
+const ehAdminAtivo = async (email: string): Promise<boolean> => (await adminAtivo(email)) !== null;
+
+/** A página do fator mostra o cadastro ou a entrada com passkey? `true` = o e-mail da sessão já tem passkey. Só para sessão de nível 1 de admin ativo; senão `null`. */
 export async function fatorJaCadastrado(): Promise<boolean | null> {
   const s = await sessaoParaFator();
   if ("barrado" in s) return null;
-  return loginDaCentral().temFatorVerificado(s.email);
+  return temPasskey(s.email);
 }
 
-/** Cadastro do TOTP, passo 1: cria o segredo (nunca na renderização, para recarregar a página não trocar o segredo) e o devolve uma vez, em texto e como link `otpauth:`. */
-export async function iniciarCadastroFator(): Promise<Resultado> {
+/**
+ * Passo 1 (cadastro ou entrada): opções WebAuthn para o e-mail DA SESSÃO (nada do corpo escolhe o e-mail nem a credencial: A4). Cadastro se ainda não há passkey; entrada se há.
+ * O desafio fica no banco, amarrado a um nonce novo neste cookie.
+ */
+export async function opcoesPasskey(): Promise<Resultado> {
   const s = await sessaoParaFator();
   if ("barrado" in s) return s.barrado;
   try {
-    const novo = await loginDaCentral().iniciarCadastro(s.email);
-    if (!novo) return { status: 409, corpo: { erro: "Já existe um autenticador cadastrado. Use o código dele." } };
-    return { status: 200, corpo: { segredo: novo.segredo, uri: novo.uri } };
+    const nonce = novoNonce();
+    const r = await passkeysDaCentral(ehAdminAtivo).opcoes(s.email, nonce);
+    if (r.tipo === "nao_admin") return NAO_ENCONTRADO;
+    (await cookies()).set(COOKIE_PASSKEY, nonce, { httpOnly: true, sameSite: "strict", secure: true, path: "/admin", maxAge: 5 * 60 });
+    return { status: 200, corpo: { tipo: r.tipo, opcoes: r.opcoes } };
   } catch (e) {
-    logErro("enroll", e);
-    return { status: 503, corpo: { erro: ERRO_PREPARO } };
+    logErro("passkeyOptions", e);
+    return { status: 503, corpo: { erro: "Não foi possível preparar a passkey agora. Tente de novo." } };
   }
 }
 
 /**
- * Cadastro do TOTP, passo 2, e verificação do fator já cadastrado: o mesmo código de 6 números, conferido contra o fator do e-mail DA SESSÃO (nada do corpo escolhe o fator: A4).
- * Com sucesso a sessão sobe para o nível 2. Limite: 5 tentativas a cada 15 min por e-mail; o mesmo código não vale duas vezes.
+ * Passo 2: a resposta do navegador (cadastro ou entrada, conforme `tipo`), conferida contra o desafio deste navegador e a passkey do e-mail DA SESSÃO.
+ * Com sucesso a sessão sobe para o nível 2. O desafio é de uso único: qualquer falha pede opções novas.
  */
-export async function confirmarFator(corpo: Record<string, unknown>): Promise<Resultado> {
+export async function confirmarPasskey(corpo: Record<string, unknown>): Promise<Resultado> {
   const s = await sessaoParaFator();
   if ("barrado" in s) return s.barrado;
-  const codigo = textoDe(corpo.code, 64).replace(/\D/g, "");
-  if (codigo.length !== 6) return { status: 400, corpo: { erro: "O código tem 6 números." } };
+  const jar = await cookies();
+  const nonce = jar.get(COOKIE_PASSKEY)?.value ?? "";
+  jar.delete({ name: COOKIE_PASSKEY, path: "/admin" });
+  const resposta = corpo.resposta;
+  if (!NONCE.test(nonce) || !resposta || typeof resposta !== "object" || Array.isArray(resposta)) {
+    return { status: 400, corpo: { erro: "A confirmação expirou. Tente de novo." } };
+  }
   try {
-    const r = await loginDaCentral().confirmarFator(s.email, codigo);
-    if (r === "sem_fator") return { status: 400, corpo: { erro: "Autenticador não encontrado. Recarregue a página." } };
-    if (r === "muitas") return { status: 429, corpo: { erro: "Muitas tentativas. Espere 15 minutos e tente de novo." } };
-    if (r !== "ok") return { status: 400, corpo: { erro: "Código errado ou vencido. Espere o próximo código do aplicativo e tente de novo." } };
+    const p = passkeysDaCentral(ehAdminAtivo);
+    const r =
+      corpo.tipo === "cadastro"
+        ? await p.concluirCadastro(s.email, nonce, resposta as Parameters<typeof p.concluirCadastro>[2])
+        : corpo.tipo === "entrada"
+          ? await p.concluirEntrada(s.email, nonce, resposta as Parameters<typeof p.concluirEntrada>[2])
+          : "invalido";
+    if (r === "nao_admin") return NAO_ENCONTRADO;
+    if (r === "ja_tem") return { status: 409, corpo: { erro: "Já existe uma passkey cadastrada. Use-a para entrar." } };
+    if (r === "sem_passkey") return { status: 409, corpo: { erro: "Não há passkey cadastrada. Recarregue a página para cadastrar." } };
+    if (r !== "ok") return { status: 400, corpo: { erro: "A passkey não foi aceita. Tente de novo." } };
     await gravarSessao(s.email, 2);
   } catch (e) {
-    logErro("verifyFactor", e);
+    logErro("passkeyVerify", e);
     return { status: 503, corpo: { erro: "Não foi possível verificar agora. Tente de novo." } };
   }
   return { status: 200, corpo: { proximo: "/admin" } };

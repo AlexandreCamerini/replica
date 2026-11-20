@@ -19,7 +19,7 @@ export default async function PaginaEntrar({ searchParams }: { searchParams: Pro
   return (
     <main className="adm-pagina">
       <h1>{codigo ? "Confira seu e-mail" : "Entrar na central"}</h1>
-      <p className="adm-ajuda">Acesso restrito. Código por e-mail, depois o código do aplicativo autenticador.</p>
+      <p className="adm-ajuda">Acesso restrito. Código por e-mail, depois a passkey deste aparelho.</p>
       {codigo ? (
         <>
           <p className="adm-ajuda">Se este e-mail for de um administrador, o código foi enviado. Confira a caixa de entrada e o spam; ele vale por 10 minutos.</p>

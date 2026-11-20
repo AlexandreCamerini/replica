@@ -1,6 +1,6 @@
-// Prova do login próprio da central contra um Postgres de verdade (D335; migração 0157), com o role `admin_central`.
-// Confere o que o teste unitário (persistência em memória) não alcança: os limites decididos pelo SQL de login-store.ts, o gatilho que protege o fator
-// verificado e os grants (a central não lê os códigos do site, o site não lê os da central, a central não apaga nada).
+// Prova do login próprio da central contra um Postgres de verdade (D335 e D337; migrações 0157 e 0159), com o role `admin_central`.
+// Confere o que o teste unitário (persistência em memória) não alcança: os limites decididos pelo SQL de login-store.ts, o desafio de uso único e o contador
+// monotônico da passkey (SQL e gatilho), a revogação e os grants (a central não lê os códigos do site, o site não lê os da central, a central não apaga nada).
 //
 // Uso (banco DESCARTÁVEL com as migrações até a 0159; a prova escreve e limpa só as próprias linhas):
 //   LOGIN_PROVA_URL='postgres://admin_central@localhost:54329/<banco>' node e2e-admin/login-banco.mjs
@@ -8,8 +8,7 @@
 import assert from "node:assert/strict";
 import postgres from "postgres";
 import { criarLogin } from "../src/lib/admin/login-core.ts";
-import { fatorVerificadoDesde, loginStore } from "../src/lib/admin/login-store.ts";
-import { hotp, passoDe, deBase32 } from "../src/lib/admin/totp.ts";
+import { fatorVerificadoDesde, loginStore, passkeyStore, revogarSessoes } from "../src/lib/admin/login-store.ts";
 
 const conectar = (usuario) =>
   process.env.LOGIN_PROVA_URL && usuario === "admin_central"
@@ -25,7 +24,7 @@ const N2 = "b".repeat(32);
 const IP1 = `198.51.100.${process.pid % 200}`; // origens da prova (documentação RFC 5737); o hash fica na tabela, nunca o IP
 const IP2 = `203.0.113.${process.pid % 200}`;
 const IP3 = `192.0.2.${process.pid % 200}`;
-// relógio da prova: começa 2 h atrás e só avança (~1 h 20 min no total), para nunca passar do relógio do banco (o gatilho recusa `ultimo_passo` no futuro)
+// relógio da prova: começa 2 h atrás e só avança (~1 h 20 min no total), para nunca passar do relógio do banco (os gatilhos recusam horário no futuro)
 const relogio = { t: Date.now() - 2 * 3600_000 };
 const caixa = [];
 const login = criarLogin({ store: loginStore(sql), env: ENV, agora: () => relogio.t, enviarEmail: async (_p, c) => (caixa.push(c), true) });
@@ -69,63 +68,62 @@ try {
     assert.equal(l.n, 1, "envios de mais de uma hora saem da linha");
   });
 
-  let segredo;
-  await passo("fator: cadastro pendente recomeça; segredo cifrado no banco; verificação marca verificado_em e ultimo_passo", async () => {
+  const pk = passkeyStore(sql);
+  const cred = { credentialId: `cred${process.pid}`.padEnd(24, "A"), publicKey: new Uint8Array(64).fill(7), counter: 4, transports: ["internal"] };
+  await passo("passkey: sem passkey, nenhuma sessão de nível 2 vale; cadastro grava; uma por e-mail", async () => {
     assert.equal(await fatorVerificadoDesde(sql, A), null);
-    const um = await login.iniciarCadastro(A);
-    const dois = await login.iniciarCadastro(A);
-    assert.notEqual(um.segredo, dois.segredo, "recomeçar troca o segredo");
-    segredo = deBase32(dois.segredo);
-    const [l] = await sql`select segredo_cifrado, verificado_em from login.central_fatores where email = ${A}`;
-    assert.ok(!l.segredo_cifrado.includes(dois.segredo) && l.verificado_em === null);
-    assert.equal(await login.confirmarFator(A, hotp(deBase32(um.segredo), passoDe(relogio.t))), "invalido", "código do segredo antigo");
-    assert.equal(await login.confirmarFator(A, hotp(segredo, passoDe(relogio.t))), "ok");
-    const desde = await fatorVerificadoDesde(sql, A);
-    assert.equal(desde, Math.floor(relogio.t / 1000), "verificado_em é o instante da verificação, no segundo");
-    assert.equal(await login.iniciarCadastro(A), null, "fator verificado não se recadastra");
+    assert.equal(await pk.passkey(A), null);
+    await recusa(pk.gravarPasskey(A, cred, Date.now() - 3600_000), "42501"); // criado_em antedatado (gatilho)
+    const t0 = Date.now();
+    assert.equal(await pk.gravarPasskey(A, cred, t0), true);
+    assert.equal(await pk.gravarPasskey(A, { ...cred, credentialId: "outra".padEnd(24, "B") }, Date.now()), false, "segunda passkey do mesmo e-mail");
+    const p = await pk.passkey(A);
+    assert.deepEqual([p.credentialId, p.counter, p.transports, Buffer.from(p.publicKey).equals(Buffer.from(cred.publicKey))], [cred.credentialId, 4, ["internal"], true]);
+    assert.equal(await fatorVerificadoDesde(sql, A), Math.floor(t0 / 1000), "início de validade = cadastro da passkey");
   });
 
-  await passo("fator: reuso do passo recusado pelo SQL; 5 tentativas por 15 min; sucesso zera", async () => {
-    assert.equal(await login.confirmarFator(A, hotp(segredo, passoDe(relogio.t))), "invalido", "mesmo passo");
-    assert.equal(await login.confirmarFator(A, hotp(segredo, passoDe(relogio.t) + 1)), "ok", "passo seguinte");
-    const errado = hotp(segredo, passoDe(relogio.t) + 500);
-    const rajada = await Promise.all(Array.from({ length: 10 }, () => login.confirmarFator(A, errado)));
-    assert.deepEqual([rajada.filter((x) => x === "invalido").length, rajada.filter((x) => x === "muitas").length], [5, 5], "dez erradas em paralelo: cinco contam, cinco são barradas");
-    relogio.t += 60_000;
-    assert.equal(await login.confirmarFator(A, hotp(segredo, passoDe(relogio.t))), "muitas", "sexta na janela, com o código certo");
-    relogio.t += 15 * 60_000;
-    assert.equal(await login.confirmarFator(A, hotp(segredo, passoDe(relogio.t))), "ok", "a janela reabre");
-    const [l] = await sql`select tentativas, tentativas_desde from login.central_fatores where email = ${A}`;
-    assert.deepEqual([l.tentativas, l.tentativas_desde], [0, null]);
+  await passo("desafio: uso único, amarrado ao nonce e ao tipo, com prazo (decidido pelo SQL)", async () => {
+    await pk.gravarDesafio(A, "h1", "DESAFIO-1".padEnd(24, "x"), "entrada", relogio.t + 300_000);
+    assert.equal(await pk.consumirDesafio(A, "h2", "DESAFIO-1".padEnd(24, "x"), "entrada", relogio.t), false, "outro nonce");
+    assert.equal(await pk.consumirDesafio(A, "h1", "DESAFIO-1".padEnd(24, "x"), "cadastro", relogio.t), false, "outro tipo");
+    assert.equal(await pk.consumirDesafio(A, "h1", "OUTRO".padEnd(24, "x"), "entrada", relogio.t), false, "outro desafio");
+    const dupla = await Promise.all([1, 2].map(() => pk.consumirDesafio(A, "h1", "DESAFIO-1".padEnd(24, "x"), "entrada", relogio.t)));
+    assert.deepEqual(dupla.sort(), [false, true], "dois consumos simultâneos: só um");
+    assert.equal(await pk.consumirDesafio(A, "h1", "DESAFIO-1".padEnd(24, "x"), "entrada", relogio.t), false, "reuso");
+    await pk.gravarDesafio(A, "h1", "DESAFIO-2".padEnd(24, "x"), "entrada", relogio.t + 300_000);
+    assert.equal(await pk.consumirDesafio(A, "h1", "DESAFIO-2".padEnd(24, "x"), "entrada", relogio.t + 300_000), false, "vencido");
   });
 
-  await passo("duas verificações simultâneas com o mesmo código: só uma entra", async () => {
-    relogio.t += 60_000;
-    const c = hotp(segredo, passoDe(relogio.t));
-    const r = await Promise.all([login.confirmarFator(A, c), login.confirmarFator(A, c)]);
-    assert.deepEqual(r.sort(), ["invalido", "ok"]);
+  await passo("contador: condicional ao lido e monotônico no gatilho (0 -> 0 aceito)", async () => {
+    assert.equal(await pk.usarPasskey(cred.credentialId, 3, 5, relogio.t), false, "contador lido desatualizado");
+    assert.equal(await pk.usarPasskey(cred.credentialId, 4, 4, relogio.t), false, "igual");
+    await recusa(sql`update login.central_passkeys set counter = 4, ultimo_uso = now() where email = ${A}`, "42501");
+    await recusa(sql`update login.central_passkeys set counter = 1, ultimo_uso = now() where email = ${A}`, "42501");
+    assert.equal(await pk.usarPasskey(cred.credentialId, 4, 5, relogio.t), true);
+    const dupla = await Promise.all([pk.usarPasskey(cred.credentialId, 5, 6, relogio.t), pk.usarPasskey(cred.credentialId, 5, 6, relogio.t)]);
+    assert.deepEqual(dupla.sort(), [false, true], "duas entradas simultâneas com o mesmo contador: só uma");
+    await recusa(sql`update login.central_passkeys set counter = counter + 1, ultimo_uso = now() + interval '1 hour' where email = ${A}`, "42501");
   });
 
-  await passo("gatilho: pela central, fator verificado não troca de segredo, não perde a verificação e não anda para trás", async () => {
-    await recusa(sql`update login.central_fatores set segredo_cifrado = 'x' where email = ${A}`, "42501");
-    await recusa(sql`update login.central_fatores set verificado_em = null where email = ${A}`, "42501");
-    await recusa(sql`update login.central_fatores set verificado_em = now() where email = ${A}`, "42501");
-    await recusa(sql`update login.central_fatores set ultimo_passo = ultimo_passo - 1 where email = ${A}`, "42501");
-    await recusa(sql`update login.central_fatores set ultimo_passo = null where email = ${A}`, "42501");
-    await recusa(sql`update login.central_fatores set email = 'outro@exemplo.org' where email = ${A}`, "42501");
-    await recusa(sql`insert into login.central_fatores (email, segredo_cifrado) values (${A}, 'y')`, "23505");
-    // o que a revisão independente pediu: a central não cria fator já verificado, não joga o passo para o futuro e não mexe em sessoes_desde
-    await recusa(sql`insert into login.central_fatores (email, segredo_cifrado, verificado_em) values (${B}, 'lixo', now())`, "42501");
-    await recusa(sql`insert into login.central_fatores (email, segredo_cifrado, ultimo_passo) values (${B}, 'lixo', 1)`, "42501");
-    await recusa(sql`insert into login.central_fatores (email, segredo_cifrado, sessoes_desde) values (${B}, 'lixo', now())`, "42501");
-    await recusa(sql`update login.central_fatores set ultimo_passo = 9223372036854775807 where email = ${A}`, "42501");
-    // 0158: a central só ADIANTA sessoes_desde até o relógio do banco ("sair"); nunca atrasa, nunca anula, nunca põe no futuro
-    await sql`update login.central_fatores set sessoes_desde = clock_timestamp() where email = ${A}`;
-    await recusa(sql`update login.central_fatores set sessoes_desde = clock_timestamp() + interval '1 hour' where email = ${A}`, "42501");
-    await recusa(sql`update login.central_fatores set sessoes_desde = sessoes_desde - interval '1 minute' where email = ${A}`, "42501");
-    await recusa(sql`update login.central_fatores set sessoes_desde = null where email = ${A}`, "42501");
-    const [c] = await sql`select count(*)::int as n from login.central_fatores where email = ${B}`;
-    assert.equal(c.n, 0);
+  await passo("passkey: a central não troca chave, credencial, e-mail nem data; não apaga; não cadastra já usada", async () => {
+    await recusa(sql`update login.central_passkeys set public_key = '\\x00' where email = ${A}`, "42501");
+    await recusa(sql`update login.central_passkeys set credential_id = 'x' where email = ${A}`, "42501");
+    await recusa(sql`update login.central_passkeys set email = ${B} where email = ${A}`, "42501");
+    await recusa(sql`update login.central_passkeys set criado_em = now() where email = ${A}`, "42501");
+    await recusa(sql`delete from login.central_passkeys where email = ${A}`, "42501");
+    await recusa(sql`truncate login.central_passkeys`, "42501");
+    await recusa(sql`insert into login.central_passkeys (credential_id, email, public_key, ultimo_uso) values (${"novo".padEnd(24, "C")}, ${B}, '\\x0011223344556677889900aabbccddeeff', now())`, "42501");
+    await recusa(sql`insert into login.central_fatores (email, segredo_cifrado) values (${B}, 'totp')`, "42501");
+  });
+
+  await passo("sair: sessoes_desde só avança até agora pela central", async () => {
+    await revogarSessoes(sql, A);
+    const [s] = await sql`select sessoes_desde from login.central_sessoes where email = ${A}`;
+    assert.ok(s.sessoes_desde);
+    await recusa(sql`update login.central_sessoes set sessoes_desde = sessoes_desde - interval '1 minute' where email = ${A}`, "42501");
+    await recusa(sql`update login.central_sessoes set sessoes_desde = now() + interval '1 hour' where email = ${A}`, "42501");
+    await recusa(sql`delete from login.central_sessoes where email = ${A}`, "42501");
+    assert.ok((await fatorVerificadoDesde(sql, A)) >= Math.floor(new Date(s.sessoes_desde).getTime() / 1000), "sair adianta o início de validade");
   });
 
   await passo("grants: a central não apaga, não lê os códigos do site nem as sessões do site, não cria objeto no schema", async () => {
@@ -148,43 +146,53 @@ try {
           await recusa(s`select 1 from login.central_fatores limit 1`, "42501");
           await recusa(s`select 1 from login.central_codigos limit 1`, "42501");
           await recusa(s`update login.central_fatores set tentativas = 0`, "42501");
+          for (const t of ["central_passkeys", "central_passkey_desafios", "central_sessoes"]) await recusa(s`select 1 from ${s("login." + t)} limit 1`, "42501");
         } finally {
           await s.end({ timeout: 1 });
         }
       }
     });
-    await passo("dono do banco: apagar o fator derruba a verificação; o cadastro volta a ser possível", async () => {
+    await passo("dono do banco: desativar revoga (login.central_sessoes); reabrir o cadastro apaga a passkey, fica no log e derruba as sessões", async () => {
       const dono = conectar(process.env.LOGIN_PROVA_DONO ?? "postgres");
       try {
-        // 0158: desativar o admin revoga as sessões (grava sessoes_desde), reativar não as devolve
-        await dono`insert into adm_admins (email, nome) values (${A}, 'Prova') on conflict (email) do nothing`;
-        await dono`update login.central_fatores set sessoes_desde = null where email = ${A}`; // o dono zera: só o gatilho pode gravar daqui em diante
+        await dono`insert into adm_admins (email, nome) values (${A}, 'Prova') on conflict (email) do update set ativo = true`;
+        await dono`delete from login.central_sessoes where email = ${A}`; // o dono zera: daqui em diante só o gatilho grava
         await dono`update adm_admins set ativo = false where email = ${A}`;
-        const [s1] = await dono`select sessoes_desde from login.central_fatores where email = ${A}`;
-        assert.ok(s1.sessoes_desde, "desativar grava sessoes_desde (gatilho)");
+        const [s1] = await dono`select sessoes_desde from login.central_sessoes where email = ${A}`;
+        assert.ok(s1?.sessoes_desde, "desativar grava sessoes_desde (gatilho adm_admins_revoga, 0159)");
         await dono`update adm_admins set ativo = true where email = ${A}`;
-        const [s2] = await dono`select sessoes_desde from login.central_fatores where email = ${A}`;
+        const [s2] = await dono`select sessoes_desde from login.central_sessoes where email = ${A}`;
         assert.equal(+s2.sessoes_desde, +s1.sessoes_desde, "reativar não mexe em sessoes_desde");
         for (const [rotulo, acao] of [
           ["apagar o admin", () => dono`delete from adm_admins where email = ${A}`],
           ["trocar o e-mail do admin", () => dono`update adm_admins set email = ${"outro-" + A} where email = ${A}`],
         ]) {
           await dono`insert into adm_admins (email, nome) values (${A}, 'Prova') on conflict (email) do update set ativo = true`;
-          await dono`update login.central_fatores set sessoes_desde = null where email = ${A}`;
+          await dono`delete from login.central_sessoes where email = ${A}`;
           await acao();
-          const [x] = await dono`select sessoes_desde from login.central_fatores where email = ${A}`;
-          assert.ok(x.sessoes_desde, `${rotulo} revoga as sessões do e-mail antigo`);
+          const [x] = await dono`select sessoes_desde from login.central_sessoes where email = ${A}`;
+          assert.ok(x?.sessoes_desde, `${rotulo} revoga as sessões do e-mail antigo`);
           await dono`delete from adm_admins where email in (${A}, ${"outro-" + A})`;
         }
+        // reabrir (o que `central-ensaio.sh reabrir` faz, numa transação)
+        await dono`insert into adm_admins (email, nome) values (${A}, 'Prova') on conflict (email) do update set ativo = true`;
         const antes = await fatorVerificadoDesde(sql, A);
-        await dono`update login.central_fatores set sessoes_desde = now() + interval '1 hour' where email = ${A}`;
-        assert.ok((await fatorVerificadoDesde(sql, A)) >= Math.floor(Date.now() / 1000) + 3500 && (await fatorVerificadoDesde(sql, A)) > antes, "sessoes_desde, gravado pelo dono, adianta o início de validade das sessões");
-        await dono`delete from login.central_fatores where email = ${A}`;
-        assert.equal(await fatorVerificadoDesde(sql, A), null);
-        assert.ok(await login.iniciarCadastro(A));
-        await dono`delete from login.central_fatores where email = ${A}`;
+        await new Promise((r) => setTimeout(r, 2100)); // `antes` pode já estar 1 s à frente (sessoes_desde arredondado para cima)
+        await dono.begin(async (t) => {
+          await t`delete from login.central_passkeys where email = ${A}`;
+          await t`update adm_admins set passkey_reaberta_em = clock_timestamp() where email = ${A}`;
+        });
+        assert.equal(await fatorVerificadoDesde(sql, A), null, "sem passkey, nenhuma sessão de nível 2 vale");
+        const [log] = await dono`select depois->>'passkey_reaberta_em' as q from adm_admins_log where depois->>'email' = ${A} order by em desc limit 1`;
+        assert.ok(log?.q, "a reabertura ficou em adm_admins_log");
+        assert.equal(await pk.gravarPasskey(A, { ...cred, credentialId: "nova".padEnd(24, "D"), counter: 0 }, Date.now()), true, "cadastro de novo possível");
+        assert.ok((await fatorVerificadoDesde(sql, A)) > antes, "o início de validade passou da reabertura");
+        await dono`delete from login.central_passkeys where email = ${A}`;
+        await dono`delete from login.central_passkey_desafios where email = ${A}`;
+        await dono`delete from login.central_sessoes where email = ${A}`;
         await dono`delete from login.central_codigos where email = ${A}`;
         await dono`delete from login.central_envios_origem where enviado_em > now() - interval '3 hours'`; // só a prova escreve num banco descartável
+        await dono`delete from adm_admins where email = ${A}`;
       } finally {
         await dono.end({ timeout: 1 });
       }

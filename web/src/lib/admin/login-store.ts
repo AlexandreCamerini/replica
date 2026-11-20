@@ -1,7 +1,8 @@
 import type postgres from "postgres";
 import { ENVIOS_POR_HORA, ORIGEM_POR_HORA, type LoginStore } from "./login-core.ts";
+import type { Passkey, PasskeyStore, TipoDesafio } from "./passkey-core.ts";
 
-// Persistência do login da central (schema login, migração 0157), pelo pool do `admin_central`. Sem server-only: testável com um Postgres local.
+// Persistência do login da central (schema login, migrações 0157 e 0159), pelo pool do `admin_central`. Sem server-only: testável com um Postgres local.
 // Cada método é uma instrução SQL: os limites (envios por hora, tentativas, passo já usado) são decididos pelo banco, não por ler e depois gravar.
 export function loginStore(sql: postgres.Sql): LoginStore {
   return {
@@ -44,49 +45,72 @@ export function loginStore(sql: postgres.Sql): LoginStore {
         returning 1`;
       return linhas.length > 0;
     },
-    async fator(email) {
-      const [r] = await sql`select segredo_cifrado, verificado_em is not null as verificado, ultimo_passo from login.central_fatores where email = ${email}`;
-      return r ? { segredoCifrado: String(r.segredo_cifrado), verificado: r.verificado === true, ultimoPasso: r.ultimo_passo === null ? null : Number(r.ultimo_passo) } : null;
+  };
+}
+
+/** Passkeys da central (0159, D337). Cada método é uma instrução; o uso único do desafio e o contador são decididos pelo SQL (e o contador também pelo gatilho). */
+export function passkeyStore(sql: postgres.Sql): PasskeyStore {
+  return {
+    async passkey(email) {
+      const [r] = await sql`select credential_id, public_key, counter, transports from login.central_passkeys where email = ${email}`;
+      return r
+        ? { credentialId: String(r.credential_id), publicKey: new Uint8Array(r.public_key as Buffer), counter: Number(r.counter), transports: (r.transports as string[]) ?? [] }
+        : null;
     },
-    async gravarFatorNovo(email, segredoCifrado, agoraMs) {
-      const agora = new Date(agoraMs);
-      // As tentativas NÃO zeram ao recomeçar o cadastro: senão cada recomeço daria cinco palpites novos.
+    async gravarDesafio(email, nonceHash, desafio, tipo: TipoDesafio, expiraMs) {
+      await sql`
+        insert into login.central_passkey_desafios (email, nonce_hash, desafio, tipo, expira_em)
+        values (${email}, ${nonceHash}, ${desafio}, ${tipo}, ${new Date(expiraMs)}::timestamptz)
+        on conflict (email) do update set nonce_hash = excluded.nonce_hash, desafio = excluded.desafio, tipo = excluded.tipo, expira_em = excluded.expira_em`;
+    },
+    async consumirDesafio(email, nonceHash, desafio, tipo: TipoDesafio, agoraMs) {
       const linhas = await sql`
-        insert into login.central_fatores (email, segredo_cifrado, criado_em) values (${email}, ${segredoCifrado}, ${agora}::timestamptz)
-        on conflict (email) do update set segredo_cifrado = excluded.segredo_cifrado, criado_em = excluded.criado_em, ultimo_passo = null
-        where login.central_fatores.verificado_em is null
+        update login.central_passkey_desafios set desafio = ''
+        where email = ${email} and nonce_hash = ${nonceHash} and tipo = ${tipo} and desafio = ${desafio} and desafio <> '' and expira_em > ${new Date(agoraMs)}::timestamptz
         returning 1`;
       return linhas.length > 0;
     },
-    async tentarFator(email, agoraMs) {
-      const agora = new Date(agoraMs);
+    async gravarPasskey(email, p: Passkey, agoraMs) {
       const linhas = await sql`
-        update login.central_fatores set
-          tentativas = case when tentativas_desde is null or tentativas_desde <= ${agora}::timestamptz - interval '15 minutes' then 1 else tentativas + 1 end,
-          tentativas_desde = case when tentativas_desde is null or tentativas_desde <= ${agora}::timestamptz - interval '15 minutes' then ${agora}::timestamptz else tentativas_desde end
-        where email = ${email}
-          and (tentativas_desde is null or tentativas_desde <= ${agora}::timestamptz - interval '15 minutes' or tentativas < 5)
+        insert into login.central_passkeys (credential_id, email, public_key, counter, transports, criado_em)
+        values (${p.credentialId}, ${email}, ${Buffer.from(p.publicKey)}, ${p.counter}, ${p.transports}::text[], ${new Date(agoraMs)}::timestamptz)
+        on conflict do nothing
         returning 1`;
       return linhas.length > 0;
     },
-    async aceitarPasso(email, segredoCifrado, passo, agoraMs) {
-      const linhas = await sql`
-        update login.central_fatores set
-          ultimo_passo = ${passo}, verificado_em = coalesce(verificado_em, ${new Date(agoraMs)}::timestamptz), tentativas = 0, tentativas_desde = null
-        where email = ${email} and segredo_cifrado = ${segredoCifrado} and (ultimo_passo is null or ultimo_passo < ${passo})
-        returning 1`;
-      return linhas.length > 0;
+    async usarPasskey(credentialId, contadorLido, contadorNovo, agoraMs) {
+      try {
+        const linhas = await sql`
+          update login.central_passkeys set counter = ${contadorNovo}, ultimo_uso = ${new Date(agoraMs)}::timestamptz
+          where credential_id = ${credentialId} and counter = ${contadorLido}
+          returning 1`;
+        return linhas.length > 0;
+      } catch {
+        return false; // o gatilho recusou (contador que não sobe): fecha
+      }
     },
   };
 }
 
-/** Início de validade das sessões de nível 2 do e-mail: o maior entre o instante em que o fator atual foi verificado e `sessoes_desde` (revogação pelo dono), em epoch (s, arredondado PARA CIMA: uma sessão do mesmo segundo da revogação não vale); `null` = sem fator verificado. */
+/** Início de validade das sessões de nível 2 do e-mail (D337): o maior entre o cadastro da passkey atual, `sessoes_desde` (sair, desativação) e `passkey_reaberta_em`
+ * (o dono reabriu o cadastro), em epoch (s; `sessoes_desde` arredondado PARA CIMA; cadastro e reabertura truncados no segundo, porque a sessão
+ * nova sai no mesmo segundo do cadastro, que é sempre posterior à reabertura). `null` = o e-mail não tem passkey: nenhuma sessão de nível 2 vale, nem as do TOTP antigo. */
 export async function fatorVerificadoDesde(sql: postgres.Sql, email: string): Promise<number | null> {
-  const [r] = await sql`select greatest(extract(epoch from date_trunc('second', verificado_em))::bigint, coalesce(ceil(extract(epoch from sessoes_desde))::bigint, 0)) as desde from login.central_fatores where email = ${email} and verificado_em is not null`;
+  const [r] = await sql`
+    select greatest(
+      extract(epoch from date_trunc('second', p.criado_em))::bigint,
+      coalesce(ceil(extract(epoch from s.sessoes_desde))::bigint, 0),
+      coalesce(extract(epoch from date_trunc('second', a.passkey_reaberta_em))::bigint, 0)) as desde
+    from login.central_passkeys p
+    left join login.central_sessoes s on s.email = p.email
+    left join adm_admins a on a.email = p.email
+    where p.email = ${email}`;
   return r ? Number(r.desde) : null;
 }
 
-/** "Sair" (0158): as sessões de nível 2 do e-mail, em qualquer aparelho, deixam de valer a partir de agora. Sem fator cadastrado não há o que revogar (nível 1 vence em 15 min). */
+/** "Sair": as sessões de nível 2 do e-mail, em qualquer aparelho, deixam de valer a partir de agora (relógio do banco; o gatilho só deixa avançar). */
 export async function revogarSessoes(sql: postgres.Sql, email: string): Promise<void> {
-  await sql`update login.central_fatores set sessoes_desde = clock_timestamp() where email = ${email}`;
+  await sql`
+    insert into login.central_sessoes (email, sessoes_desde) values (${email}, clock_timestamp())
+    on conflict (email) do update set sessoes_desde = greatest(login.central_sessoes.sessoes_desde, excluded.sessoes_desde)`;
 }
