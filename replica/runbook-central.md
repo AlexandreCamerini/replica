@@ -41,8 +41,24 @@ bash db/railway/central-ensaio.sh role        # superusuário do cluster (via ra
 ```
 
 ```bash
-bash db/railway/central-ensaio.sh admin       # como civico_etl: o seu e-mail em adm_admins (o da conta Resend; ver §6)
+bash db/railway/central-ensaio.sh admin       # como civico_etl: o seu e-mail em adm_admins (o da conta Resend; ver §6) e abre a janela de cadastro da passkey por 30 min
 ```
+
+**Passkey (D337), no ensaio que já estava na 0158, nesta ordem e sem intervalo:**
+
+```bash
+bash db/railway/central-ensaio.sh migrar      # aplica só a 0159
+```
+
+```bash
+bash web/scripts/central-vercel.sh deploy     # deploy LOGO depois de migrar; não promova de volta um deploy anterior à D337
+```
+
+```bash
+bash db/railway/central-ensaio.sh reabrir     # abre a sua janela de cadastro (30 min): ninguém tem passkey depois da 0159
+```
+
+Depois, entre em `https://admin.segueovoto.com.br/admin/entrar` e cadastre a passkey dentro dos 30 min (§6). A 0159 já derruba as sessões de nível 2 do TOTP, inclusive para um build antigo. Entre a migração e o deploy, a central antiga fica sem segundo fator utilizável: ninguém entra até o deploy.
 
 ```bash
 bash db/railway/central-ensaio.sh verificar   # só leitura
@@ -127,7 +143,7 @@ A etapa `dominio` do script (`bash web/scripts/central-vercel.sh dominio`) só s
 
 1. Abra `https://admin.segueovoto.com.br/admin/entrar`, informe o e-mail cadastrado e resolva o Turnstile.
 2. Digite o código que chega por e-mail. Com `onboarding@resend.dev`, o Resend **só entrega ao e-mail dono da conta Resend**. Isso não serve para produção. Para outro admin, verifique o domínio no Resend e troque `AUTH_EMAIL_FROM`.
-3. Cadastre a passkey: a página `/admin/entrar/fator` mostra "Cadastrar passkey". O navegador abre o autenticador do aparelho (Touch ID, Face ID, PIN do Windows, chave de segurança ou celular por QR). A verificação do usuário é obrigatória. A sessão passa ao nível 2 e a central abre.
+3. Cadastre a passkey: a página `/admin/entrar/fator` mostra "Cadastrar passkey" só se o dono abriu a janela (etapas `admin` ou `reabrir`, 30 min). Fora dela a página diz "Cadastro da passkey fechado". O navegador abre o autenticador do aparelho (Touch ID, Face ID, PIN do Windows, chave de segurança ou celular por QR). A verificação do usuário é obrigatória. A sessão passa ao nível 2 e a central abre.
    Nas entradas seguintes: código por e-mail, depois "Entrar com a passkey".
    A passkey é amarrada ao domínio `admin.segueovoto.com.br`: não funciona em `*.vercel.app` nem em `localhost`. Use um navegador atual; se o aparelho sincroniza passkeys (iCloud, Google, 1Password), ela vale nos outros aparelhos da mesma conta.
 4. Confira:
@@ -153,7 +169,7 @@ Esperado:
 
 ### Recuperação: perdeu o aparelho da passkey
 
-Não há "pular o fator". O dono do banco reabre o cadastro:
+Não há "pular o fator". O dono do banco reabre o cadastro, que fica aberto por 30 min:
 
 ```bash
 bash db/railway/central-ensaio.sh reabrir
@@ -161,9 +177,9 @@ bash db/railway/central-ensaio.sh reabrir
 
 A etapa roda como `civico_etl`, o dono das tabelas. É menos privilégio que um superusuário e basta para isto. Ela faz, numa transação:
 - apaga a passkey e o desafio pendente do admin;
-- grava `adm_admins.passkey_reaberta_em`, que fica em `adm_admins_log` pelo gatilho da 0156.
+- grava `adm_admins.passkey_reaberta_em` e `adm_admins.passkey_cadastro_ate` (agora + 30 min), que ficam em `adm_admins_log` pelo gatilho da 0156.
 
-As sessões de nível 2 da pessoa caem. No próximo login (código por e-mail), a página volta a oferecer "Cadastrar passkey". Quem tiver a caixa de e-mail do admin nesse intervalo também cadastra: reabra só quando a pessoa estiver pronta para entrar.
+As sessões de nível 2 da pessoa caem. No próximo login (código por e-mail), dentro dos 30 min, a página oferece "Cadastrar passkey"; depois disso o cadastro fecha (o gatilho do banco também recusa). Quem tiver a caixa de e-mail do admin durante a janela também cadastra: abra a janela só quando a pessoa estiver pronta para entrar, e confira em `verificar` que a passkey cadastrada é de agora.
 
 ## 7. Corte: apontar a central para o `civico`
 
@@ -185,9 +201,9 @@ Depois do corte (runbook-railway.md §7), com o `civico` já restaurado e o site
    ```
 
    Depois, `bash web/scripts/central-vercel.sh deploy`. O `variaveis` recusa URI fora do `civico_ensaio`, de propósito. No corte, use o comando acima.
-5. **A passkey e as sessões não migram.** `login.central_passkeys` é do `civico_ensaio`. No `civico` o dono entra de novo e cadastra a passkey; o autenticador oferece criar outra para o mesmo site (a antiga pode ser apagada no gerenciador de senhas do aparelho). O `SESSION_SECRET` pode continuar o mesmo.
+5. **A passkey e as sessões não migram.** `login.central_passkeys` é do `civico_ensaio`. No `civico`: `bash db/railway/central-ensaio.sh --db civico reabrir` abre a janela, e o dono entra e cadastra a passkey. Como o identificador de usuário é aleatório a cada cadastro, o aparelho guarda uma passkey nova ao lado da do ensaio, sem sobrescrevê-la. Na hora de entrar, ele lista as duas: use a mais recente. A antiga pode ser apagada no gerenciador de senhas do aparelho quando o ensaio for desligado. O `SESSION_SECRET` pode continuar o mesmo.
 
-Volta (rollback): reponha `ADMIN_DATABASE_URL` com `/civico_ensaio` e rode `deploy`. As migrações são aditivas e não se desfazem no corte.
+Volta (rollback): reponha `ADMIN_DATABASE_URL` com `/civico_ensaio` e rode `deploy`. A passkey do ensaio continua no aparelho e vale de novo. Se ela tiver sido apagada do aparelho, rode `bash db/railway/central-ensaio.sh reabrir` no ensaio. As migrações são aditivas e não se desfazem no corte.
 
 ## 8. Reverter a F4 inteira
 

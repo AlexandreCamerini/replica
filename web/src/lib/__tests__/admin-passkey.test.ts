@@ -19,6 +19,7 @@ const b64u = (b: Uint8Array | Buffer): string => Buffer.from(b).toString("base64
 function memoria() {
   const passkeys = new Map<string, Passkey>();
   const desafios = new Map<string, { nonceHash: string; desafio: string; tipo: TipoDesafio; expiraMs: number }>();
+  const janela = new Set<string>([A]); // janela de cadastro armada pelo dono (adm_admins.passkey_cadastro_ate)
   const store: PasskeyStore = {
     async passkey(email) {
       const p = passkeys.get(email);
@@ -27,11 +28,15 @@ function memoria() {
     async gravarDesafio(email, nonceHash, desafio, tipo, expiraMs) {
       desafios.set(email, { nonceHash, desafio, tipo, expiraMs });
     },
-    async consumirDesafio(email, nonceHash, desafio, tipo, agora) {
+    async consumirDesafio(email, nonceHash, tipo, agora) {
       const d = desafios.get(email);
-      if (!d || d.nonceHash !== nonceHash || d.tipo !== tipo || d.desafio !== desafio || d.desafio === "" || d.expiraMs <= agora) return false;
+      if (!d || d.nonceHash !== nonceHash || d.tipo !== tipo || d.desafio === "" || d.expiraMs <= agora) return null;
+      const antigo = d.desafio;
       d.desafio = "";
-      return true;
+      return antigo;
+    },
+    async cadastroAberto(email) {
+      return janela.has(email);
     },
     async gravarPasskey(email, p) {
       if (passkeys.has(email)) return false;
@@ -48,7 +53,7 @@ function memoria() {
       return false;
     },
   };
-  return { store, passkeys, desafios };
+  return { store, passkeys, desafios, janela };
 }
 
 function montar(admins = new Set([A])) {
@@ -186,4 +191,29 @@ test("resposta malformada não lança: vira 'invalido'", async () => {
     assert.equal(await x.pk.concluirEntrada(A, N, r as never), "invalido");
     assert.equal(await x.pk.concluirCadastro(A, N, r as never), "invalido");
   }
+});
+
+test("janela de cadastro: sem a janela armada pelo dono não há opções de cadastro nem conclusão (quem só tem o e-mail não cadastra); a entrada não depende dela", async () => {
+  const x = montar();
+  x.janela.clear();
+  assert.deepEqual(await x.pk.opcoes(A, N), { tipo: "fechado" });
+  // desafio de cadastro ainda pendente quando a janela fecha: a conclusão é recusada (e o desafio é queimado)
+  x.janela.add(A);
+  const o = await x.pk.opcoes(A, N);
+  if (o.tipo !== "cadastro") throw new Error();
+  x.janela.clear();
+  assert.equal(await x.pk.concluirCadastro(A, N, autenticador().cadastrar(o.opcoes.challenge)), "fechado");
+  assert.equal(x.passkeys.size, 0);
+  // com passkey, a entrada segue sem janela
+  const y = await cadastrado();
+  y.janela.clear();
+  const ch = await desafioDeEntrada(y);
+  assert.equal(await y.pk.concluirEntrada(A, N, y.aut.entrar(ch)), "ok");
+});
+
+test("userID aleatório a cada cadastro (não deriva do e-mail; um cadastro novo não sobrescreve a passkey anterior no aparelho)", async () => {
+  const [a, b] = [montar(), montar()];
+  const [oa, ob] = [await a.pk.opcoes(A, N), await b.pk.opcoes(A, N)];
+  if (oa.tipo !== "cadastro" || ob.tipo !== "cadastro") throw new Error();
+  assert.notEqual(oa.opcoes.user.id, ob.opcoes.user.id);
 });

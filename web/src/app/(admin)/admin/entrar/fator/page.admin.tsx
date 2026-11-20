@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { notFound } from "next/navigation";
 import { FormPasskey } from "@/components/admin-entrada/formularios";
-import { fatorJaCadastrado } from "@/lib/admin/entrada";
+import { estadoDoFator } from "@/lib/admin/entrada";
 import { exigirEntrada } from "@/lib/admin/guarda";
 import { resolverOperador } from "@/lib/admin/sessao";
 
@@ -14,17 +14,19 @@ export default async function PaginaFator() {
   const r = await resolverOperador();
   if (r.ok) redirect("/admin");
   if (r.destino !== "fator") notFound();
-  const temFator = await fatorJaCadastrado(); // do e-mail da sessão; cadastro pendente (não verificado) conta como "sem fator"
-  if (temFator === null) notFound();
+  const estado = await estadoDoFator(); // do e-mail da sessão
+  if (estado === null) notFound();
+  const titulo = { entrada: "Confirme com a passkey", cadastro: "Cadastre uma passkey", fechado: "Cadastro da passkey fechado" }[estado];
+  const ajuda = {
+    entrada: "Use a passkey deste aparelho (Touch ID, Face ID, PIN ou chave de segurança).",
+    cadastro: "A central exige um segundo fator. Cadastre uma passkey neste aparelho (Touch ID, Face ID, PIN ou chave de segurança). A janela de cadastro fecha em até 30 minutos.",
+    fechado: "Você ainda não tem passkey e o cadastro está fechado. Peça ao responsável pelo banco para abri-lo; depois, entre de novo em até 30 minutos.",
+  }[estado];
   return (
     <main className="adm-pagina">
-      <h1>{temFator ? "Confirme com a passkey" : "Cadastre uma passkey"}</h1>
-      <p className="adm-ajuda">
-        {temFator
-          ? "Use a passkey deste aparelho (Touch ID, Face ID, PIN ou chave de segurança)."
-          : "A central exige um segundo fator. Cadastre uma passkey neste aparelho (Touch ID, Face ID, PIN ou chave de segurança). Perdeu o aparelho? Peça ao responsável pelo banco para reabrir o cadastro."}
-      </p>
-      <FormPasskey cadastrada={temFator} />
+      <h1>{titulo}</h1>
+      <p className="adm-ajuda">{ajuda}</p>
+      {estado !== "fechado" && <FormPasskey cadastrada={estado === "entrada"} />}
     </main>
   );
 }

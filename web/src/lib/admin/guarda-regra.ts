@@ -11,7 +11,7 @@
 //   MODO PRODUÇÃO (`ADMIN_CENTRAL=producao`): a central no projeto Vercel próprio, em HOST_CENTRAL_PRODUCAO.
 //     1. VERCEL_ENV exatamente "production" (Preview e Development ficam fechados)
 //     2. AUTH_PROVIDER exatamente "pg" (D335: login próprio em Postgres; "supabase" e "dev" nunca autenticam a central) e SESSION_SECRET com 32+ caracteres
-//        (assina o cookie de sessão, o hash do código e cifra o segredo do segundo fator)
+//        (assina o cookie de sessão e o hash do código e dos nonces)
 //     3. ADMIN_DATABASE_URL postgres válida, com as MESMAS recusas do modo local (`#`, espaço, controle, vírgula, host/hostaddr/service na query), em qualquer host,
 //        com `sslmode` único e igual a require, verify-ca ou verify-full
 //   Sessão (cookie assinado), segundo fator e lista de admins são conferidos por requisição (lib/admin/sessao.ts), não aqui.
@@ -29,7 +29,7 @@ export const SSLMODES_ACEITOS: readonly string[] = ["require", "verify-ca", "ver
 /**
  * Host PROVISÓRIO da central em produção (F4, DECISIONS.md D-F4-1), enquanto o DNS de admin.segueovoto.com.br não resolve. Opt-in por variável do projeto da central:
  * `ADMIN_HOST_PROVISORIO` = UM host exato, minúsculo, da forma `<nome>.vercel.app` (rótulo único, sem porta, sem ponto final). Qualquer outro valor é IGNORADO (a central segue só no
- * host oficial). Só vale no modo produção, e soma ao host oficial (nunca o substitui). Risco aceito: o alias é público e adivinhável; a barreira passa a ser o login (e-mail, TOTP,
+ * host oficial). Só vale no modo produção, e soma ao host oficial (nunca o substitui). Risco aceito: o alias é público e adivinhável; a barreira passa a ser o login (e-mail, passkey,
  * `adm_admins`). As URLs por deploy (`<proj>-<hash>-<time>.vercel.app`) não passam, porque a comparação é exata. Retirar a variável quando o domínio resolver.
  */
 export const ALIAS_PROVISORIO_VALIDO = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.vercel\.app$/;

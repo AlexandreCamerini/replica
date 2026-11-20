@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import type { AuthenticationResponseJSON, AuthenticatorTransport, PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { decodeClientDataJSON } from "@simplewebauthn/server/helpers";
@@ -11,9 +11,11 @@ import { hashDoNonce } from "./sessao-cookie.ts";
 // Regras:
 //   - RP ID = admin.segueovoto.com.br; origem EXATA https://admin.segueovoto.com.br (nunca o alias provisório: a passkey é amarrada ao RP ID); userVerification required
 //     (Touch ID, Face ID, PIN da chave), conferido pela biblioteca (`requireUserVerification: true`).
-//   - Desafio: gerado pelo servidor, guardado no banco com o hash do nonce do cookie da etapa e validade de 5 min, um por e-mail. Uso ÚNICO: é consumido ANTES de
-//     verificar a resposta, com um update condicional (e-mail, nonce, tipo, o próprio desafio, prazo). Resposta reenviada, de outro navegador, vencida ou de outro tipo = inválida.
-//   - Uma passkey por admin (unique no banco). Cadastro só sem passkey; trocar é o dono reabrir (apaga a anterior). Entrada: `response.id` tem de ser a credencial gravada.
+//   - Desafio: gerado pelo servidor, guardado no banco com o hash do nonce do cookie da etapa e validade de 5 min, um por e-mail. Uso ÚNICO: é consumido (e-mail, nonce,
+//     tipo, prazo) ANTES de ler ou verificar a resposta, e só depois comparado com o que o navegador assinou: qualquer falha a partir daí queima o desafio.
+//     Resposta reenviada, de outro navegador, vencida, de outro tipo ou com outro desafio = inválida.
+//   - Uma passkey por admin (unique no banco). Cadastro só sem passkey E dentro da janela que o dono do banco arma (`adm_admins.passkey_cadastro_ate`, também no gatilho):
+//     quem só tem a caixa de e-mail do admin não cadastra a própria passkey. Trocar é o dono reabrir. Entrada: `response.id` tem de ser a credencial gravada.
 //   - Contador monotônico: novo > gravado, ou 0 = 0 (passkeys sincronizadas não contam). Conferido aqui, na biblioteca e no gatilho do banco; a gravação é
 //     condicional ao contador lido (duas entradas simultâneas com a mesma assinatura: só uma passa).
 //   - Quem não é admin ativo não recebe opções nem conclui nada ("nao_admin" -> 404 em quem chama).
@@ -34,8 +36,10 @@ export interface PasskeyStore {
   passkey(email: string): Promise<Passkey | null>;
   /** Grava (ou troca) o desafio pendente do e-mail. */
   gravarDesafio(email: string, nonceHash: string, desafio: string, tipo: TipoDesafio, expiraMs: number): Promise<void>;
-  /** Consome o desafio SE ele é este, deste nonce, deste tipo e ainda vale. false = não há (ou já foi usado). */
-  consumirDesafio(email: string, nonceHash: string, desafio: string, tipo: TipoDesafio, agoraMs: number): Promise<boolean>;
+  /** Consome o desafio pendente deste nonce e deste tipo, se ainda vale, e devolve o que estava gravado. null = não há (ou já foi usado). */
+  consumirDesafio(email: string, nonceHash: string, tipo: TipoDesafio, agoraMs: number): Promise<string | null>;
+  /** O dono armou a janela de cadastro deste admin e ela ainda está aberta? */
+  cadastroAberto(email: string): Promise<boolean>;
   /** Grava a primeira passkey do e-mail. false = o e-mail já tem passkey (nada muda). */
   gravarPasskey(email: string, p: Passkey, agoraMs: number): Promise<boolean>;
   /** Atualiza o contador SE ele ainda é o lido. false = mudou no meio (ou o banco recusou). */
@@ -49,14 +53,16 @@ export type DepsPasskey = {
   adminAtivo: (email: string) => Promise<boolean>;
 };
 
-export type ResultadoPasskey = "ok" | "invalido" | "nao_admin" | "ja_tem" | "sem_passkey";
+export type ResultadoPasskey = "ok" | "invalido" | "nao_admin" | "ja_tem" | "sem_passkey" | "fechado";
 export type Opcoes =
   | { tipo: "cadastro"; opcoes: PublicKeyCredentialCreationOptionsJSON }
   | { tipo: "entrada"; opcoes: PublicKeyCredentialRequestOptionsJSON }
-  | { tipo: "nao_admin" };
+  | { tipo: "nao_admin" }
+  | { tipo: "fechado" };
 
-/** Identificador de usuário da passkey: estável por e-mail, sem expor o e-mail (o autenticador o guarda). */
-const userIdDe = (email: string): Uint8Array<ArrayBuffer> => new Uint8Array(createHash("sha256").update(`central:passkey:${email}`).digest());
+/** Identificador de usuário da passkey: aleatório a cada cadastro (não expõe o e-mail; um cadastro novo, no `civico` depois do corte ou após reabrir, não sobrescreve
+ * no aparelho a passkey anterior do mesmo site, que continua servindo para voltar). */
+const userIdNovo = (): Uint8Array<ArrayBuffer> => new Uint8Array(randomBytes(32));
 const transportesValidos = (t: unknown): AuthenticatorTransport[] =>
   Array.isArray(t) ? [...new Set(t.filter((x): x is string => typeof x === "string" && TRANSPORTES.has(x)))].sort().slice(0, 8) as AuthenticatorTransport[] : [];
 /** O desafio que o navegador assinou, lido do clientDataJSON (a biblioteca confere de novo, contra o que foi consumido). `null` = resposta malformada. */
@@ -80,11 +86,12 @@ export function criarPasskeys(d: DepsPasskey) {
       const nonceHash = hashDoNonce(d.env, nonce);
       const expira = d.agora() + DESAFIO_VALE_MS;
       if (!atual) {
+        if (!(await d.store.cadastroAberto(email))) return { tipo: "fechado" };
         const opcoes = await generateRegistrationOptions({
           rpName: RP_NOME,
           rpID: RP_ID,
           userName: email,
-          userID: userIdDe(email) as Uint8Array<ArrayBuffer>,
+          userID: userIdNovo(),
           attestationType: "none",
           timeout: TIMEOUT_MS,
           authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
@@ -106,10 +113,10 @@ export function criarPasskeys(d: DepsPasskey) {
     /** Conclui o cadastro: desafio consumido, atestação conferida (origem, RP ID, UV), passkey gravada. */
     async concluirCadastro(email: string, nonce: string, resposta: RegistrationResponseJSON): Promise<ResultadoPasskey> {
       if (!(await d.adminAtivo(email))) return "nao_admin";
-      const desafio = desafioDaResposta(resposta);
-      if (!desafio) return "invalido";
-      if (!(await d.store.consumirDesafio(email, hashDoNonce(d.env, nonce), desafio, "cadastro", d.agora()))) return "invalido";
+      const desafio = await d.store.consumirDesafio(email, hashDoNonce(d.env, nonce), "cadastro", d.agora());
+      if (!desafio || desafioDaResposta(resposta) !== desafio) return "invalido";
       if (await d.store.passkey(email)) return "ja_tem";
+      if (!(await d.store.cadastroAberto(email))) return "fechado";
       let v;
       try {
         v = await verifyRegistrationResponse({ response: resposta, expectedChallenge: desafio, expectedOrigin: ORIGEM, expectedRPID: RP_ID, requireUserVerification: true, supportedAlgorithmIDs: [-7, -257] });
@@ -119,15 +126,14 @@ export function criarPasskeys(d: DepsPasskey) {
       if (!v.verified || !v.registrationInfo.userVerified) return "invalido";
       const c = v.registrationInfo.credential;
       const p: Passkey = { credentialId: c.id, publicKey: c.publicKey, counter: c.counter, transports: transportesValidos(resposta.response?.transports ?? c.transports) };
-      return (await d.store.gravarPasskey(email, p, d.agora())) ? "ok" : "ja_tem";
+      return (await d.store.gravarPasskey(email, p, d.agora())) ? "ok" : "invalido"; // conflito (já tem) ou o gatilho recusou (janela fechada no meio)
     },
 
     /** Conclui a entrada: desafio consumido, credencial a gravada, assinatura, origem, RP ID, UV e contador conferidos, contador gravado de forma condicional. */
     async concluirEntrada(email: string, nonce: string, resposta: AuthenticationResponseJSON): Promise<ResultadoPasskey> {
       if (!(await d.adminAtivo(email))) return "nao_admin";
-      const desafio = desafioDaResposta(resposta);
-      if (!desafio) return "invalido";
-      if (!(await d.store.consumirDesafio(email, hashDoNonce(d.env, nonce), desafio, "entrada", d.agora()))) return "invalido";
+      const desafio = await d.store.consumirDesafio(email, hashDoNonce(d.env, nonce), "entrada", d.agora());
+      if (!desafio || desafioDaResposta(resposta) !== desafio) return "invalido";
       const p = await d.store.passkey(email);
       if (!p) return "sem_passkey";
       if (typeof resposta?.id !== "string" || resposta.id !== p.credentialId) return "invalido";

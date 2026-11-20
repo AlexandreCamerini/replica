@@ -180,8 +180,13 @@ async function prova(pg) {
       const r = await pedir(u, { cookie: n1, metodo: m, corpo: m === "POST" ? {} : undefined });
       R.checa(r.status === 404, `${m} ${u} com nível 1: 404 (API nunca redireciona nem responde)`, `${r.status}`);
     }
+    const fechada = await pedir("/admin/entrar/fator", { cookie: n1 });
+    R.checa(fechada.status === 200 && /Cadastro da passkey fechado/.test(fechada.texto) && !/Cadastrar passkey/.test(fechada.texto), "/admin/entrar/fator sem passkey e sem janela do dono: 200, cadastro fechado, sem botão", `${fechada.status}`);
+    const opFechada = await postar("/admin/api/entrar/fator/opcoes", {}, n1);
+    R.checa(opFechada.status === 409 && !opFechada.json?.opcoes, "fator/opcoes sem janela: 409, nenhum desafio", `${opFechada.status}`);
+    await dono`update adm_admins set passkey_cadastro_ate = clock_timestamp() + interval '30 minutes' where email = ${ADMIN}`; // central-ensaio.sh admin/reabrir
     const pag = await pedir("/admin/entrar/fator", { cookie: n1 });
-    R.checa(pag.status === 200 && /Cadastre uma passkey/.test(pag.texto), "/admin/entrar/fator com nível 1 e sem passkey: 200, tela de cadastro", `${pag.status}`);
+    R.checa(pag.status === 200 && /Cadastre uma passkey/.test(pag.texto), "/admin/entrar/fator com nível 1, sem passkey e com a janela aberta: 200, tela de cadastro", `${pag.status}`);
 
     // passkey: pede opções (grava o cookie do nonce da etapa), o autenticador responde, confirma com sessão + nonce
     const COOKIE_PK = "adm_passkey_nonce";
@@ -275,7 +280,7 @@ async function prova(pg) {
     // reabrir o cadastro pelo dono (o que `central-ensaio.sh reabrir` faz): apaga a passkey e marca adm_admins (fica no log)
     await dono.begin(async (t) => {
       await t`delete from login.central_passkeys where email = ${ADMIN}`;
-      await t`update adm_admins set passkey_reaberta_em = clock_timestamp() where email = ${ADMIN}`;
+      await t`update adm_admins set passkey_reaberta_em = clock_timestamp(), passkey_cadastro_ate = clock_timestamp() + interval '30 minutes' where email = ${ADMIN}`;
     });
     await fecha("cadastro reaberto pelo dono, com a sessão de nível 2 ainda no prazo", n2b);
     const [log] = await dono`select depois->>'passkey_reaberta_em' as quando, por_role from adm_admins_log where operacao = 'UPDATE' order by em desc limit 1`;
