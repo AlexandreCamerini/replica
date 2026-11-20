@@ -208,11 +208,13 @@ Ambiente: BACKUP_DIR, D338_LOG, D338_PERMITE_LOCAL=1 (ensaio contra banco local)
 USO
 }
 while (( $# )); do
-  case "$1" in
-    --simular) SIMULAR=1 ;;
-    --sem-central) SEM_CENTRAL=1 ;;
-    --desde) shift; DESDE="${1:-}"; [[ "$DESDE" =~ ^[3-8]$ ]] || { echo "--desde espera 3 a 8"; exit 2; } ;;
-    -h|--help) usage; exit 0 ;;
+  # o macOS e alguns terminais trocam "--" por travessão (— ou –) ao digitar ou colar: aceita as duas formas
+  arg="${1//—/-}"; arg="${arg//–/-}"
+  case "$arg" in
+    --simular|-simular) SIMULAR=1 ;;
+    --sem-central|-sem-central) SEM_CENTRAL=1 ;;
+    --desde|-desde) shift; DESDE="${1:-}"; [[ "$DESDE" =~ ^[3-8]$ ]] || { echo "--desde espera 3 a 8"; exit 2; } ;;
+    -h|--help|-help) usage; exit 0 ;;
     *) echo "argumento desconhecido: $1"; usage; exit 2 ;;
   esac
   shift
