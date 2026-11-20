@@ -43,6 +43,7 @@ DOMINIO = {
     "sapl_houses", "data_coverage", "mandate_contacts", "mandates", "places", "legislative_bodies", "offices",
     "identity_match_queue", "sources", "ingest_runs", "dataset_stamps", "etl_schedule_attempts",
     "col_etapas", "col_deltas", "col_publicacoes",  # 0160 (D338.3): o console de coleta lê os portões
+    "col_amostras_brutas",  # 0195 (D338.5/F6): amostra do bruto, a central só lê
 }
 # EXPECTATIVA exata: tabela -> privilégios do admin_central. Toda tabela de `public` fora desta lista não tem nenhum.
 CAD = {"cad_orgaos", "cad_fontes", "cad_conjuntos", "cad_fonte_estado", "cad_fonte_eventos", "cad_colunas"}  # 0165/0166 (D338.1): projeção do cadastro; a central só lê

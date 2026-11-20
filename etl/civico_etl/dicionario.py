@@ -33,7 +33,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from . import normalizar
 
 log = logging.getLogger("etl.dicionario")
 
@@ -112,6 +114,23 @@ class Coluna(BaseModel):
     nulavel: bool
     regra: str  # regra ou origem curta (uma frase)
     sensivel: bool = False
+    normalizacao: str | None = None  # regra nomeada e versionada de civico_etl.normalizar (nome@N), ex.: uf@1
+
+    @model_validator(mode="after")
+    def _normalizacao(self) -> "Coluna":
+        if self.normalizacao is None:
+            return self
+        try:
+            r = normalizar.resolver(self.normalizacao)
+        except normalizar.RegraDesconhecida as e:
+            raise ValueError(f"normalizacao: {e}") from e
+        if self.sensivel:
+            raise ValueError("normalizacao: coluna sensivel não declara regra (a amostra do bruto iria para col_amostras_brutas)")
+        if self.tipo_negocio not in r.tipos_negocio:
+            raise ValueError(f"normalizacao: {r.ref} combina com tipo_negocio {list(r.tipos_negocio)}, não {self.tipo_negocio!r}")
+        if r.unidade and self.unidade != r.unidade:
+            raise ValueError(f"normalizacao: {r.ref} exige unidade {r.unidade!r}")
+        return self
 
     @field_validator("regra")
     @classmethod
@@ -316,6 +335,8 @@ def comentario_coluna(c: Coluna) -> str:
         partes.append("domínio " + "|".join(c.dominio))
     if not c.nulavel:
         partes.append("obrigatória")
+    if c.normalizacao:
+        partes.append(f"normalização {c.normalizacao}")
     cab = " · ".join(partes)
     return f"{cab}: {c.regra}" + (" [SENSÍVEL]" if c.sensivel else "")
 
@@ -395,17 +416,20 @@ def gerar(dic: dict[str, Tabela], migracao: str | None = None) -> list[Path]:
 
 # ------------------------------------------------------------------ projeção no banco
 
-_COLS = ("ordem", "objeto", "tipo_negocio", "dominio", "unidade", "nulavel", "regra", "sensivel", "legivel_publico")
+_COLS = ("ordem", "objeto", "tipo_negocio", "dominio", "unidade", "nulavel", "regra", "sensivel", "legivel_publico", "normalizacao")
 
 
 def projetar(conn: Any, dic: dict[str, Tabela] | None = None) -> dict[str, Any]:
     """Projeta o dicionário em cad_colunas. Idempotente (segunda rodada não altera linha nem `atualizado_em`); nunca apaga linha."""
     dic = dic if dic is not None else carregar()
     banco = esquema(conn)
+    # 0196 pendente (código novo contra banco antigo): projeta sem `normalizacao`, em vez de quebrar o seed
+    tem_norm = bool(conn.execute("select 1 from information_schema.columns where table_schema = 'public' and table_name = 'cad_colunas' and column_name = 'normalizacao'").fetchone())
+    COLS = _COLS if tem_norm else tuple(k for k in _COLS if k != "normalizacao")
     res: dict[str, Any] = {"inseridos": 0, "alterados": 0, "orfas": []}
     with conn.transaction():
         conn.execute("select pg_advisory_xact_lock(hashtext('dicionario.projetar'))")
-        atuais = {(r["tabela"], r["coluna"]): r for r in conn.execute(f"select tabela, coluna, {', '.join(_COLS)} from cad_colunas")}
+        atuais = {(r["tabela"], r["coluna"]): r for r in conn.execute(f"select tabela, coluna, {', '.join(COLS)} from cad_colunas")}
         vistos = set()
         for nome, t in sorted(dic.items()):
             tb = banco.get(nome)
@@ -414,16 +438,16 @@ def projetar(conn: Any, dic: dict[str, Tabela] | None = None) -> dict[str, Any]:
                 if c.sensivel and cb and cb.legivel:
                     raise DicionarioInvalido(f"{nome}.{c.nome}: coluna sensivel legível pelo {ROLE_PUBLICO}; corrija antes de projetar (validar aponta)")
                 novo = {"ordem": i, "objeto": t.objeto, "tipo_negocio": c.tipo_negocio, "dominio": c.dominio, "unidade": c.unidade, "nulavel": c.nulavel,
-                        "regra": c.regra, "sensivel": c.sensivel, "legivel_publico": bool(cb and cb.legivel)}
+                        "regra": c.regra, "sensivel": c.sensivel, "legivel_publico": bool(cb and cb.legivel), "normalizacao": c.normalizacao}
                 vistos.add((nome, c.nome))
                 a = atuais.get((nome, c.nome))
                 if a is None:
-                    conn.execute(f"insert into cad_colunas (tabela, coluna, {', '.join(_COLS)}) values (%s, %s{', %s' * len(_COLS)})",
-                                 (nome, c.nome, *(novo[k] for k in _COLS)))
+                    conn.execute(f"insert into cad_colunas (tabela, coluna, {', '.join(COLS)}) values (%s, %s{', %s' * len(COLS)})",
+                                 (nome, c.nome, *(novo[k] for k in COLS)))
                     res["inseridos"] += 1
-                elif any(a[k] != novo[k] for k in _COLS):
-                    sets = ", ".join(f"{k} = %s" for k in _COLS)
-                    conn.execute(f"update cad_colunas set {sets}, atualizado_em = now() where tabela = %s and coluna = %s", (*(novo[k] for k in _COLS), nome, c.nome))
+                elif any(a[k] != novo[k] for k in COLS):
+                    sets = ", ".join(f"{k} = %s" for k in COLS)
+                    conn.execute(f"update cad_colunas set {sets}, atualizado_em = now() where tabela = %s and coluna = %s", (*(novo[k] for k in COLS), nome, c.nome))
                     res["alterados"] += 1
         res["orfas"] = sorted(f"{t}.{c}" for t, c in set(atuais) - vistos)
     if res["orfas"]:

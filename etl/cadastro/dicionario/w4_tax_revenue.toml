@@ -19,6 +19,7 @@ nome = "uf"
 tipo_negocio = "codigo"
 nulavel = false
 regra = "Sigla da UF; a Receita publica uma linha por UF e mês, e a tabela não guarda o total nacional."
+normalizacao = "uf@1"
 
 [[coluna]]
 nome = "tax"
@@ -32,6 +33,7 @@ tipo_negocio = "moeda"
 unidade = "centavos_brl"
 nulavel = false
 regra = "Arrecadação em centavos de real, valor nominal sem correção; célula vazia na fonte não é gravada, nunca vira zero."
+normalizacao = "moeda_centavos@1"
 
 [[coluna]]
 nome = "updated_at"
