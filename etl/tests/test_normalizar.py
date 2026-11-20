@@ -84,7 +84,7 @@ def test_moeda_casos_de_borda(bruto, esperado):
     assert A("moeda_centavos@1", bruto) == esperado
 
 
-@pytest.mark.parametrize("ruim", ["1234.56", "1.23", "1.2345,6", "#NULO#", "R$ 1,00", "abc", "1 234,56", 12, 1.5, True, Decimal("1")])
+@pytest.mark.parametrize("ruim", ["1234.56", "1.23", "1.2345,6", "#NULO#", "R$ 1,00", "abc", "1 234,56", 12, 1.5, True, Decimal("1"), "1e3", "1_000", "NaN", "Infinity", "\u0663"])
 def test_moeda_estrita_falha_alto(ruim):
     with pytest.raises(N.ValorInvalido):
         A("moeda_centavos@1", ruim)
@@ -117,7 +117,8 @@ def test_data_horario_de_verao():
     assert A("data_fuso_brasilia@1", "2018-02-16T12:00:00").utcoffset() == timedelta(hours=-2)
     assert A("data_fuso_brasilia@1", "2018-07-01T12:00:00").utcoffset() == timedelta(hours=-3)
     assert A("data_fuso_brasilia@1", "2019-02-16T23:30:00").utcoffset() == timedelta(hours=-2)
-    assert A("data_fuso_brasilia@1", "2018-11-04T00:30:00") is not None  # hora inexistente (início do verão): resolve sem exceção
+    # hora inexistente (início do verão, 2018-11-04 00:30): vale o relógio de parede com o offset de antes da virada (-03:00), sem exceção
+    assert A("data_fuso_brasilia@1", "2018-11-04T00:30:00").isoformat() == "2018-11-04T00:30:00-03:00"
 
 
 def test_data_aware_naive_datetime_e_vazios():
@@ -128,6 +129,17 @@ def test_data_aware_naive_datetime_e_vazios():
         assert A("data_fuso_brasilia@1", v) is None
     with pytest.raises(N.ValorInvalido):
         A("data_fuso_brasilia@1", 20240310)
+
+
+def test_receita_descarta_linha_antiga_antes_de_olhar_a_uf():
+    """Regressão da revisão: 2000–2007 vêm sujos; UF ilegível de ano < 2013 não pode derrubar o job."""
+    from civico_etl.jobs.receita_arrecadacao import parse
+
+    texto = "ANO;MES;UF;IPI\n2005;Janeiro;;1,00\n2005;Janeiro;Exterior;1,00\n2023;Janeiro;sp;1,00\n"
+    dados, _ = parse(texto)
+    assert dados == {(2023, 1, "SP", "IPI"): 100}
+    with pytest.raises(SystemExit, match="UF ilegível"):
+        parse("ANO;MES;UF;IPI\n2023;Janeiro;;1,00\n")
 
 
 # ------------------------------------------------------------------ idempotência

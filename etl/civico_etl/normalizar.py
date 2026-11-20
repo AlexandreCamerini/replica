@@ -66,7 +66,8 @@ def uf_v1(v: str | None) -> str | None:
     return s if _RE_UF.match(s) else None
 
 
-_RE_MILHAR = re.compile(r"-?\d{1,3}(\.\d{3})+(,\d+)?")
+_RE_MILHAR = re.compile(r"-?[0-9]{1,3}(\.[0-9]{3})+(,[0-9]+)?")
+_RE_SIMPLES = re.compile(r"-?[0-9]+(,[0-9]+)?")
 
 
 def moeda_centavos_v1(v: str | None) -> int | None:
@@ -79,6 +80,8 @@ def moeda_centavos_v1(v: str | None) -> int | None:
         return None
     if "." in s and not _RE_MILHAR.fullmatch(s):
         raise ValorInvalido(f"ponto que não é de milhar: {s!r}")
+    if "." not in s and not _RE_SIMPLES.fullmatch(s):  # só dígitos ASCII: nada de "1e3", "1_000", "NaN", "Infinity" nem dígito não latino
+        raise ValorInvalido(f"valor ilegível: {s!r}")
     t = s.replace(".", "").replace(",", ".")
     try:
         return int((Decimal(t) * 100).to_integral_value())

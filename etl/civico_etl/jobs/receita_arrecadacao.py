@@ -62,9 +62,10 @@ def parse(text: str) -> tuple[dict[tuple[int, int, str, str], int], list[str]]:
     for row in rd:
         if len(row) < 4 or not row[0].strip().isdigit():
             continue
-        year, mes, uf = int(row[0]), row[1].strip().lower(), _norm_uf(row[2])
-        if year < FIRST_YEAR:
+        year, mes = int(row[0]), row[1].strip().lower()
+        if year < FIRST_YEAR:  # linha antiga é descartada ANTES de olhar a UF (2000–2007 vêm sujos)
             continue
+        uf = _norm_uf(row[2])
         month = MONTHS.index(mes) + 1
         if (year, month, uf) in seen:
             raise SystemExit(f"linha duplicada {year}-{month} {uf}")

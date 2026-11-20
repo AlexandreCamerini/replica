@@ -10,7 +10,8 @@ Diferenças de comportamento conhecidas, todas só em entrada malformada (nenhum
 |---|---|---|---|
 | tse_candidatos, `birth_uf` | `.upper()` de qualquer texto não nulo | `uf@1`: só 2 letras A-Z, senão `None` | UF de nascimento é sigla; lixo vira "sem UF" (só enfraquece o casamento, nunca cria um) |
 | tse_candidatos, UF de lookup de município/UE | `.strip().upper()` | `uf@1` (`or ""` mantém o tipo) | o resultado do lookup é o mesmo (miss) |
-| receita, UF | `.strip().upper()` de qualquer coisa | `uf@1`; `None` levanta `SystemExit` | a coluna é `char(2) not null`; antes falhava no insert, agora falha antes com mensagem clara |
+| receita, UF (só linhas de 2013 em diante; as antigas são descartadas antes de olhar a UF, como antes: regressão achada na revisão e corrigida, com teste) | `.strip().upper()` de qualquer coisa; falhava no insert | `uf@1`; `None` levanta `SystemExit` | a coluna é `char(2) not null`; agora falha antes, com mensagem clara (sem registro em `ingest_runs`, como os outros SystemExit do parse) |
+| receita e moeda, texto estrito | `Decimal` aceitava "1e3", "1_000", "NaN", dígito não latino, "+5", "10," e `Infinity` dava OverflowError | só `-?[0-9]+(,[0-9]+)?` ou milhar; o resto `ValorInvalido` | `@1` ainda não estava publicada; os valores reais da Receita seguem idênticos (retrato) |
 | receita, `parse_reais` | ValueError em ponto não milhar e em ilegível | idem (`ValorInvalido` é ValueError); "#NULO#" continua levantando | espelho exato, sem afrouxar |
 | nome próprio | `titlecase_pt` | `nome_proprio@1` = `titlecase_pt` | idêntico (NFC fica para `@2`) |
 
