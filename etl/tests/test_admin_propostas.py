@@ -204,6 +204,18 @@ def test_candidato_igual_ao_vigente_nao_abre_pendencia_e_diferente_abre_uma_com_
     assert iso.execute("select count(*) as n from sapl_houses where id = %s and status = 'ok'", (m["h_cam"],)).fetchone()["n"] == 1  # nada aplicado
 
 
+def test_pendencia_nova_grava_uf_e_fonte_para_o_filtro_da_revisao(iso, m):
+    """D338 F5a (migração 0175): a pendência nasce com `fonte_slug` da proposta e, na classe `cobertura`, com a UF do lugar; nas demais classes a UF fica nula."""
+    uf = iso.execute("select uf from places where ibge_code = %s", (IBGE,)).fetchone()["uf"]
+    PR.registrar(iso, P(m, classe="cobertura", registro_chave=f"{IBGE}:propostas", campo="status", valor_candidato="so_portal",
+                        url="https://f0.example/x", conteudo_sha256=H("uf0"), fonte_slug="sapl"), agora=AGORA)
+    cob = pendencia(iso, "cobertura", f"{IBGE}:propostas", "status")
+    assert (cob["uf"], cob["fonte_slug"]) == (uf, "sapl")
+    PR.registrar(iso, P(m, valor_candidato="fora_do_ar", conteudo_sha256=H("uf1"), fonte_slug="sapl"), agora=AGORA)
+    sapl = pendencia(iso, "vinculo_sapl", str(m["h_cam"]), "status")
+    assert sapl["uf"] is None and sapl["fonte_slug"] == "sapl"
+
+
 def test_prazo_pergunta_e_tipo_de_cada_classe(iso, m):
     casos = [
         (P(m, classe="cobertura", registro_chave=f"{IBGE}:propostas", campo="status", valor_candidato="so_portal"), 8, "carregando", "so_portal"),

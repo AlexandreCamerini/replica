@@ -324,8 +324,10 @@ def registrar(conn: Any, p: Proposta, *, agora: datetime | None = None, cache_re
         tipo, pergunta = _tipo_e_pergunta(conn, p.classe, p.registro_chave, p.campo, None, vigente, ligadas)
         recorte = _cobertura_recorte(conn, p.rodada_id, cache_recorte)
         penid = str(conn.execute(
-            "insert into adm_pendencias (classe, registro_chave, campo, pergunta, tipo, evidencia_sha, vigente_sha, vence_em, cobertura_recorte) values (%s, %s, %s, %s, %s, %s, %s, %s, %s) returning id",
-            (p.classe, p.registro_chave, p.campo, pergunta, tipo, n.sha, _sha_vigente(vigente_banco), _vence(p.classe, agora), recorte)).fetchone()["id"])
+            "insert into adm_pendencias (classe, registro_chave, campo, pergunta, tipo, evidencia_sha, vigente_sha, vence_em, cobertura_recorte, uf, fonte_slug) "
+            "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id",
+            (p.classe, p.registro_chave, p.campo, pergunta, tipo, n.sha, _sha_vigente(vigente_banco), _vence(p.classe, agora), recorte,
+             _uf_do_registro(conn, p.classe, p.registro_chave), (p.fonte_slug or "").strip() or None)).fetchone()["id"])
         for l in ligadas:
             conn.execute("insert into adm_pendencia_propostas (pendencia_id, proposta_id) values (%s, %s)", (penid, l["id"]))
         return Resultado(nova=True, proposta_id=pid, pendencia_id=penid, pendencia_acao="criada", tipo=tipo)
@@ -344,6 +346,15 @@ def registrar(conn: Any, p: Proposta, *, agora: datetime | None = None, cache_re
     tipo, pergunta = _tipo_e_pergunta(conn, p.classe, p.registro_chave, p.campo, pend["tipo"], vigente, ligadas)
     _reabrir(conn, pend, motivo, tipo, pergunta, n.sha, vigente_banco, agora, _cobertura_recorte(conn, p.rodada_id, cache_recorte), com_recorte=p.rodada_id is not None)
     return Resultado(nova=True, proposta_id=pid, pendencia_id=penid, pendencia_acao="reaberta", tipo=tipo, motivo_reabertura=motivo)
+
+
+def _uf_do_registro(conn: Any, classe: str, registro_chave: str) -> str | None:
+    """D338 F5a: UF do território da pendência, para o filtro da Revisão (adm_pendencias.uf; migração 0175). Só onde a origem é inequívoca,
+    como no preenchimento da migração: classe `cobertura`, cuja chave é '<ibge>:<dataset>' e o lugar é um `places`. Os demais ficam sem UF (a tela trata null)."""
+    if classe != "cobertura":
+        return None
+    row = conn.execute("select uf from places where ibge_code = %s and uf is not null", (registro_chave.split(":", 1)[0],)).fetchone()
+    return row["uf"] if row else None
 
 
 def reavaliar(conn: Any, *, classe: str | None = None, agora: datetime | None = None) -> list[dict[str, Any]]:
