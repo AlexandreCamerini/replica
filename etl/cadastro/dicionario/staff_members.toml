@@ -19,6 +19,7 @@ nome = "name"
 tipo_negocio = "nome"
 nulavel = false
 regra = "Nome do servidor como a casa publica (lista de funcionários da Câmara), em formato de título pelo ETL."
+normalizacao = "nome_proprio@1"
 
 [[coluna]]
 nome = "role"

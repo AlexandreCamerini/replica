@@ -28,7 +28,8 @@ from ..db import Run, SkipUnchanged, run, upsert
 from ..http import CACHE_DIR, fetch
 from ..identity import PersonResolver
 from ..parties import PartyResolver
-from ..util import cents, fold, nz, parse_date, titlecase_pt
+from ..normalizar import aplicar
+from ..util import cents, fold, nz, parse_date
 
 log = logging.getLogger("etl.tse")
 BASE = "https://cdn.tse.jus.br/estatistica/sead/odsele"
@@ -274,9 +275,9 @@ def _load_year(conn: psycopg.Connection, r: Run, year: int, cand_zip: Path | Non
         if office in ("presidente", "vice_presidente"):
             place = places.get("BR")
         elif office in ("governador", "vice_governador", "senador", "deputado_federal", "deputado_estadual", "deputado_distrital"):
-            place = by_uf.get((x["SG_UE"] or "").strip().upper())
+            place = by_uf.get(aplicar("uf@1", x["SG_UE"]) or "")
         else:
-            place = muni_lookup((x["SG_UF"] or "").strip().upper(), x["NM_UE"])
+            place = muni_lookup(aplicar("uf@1", x["SG_UF"]) or "", x["NM_UE"])
         if not place:
             unmatched_places[f"{x['SG_UF']}/{x['NM_UE']}"] += 1
             r.reject(1)
@@ -327,10 +328,10 @@ def _load_year(conn: psycopg.Connection, r: Run, year: int, cand_zip: Path | Non
         if not sq:
             r.reject(1, "sem SQ_CANDIDATO")
             continue
-        civil = titlecase_pt(x["NM_CANDIDATO"])
-        urna = titlecase_pt(x["NM_URNA_CANDIDATO"]) or civil
+        civil = aplicar("nome_proprio@1", x["NM_CANDIDATO"])
+        urna = aplicar("nome_proprio@1", x["NM_URNA_CANDIDATO"]) or civil
         birth = parse_date(x["DT_NASCIMENTO"])
-        birth_uf = (nz(x["SG_UF_NASCIMENTO"]) or "").upper() or None
+        birth_uf = aplicar("uf@1", nz(x["SG_UF_NASCIMENTO"]))
         titulo = nz(x["NR_TITULO_ELEITORAL_CANDIDATO"])
         titulo = titulo if titulo and titulo.isdigit() else None  # '-4': título não divulgável, não é id
         result = row_result(x)

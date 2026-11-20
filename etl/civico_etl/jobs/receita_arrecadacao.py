@@ -19,15 +19,14 @@ from __future__ import annotations
 import csv
 import io
 import logging
-import re
 import statistics
 from collections import defaultdict
-from decimal import Decimal, InvalidOperation
 
 import psycopg
 
 from ..db import SkipUnchanged, run, upsert
 from ..http import fetch
+from ..normalizar import aplicar, gravar_amostras
 
 log = logging.getLogger("etl.receita")
 URL = "https://www.gov.br/receitafederal/dados/arrecadacao-estado.csv"
@@ -42,17 +41,15 @@ PARENT_CHILDREN = {
 
 
 def parse_reais(s: str) -> int | None:
-    """Reais do arquivo -> centavos. Vazio -> None."""
-    s = s.strip()
-    if not s:
-        return None
-    if "." in s and not re.fullmatch(r"-?\d{1,3}(\.\d{3})+(,\d+)?", s):
-        raise ValueError(f"ponto que não é de milhar: {s!r}")
-    s = s.replace(".", "").replace(",", ".")
-    try:
-        return int((Decimal(s) * 100).to_integral_value())
-    except InvalidOperation as e:
-        raise ValueError(f"valor ilegível: {s!r}") from e
+    """Reais do arquivo -> centavos (regra moeda_centavos@1, estrita). Vazio -> None; ilegível ou ponto que não é de milhar -> ValueError."""
+    return aplicar("moeda_centavos@1", s, campo=("w4_tax_revenue", "amount_cents"))
+
+
+def _norm_uf(v: str) -> str:
+    uf = aplicar("uf@1", v, campo=("w4_tax_revenue", "uf"))
+    if uf is None:  # a coluna é char(2) not null: UF ilegível falha alto, não vira chave None
+        raise SystemExit(f"UF ilegível na linha da Receita: {v!r}")
+    return uf
 
 
 def parse(text: str) -> tuple[dict[tuple[int, int, str, str], int], list[str]]:
@@ -65,9 +62,10 @@ def parse(text: str) -> tuple[dict[tuple[int, int, str, str], int], list[str]]:
     for row in rd:
         if len(row) < 4 or not row[0].strip().isdigit():
             continue
-        year, mes, uf = int(row[0]), row[1].strip().lower(), row[2].strip().upper()
-        if year < FIRST_YEAR:
+        year, mes = int(row[0]), row[1].strip().lower()
+        if year < FIRST_YEAR:  # linha antiga é descartada ANTES de olhar a UF (2000–2007 vêm sujos)
             continue
+        uf = _norm_uf(row[2])
         month = MONTHS.index(mes) + 1
         if (year, month, uf) in seen:
             raise SystemExit(f"linha duplicada {year}-{month} {uf}")
@@ -104,6 +102,7 @@ def run_arrecadacao(conn: psycopg.Connection, *, force: bool = False) -> None:
             rows = [(y, m, uf, t, v) for (y, m, uf, t), v in sorted(data.items())]
             r.add(len(upsert(conn, "w4_tax_revenue", ["year", "month", "uf", "tax", "amount_cents"], rows, ["year", "month", "uf", "tax"], returning=["year"])))
             r.notes.extend(notes[-24:])
+            gravar_amostras(conn)
             log.info("receita: %d valores, %s", len(rows), notes[-1] if notes else "")
     except SkipUnchanged:
         pass
