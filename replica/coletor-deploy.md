@@ -10,6 +10,28 @@ O que muda no ar:
 - **Central** (`admin.segueovoto.com.br`, projeto Vercel `segueovoto-admin`): console novo.
 - **Site público** (`www`): sem mudança visível. Só o bloco `SOURCE_META` de `web/src/lib/sources.ts`, agora gerado, com os mesmos valores.
 
+## Automático: `etl/deploy/d338-subir.sh`
+
+Executa os passos 3 a 8 abaixo (backup, migrações, seed, conferência, central, verificação) numa só chamada. Os passos 1 e 2 (push, PR, mesclar a passkey, Playwright) continuam seus.
+
+```bash
+bash etl/deploy/d338-subir.sh --simular     # só confere: conexão, estado e pendentes. Não altera nada.
+bash etl/deploy/d338-subir.sh               # sobe de verdade, com 2 portões digitados
+```
+
+Como se comporta:
+- **Pede a URI da produção oculta** (role `civico_etl`, database `civico`). Ela vai só para um `PGPASSFILE` temporário 0600, apagado ao sair; não aparece em argv, log nem arquivo.
+- **Recusa** (e para) se: há alteração sem commit; a 0159 (passkey) não está aplicada nem pendente; há migração pendente anterior à 0159 (siga `replica/runbook-migracoes-producao.md` antes); há run `running` em `ingest_runs`; o banco é local.
+- **Backup** pelo `db/railway/backup-launchd.sh run` (`pg_dump -Fc` conferido com `pg_restore --list`), com cópia `pre-d338-*.dump` fora da rotação diária.
+- **Portão 1:** digitar `APLICAR civico` antes de migrar. **Portão 2:** digitar `DEPLOY central` antes do deploy da central.
+- **Migrações** com `db/migrate.sh` (como `civico_etl` quando o role existe), uma transação por arquivo; depois confere a última migração e 14 tabelas novas.
+- **Seed** (`civico-etl seed`) e conferência (`civico-etl check` e `run-due --dry-run`). Invariante quebrada pede confirmação para seguir.
+- **Se falhar no meio**, para, diz o que já foi aplicado e como retomar: `--desde N` (3 a 8). Os estágios de leitura sempre rodam, e migração já aplicada é pulada.
+- **Deploy da central** só roda se `web/scripts/central-vercel.sh` existir (vem com o branch da passkey); senão, lista como pendência manual. `--sem-central` pula o estágio.
+- **Log** (sem segredo) em `~/Library/Logs/civico-d338-subir.log`.
+
+Ensaiado contra um banco local descartável, ponta a ponta (backup, 17 migrações, seed, check, falha e retomada). **Não** foi rodado contra a produção, e o deploy da central não foi exercitado (o script dele não existe neste checkout).
+
 ## Ordem (não inverta)
 
 1. **Push e PR dos dois branches.**
