@@ -1,0 +1,81 @@
+tabela = "sapl_materias"
+objeto = "tabela"
+descricao = "Matéria legislativa de uma câmara municipal no SAPL (projeto, requerimento e outros), por casa e id da fonte. Fica fora de proposals, em sapl_*."
+
+[[coluna]]
+nome = "house_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa SAPL de origem (sapl_houses). Apagada junto com a casa (cascata)."
+
+[[coluna]]
+nome = "sapl_id"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Id da matéria no SAPL, único dentro da casa (chave com house_id)."
+
+[[coluna]]
+nome = "type_sigla"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Sigla do tipo da matéria como publicada no SAPL da casa."
+
+[[coluna]]
+nome = "type_name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome por extenso do tipo da matéria, como publicado no SAPL da casa."
+
+[[coluna]]
+nome = "number"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Número da matéria dentro do tipo e do ano, como publicado no SAPL."
+
+[[coluna]]
+nome = "year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano da matéria, como publicado no SAPL."
+
+[[coluna]]
+nome = "presented_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data de apresentação da matéria no SAPL. Nula quando a casa não informa."
+
+[[coluna]]
+nome = "summary"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Ementa da matéria como publicada no SAPL."
+
+[[coluna]]
+nome = "in_progress"
+tipo_negocio = "indicador"
+nulavel = true
+regra = "Se a matéria está em tramitação no SAPL. Nulo quando a casa não informa o estado."
+
+[[coluna]]
+nome = "url"
+tipo_negocio = "url"
+nulavel = false
+regra = "Página da matéria no SAPL da casa, para conferência na fonte."
+
+[[coluna]]
+nome = "text_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link do PDF do texto original da matéria, quando a casa publica."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha."

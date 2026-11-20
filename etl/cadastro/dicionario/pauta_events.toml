@@ -1,0 +1,77 @@
+tabela = "pauta_events"
+objeto = "tabela"
+descricao = "Evento de pauta (sessão ou reunião deliberativa) visto numa leitura, inclusive encerrado ou cancelado. É o que explica a saída de uma proposta da pauta. Fontes: Câmara e Senado."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Identificador interno do evento na leitura (uuid)."
+
+[[coluna]]
+nome = "read_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Leitura da pauta que viu o evento (pauta_reads.id); apagada em cascata com a leitura."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa do evento (legislative_bodies.id)."
+
+[[coluna]]
+nome = "event_ref"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Identificador do evento na fonte, no mesmo formato de pauta_items.event_ref; único por leitura."
+
+[[coluna]]
+nome = "state"
+tipo_negocio = "categoria"
+dominio = ["cancelada", "em_andamento", "encerrada", "marcada"]
+nulavel = false
+regra = "Estado do evento: marcada, em_andamento, encerrada ou cancelada. Vem da situação oficial pela função event_state."
+
+[[coluna]]
+nome = "official_status"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Situação como a Casa publica (ex.: Convocada, Encerrada (Final), Agendada). Só para conferência; nunca vai para a tela."
+
+[[coluna]]
+nome = "pauta_loaded"
+tipo_negocio = "indicador"
+nulavel = false
+regra = "Verdadeiro quando a pauta carregou nesta leitura; falso se falhou ou se não foi pedida (evento encerrado ou cancelado)."
+
+[[coluna]]
+nome = "stage"
+tipo_negocio = "categoria"
+dominio = ["comissao", "plenario"]
+nulavel = false
+regra = "Onde ocorre o evento: plenario ou comissao."
+
+[[coluna]]
+nome = "committee"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Nome da comissão, quando o evento é de comissão; nulo no plenário."
+
+[[coluna]]
+nome = "scheduled_for"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Data e hora marcadas para o evento; nulo quando a fonte não traz."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi gravada pela primeira vez no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco; atualizado por trigger a cada UPDATE."

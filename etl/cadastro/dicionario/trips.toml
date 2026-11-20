@@ -1,0 +1,70 @@
+tabela = "trips"
+objeto = "tabela"
+descricao = "Viagem oficial de uma pessoa, com datas, destino, motivo e custo. Nenhum job do ETL deste repositório grava esta tabela."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave da viagem, gerada pelo banco."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Pessoa (people.id) que viajou; a exclusão da pessoa é bloqueada enquanto houver viagem."
+
+[[coluna]]
+nome = "starts_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Primeiro dia da viagem."
+
+[[coluna]]
+nome = "ends_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Último dia da viagem; nunca antes de starts_on (restrição trip_order)."
+
+[[coluna]]
+nome = "destination"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Destino da viagem, como publicado na fonte."
+
+[[coluna]]
+nome = "purpose"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Motivo declarado da viagem, como publicado na fonte; nulo quando a fonte não informa."
+
+[[coluna]]
+nome = "cost_cents"
+tipo_negocio = "moeda"
+unidade = "variavel"
+nulavel = true
+regra = "Custo em centavos da moeda de currency (padrão BRL): a unidade depende de currency, por isso não é centavos_brl fixo."
+
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Código ISO 4217 de três letras da moeda do custo; padrão BRL."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Chave do registro na fonte, única; permite localizar a viagem na origem."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da primeira gravação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."

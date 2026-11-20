@@ -1,0 +1,59 @@
+tabela = "data_coverage"
+objeto = "tabela"
+descricao = "O que o site afirma sobre cada conjunto de dados de cada lugar: se a casa publica, não publica ou ainda não foi conferida, com evidência e data da conferência."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave uuid gerada pelo banco; a chave de negócio é (place_id, dataset)."
+
+[[coluna]]
+nome = "place_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Lugar (município ou UF) a que a conferência se refere, de places; apagada em cascata com o lugar."
+
+[[coluna]]
+nome = "dataset"
+tipo_negocio = "categoria"
+dominio = ["comissoes", "contato", "discursos", "emendas", "equipe", "gastos_gabinete", "presenca", "propostas", "salario_deputados_estaduais", "salario_prefeito", "salario_vereadores", "viagens", "votos"]
+nulavel = false
+regra = "Conjunto de dados conferido, como salários, presença, votos ou gastos de gabinete; conjunto fechado do check da 0001."
+
+[[coluna]]
+nome = "status"
+tipo_negocio = "categoria"
+dominio = ["carregando", "desconhecido", "nao_publica", "no_site", "so_portal"]
+nulavel = false
+regra = "Resultado da conferência: no_site, so_portal, nao_publica, carregando ou desconhecido; o que a casa publica segundo o site dela."
+
+[[coluna]]
+nome = "reason"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Explicação curta, mostrada ao leitor junto da situação, do motivo de publicar ou não publicar o conjunto."
+
+[[coluna]]
+nome = "evidence_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Página da casa ou do portal usada como prova da situação; nula quando não há página pública que a comprove."
+
+[[coluna]]
+nome = "checked_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Dia da última conferência da situação; o ETL grava current_date na rodada que a confirmou."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi criada pelo ETL."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha, por job de carga ou por override da administração."

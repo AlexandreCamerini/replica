@@ -128,9 +128,28 @@ def _projetar_cadastro(conn: psycopg.Connection) -> None:
     log.info("seed: cadastro projetado: inseridos=%s alterados=%s eventos=%d", r.inseridos, r.alterados, r.eventos)
 
 
+def _projetar_dicionario(conn: psycopg.Connection) -> None:
+    """Projeta etl/cadastro/dicionario em cad_colunas (D338.5). Mesmas guardas de `_projetar_cadastro`: sem a tabela (0180 pendente) ou sem o diretório, pula com aviso."""
+    from .. import dicionario
+
+    if not conn.execute("select to_regclass('public.cad_colunas') is not null as ok").fetchone()["ok"]:
+        log.warning("seed: cad_colunas não existe (migração 0180 pendente); dicionário não projetado")
+        return
+    if not dicionario.DICIONARIO.is_dir():
+        log.warning("seed: %s não existe (pacote instalado sem o dicionário); dicionário não projetado", dicionario.DICIONARIO)
+        return
+    try:
+        r = dicionario.projetar(conn)
+    except dicionario.DicionarioInvalido as e:  # o seed não pode cair por causa do dicionário; `civico_etl.dicionario validar` é a guarda
+        log.error("seed: dicionário não projetado: %s", e)
+        return
+    log.info("seed: dicionário projetado: inseridos=%d alterados=%d", r["inseridos"], r["alterados"])
+
+
 def run_seed(conn: psycopg.Connection) -> None:
     upsert(conn, "sources", ["slug", "name", "url", "license"], SOURCES + SALARY_NORMS, ["slug"])
     _projetar_cadastro(conn)
+    _projetar_dicionario(conn)
     upsert(conn, "offices", ["slug", "name_m", "name_f", "level"], OFFICES, ["slug"])
     upsert(conn, "topics", ["slug", "name", "keywords", "rule_version"], [(s, n, k, 1) for s, n, k in TOPICS], ["slug"])
     offices = {r["slug"]: r["id"] for r in conn.execute("select slug, id from offices")}

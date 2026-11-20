@@ -1,0 +1,51 @@
+tabela = "sapl_autorias"
+objeto = "tabela"
+descricao = "Autor de matéria legislativa em Câmara Municipal, pelo SAPL (Interlegis). Dado bruto da fonte: não alimenta proposals nem o modelo comum."
+
+[[coluna]]
+nome = "house_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Câmara Municipal (sapl_houses.id); apagada em cascata com a casa."
+
+[[coluna]]
+nome = "materia_sapl_id"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Id da matéria no SAPL da Câmara; com house_id e autor_sapl_id forma a chave da linha."
+
+[[coluna]]
+nome = "autor_sapl_id"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Id do autor no cadastro de autores do SAPL (vereador, Executivo, Mesa ou comissão)."
+
+[[coluna]]
+nome = "autor_nome"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Nome do autor como o SAPL publica; nulo quando a fonte não traz."
+
+[[coluna]]
+nome = "parlamentar_sapl_id"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Id do parlamentar no SAPL quando o autor é vereador; nulo para Executivo, Mesa ou comissão."
+
+[[coluna]]
+nome = "primeiro_autor"
+tipo_negocio = "indicador"
+nulavel = true
+regra = "Verdadeiro quando o autor é o primeiro da matéria, como o SAPL informa; nulo se a fonte não traz."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi gravada pela primeira vez no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco; atualizado por trigger a cada UPDATE."

@@ -1,0 +1,52 @@
+tabela = "stf_case_events"
+objeto = "tabela"
+descricao = "Movimento de um processo do STF (pauta, julgamento, vista, destaque, adiamento ou decisão), com a data em que ocorreu e o texto da fonte."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave uuid gerada pelo banco; a chave da fonte é source_key."
+
+[[coluna]]
+nome = "case_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Processo do STF a que o evento pertence, de stf_cases; apagado em cascata com o processo."
+
+[[coluna]]
+nome = "occurred_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Dia em que o evento ocorreu no tribunal, conforme o andamento publicado pelo STF."
+
+[[coluna]]
+nome = "kind"
+tipo_negocio = "categoria"
+dominio = ["adiamento", "decisao", "destaque", "julgamento", "pauta", "vista"]
+nulavel = false
+regra = "Tipo do evento: pauta, julgamento, vista, destaque, adiamento ou decisão (conjunto fechado do check da 0001)."
+
+[[coluna]]
+nome = "description"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Texto do andamento como vem da fonte do STF, em frase curta."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Chave do andamento na fonte, única na tabela; impede gravar o mesmo evento duas vezes."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que o evento foi gravado pela primeira vez."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última gravação do evento, quando o andamento é corrigido na fonte."

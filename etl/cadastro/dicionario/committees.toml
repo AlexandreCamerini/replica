@@ -1,0 +1,45 @@
+tabela = "committees"
+objeto = "tabela"
+descricao = "Comissão de uma casa legislativa, carregada a partir da fonte oficial da casa (Câmara, Senado ou assembleia)."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da comissão, gerada pelo banco."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa à qual a comissão pertence; apagada junto com a casa."
+
+[[coluna]]
+nome = "acronym"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "Sigla da comissão como a fonte publica; nulo quando a fonte não traz. Atualizada a cada carga."
+
+[[coluna]]
+nome = "name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome oficial da comissão como a fonte publica; atualizado a cada carga."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Chave da comissão na fonte, única por casa; com body_id é a chave de upsert do ETL."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco."

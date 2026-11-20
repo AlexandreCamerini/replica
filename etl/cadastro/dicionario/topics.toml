@@ -1,0 +1,45 @@
+tabela = "topics"
+objeto = "tabela"
+descricao = "Tema fixo do produto que agrupa temas oficiais da Câmara; cada tema oficial cai em exatamente um tema do produto. Curadoria própria, regra v1 em jobs/seed.py."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Identificador interno do tema (uuid)."
+
+[[coluna]]
+nome = "slug"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Identificador estável do tema, usado em person_period_stats.top_topics e em topic_slugs de pauta."
+
+[[coluna]]
+nome = "name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome do tema exibido ao público, como Saúde ou Segurança pública."
+
+[[coluna]]
+nome = "keywords"
+tipo_negocio = "estrutura"
+nulavel = false
+regra = "Temas oficiais da Câmara (proposicoesTemas) que caem neste tema, em texto exato; é a lista que o ETL de proposições casa."
+
+[[coluna]]
+nome = "rule_version"
+tipo_negocio = "ordem"
+nulavel = false
+regra = "Versão da regra de casamento (1 na v1); mudar a regra sobe o número e reprocessa proposal_topics."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi gravada pela primeira vez no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco; atualizado por trigger a cada UPDATE."

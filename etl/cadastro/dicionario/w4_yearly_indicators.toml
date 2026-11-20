@@ -1,0 +1,53 @@
+tabela = "w4_yearly_indicators"
+objeto = "tabela"
+descricao = "Indicador econômico nacional por ano (PIB, IPCA, Selic e desemprego) com a série oficial usada, para a página de governos; um valor por indicador e ano."
+
+[[coluna]]
+nome = "indicator"
+tipo_negocio = "categoria"
+dominio = ["desemprego_media", "ipca_acumulado", "pib_variacao", "selic_meta_fim_ano"]
+nulavel = false
+regra = "Série publicada: desemprego médio anual, IPCA acumulado em 12 meses, variação do PIB em volume ou Selic meta em 31/12 (regra em governos_indicadores.py)."
+
+[[coluna]]
+nome = "year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano de referência do valor; o ano em andamento não entra na carga."
+
+[[coluna]]
+nome = "value"
+tipo_negocio = "percentual"
+unidade = "percentual_0_100"
+nulavel = false
+regra = "Valor em por cento (3,0 = 3%); a Selic é % ao ano. Valor ausente na fonte não é gravado, nunca zero."
+
+[[coluna]]
+nome = "unit"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Unidade como a fonte rotula: % para as três séries do IBGE e % a.a. para a Selic (value já está em por cento)."
+
+[[coluna]]
+nome = "source_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Fonte oficial da série (sources): IBGE SIDRA para PIB, IPCA e desemprego; Banco Central SGS para a Selic."
+
+[[coluna]]
+nome = "series_ref"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Tabela e variável SIDRA ou série SGS usadas, para auditoria (ex.: SIDRA 6784 v9810; SGS 432)."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi inserida no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha pela carga."

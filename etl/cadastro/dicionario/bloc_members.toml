@@ -1,0 +1,27 @@
+tabela = "bloc_members"
+objeto = "tabela"
+descricao = "Partido que integra um bloco parlamentar usado como ator de orientação de votação; a carga atual não grava esta tabela (sem gravador no ETL)."
+
+[[coluna]]
+nome = "actor_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Ator de orientação (orientation_actors) do tipo bloco, que a Câmara publica em votações. Sem gravador no ETL atual: a composição não é carregada."
+
+[[coluna]]
+nome = "party_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Partido (parties) que integra o bloco indicado por actor_id."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi inserida no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."

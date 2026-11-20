@@ -1,0 +1,40 @@
+tabela = "attendance"
+objeto = "tabela"
+descricao = "Presença de cada parlamentar em cada sessão, vinda da Câmara e do Senado; uma linha por par sessão e pessoa."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave sequencial gerada pelo banco (identity); não existe na fonte."
+
+[[coluna]]
+nome = "session_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Sessão de sessions a que a presença se refere; apagada em cascata quando a sessão sai."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Parlamentar de people; o par (session_id, person_id) é único."
+
+[[coluna]]
+nome = "status"
+tipo_negocio = "categoria"
+dominio = ["ausencia_justificada", "ausente", "fora_do_exercicio", "presente"]
+nulavel = false
+regra = "Situação na sessão segundo a fonte: presente, ausente, ausência justificada ou fora do exercício do mandato."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que o ETL gravou a linha pela primeira vez."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última gravação pelo ETL, por exemplo quando a carga corrige o status."

@@ -1,0 +1,149 @@
+tabela = "person_period_stats"
+objeto = "tabela"
+descricao = "Totais pré-agregados por pessoa e período (carreira ou ano), calculados pelo derive.stats; alimentam o crachá, o resumo do ano e o comparador."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Pessoa a que a estatística se refere (people). Apagada junto com a pessoa (cascata)."
+
+[[coluna]]
+nome = "period"
+tipo_negocio = "categoria"
+nulavel = false
+regra = "Período: career (tudo desde o primeiro mandato) ou o ano AAAA. Compõe a chave com person_id; o ano sem carga fica nulo, nunca zero."
+
+[[coluna]]
+nome = "presence_present"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = true
+regra = "Sessões deliberativas do Plenário em que a pessoa esteve presente, pela lista oficial da Câmara. Nulo quando a casa não publica (Senado)."
+
+[[coluna]]
+nome = "presence_total"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = true
+regra = "Sessões deliberativas em que a pessoa deveria estar (presente, ausente ou ausência justificada), pela lista da Câmara. Nulo quando a casa não publica."
+
+[[coluna]]
+nome = "proposals_principal"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = true
+regra = "Proposições em que a pessoa é autora principal no ano da proposição (proposal_authors, papel principal). Nulo sem carga da casa."
+
+[[coluna]]
+nome = "proposals_cosigned"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = true
+regra = "Proposições em que a pessoa é coautora (papel diferente de principal) no ano da proposição. Nulo sem carga da casa."
+
+[[coluna]]
+nome = "proposals_law_eligible"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = true
+regra = "Proposições da pessoa marcadas com can_become_law (podem virar lei), no ano da proposição. Nulo sem carga da casa."
+
+[[coluna]]
+nome = "laws_from_proposals"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = true
+regra = "Proposições da pessoa que viraram lei (became_law_id preenchido), no ano da proposição. Nulo sem carga da casa."
+
+[[coluna]]
+nome = "votes_registered"
+tipo_negocio = "contagem"
+unidade = "votos"
+nulavel = true
+regra = "Votos da pessoa no período, exceto nao_votou. Inclui abstenção, obstrução e art17. Nulo sem carga de votações da casa."
+
+[[coluna]]
+nome = "party_aligned"
+tipo_negocio = "contagem"
+unidade = "votos"
+nulavel = true
+regra = "Votos sim ou não iguais à orientação do partido na data do voto, em votações com orientação sim ou não (fidelidade partidária)."
+
+[[coluna]]
+nome = "party_alignment_total"
+tipo_negocio = "contagem"
+unidade = "votos"
+nulavel = true
+regra = "Votos sim ou não da pessoa em votações em que o partido tinha orientação sim ou não. É o denominador de party_aligned."
+
+[[coluna]]
+nome = "speeches"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = true
+regra = "Discursos registrados da pessoa no período (tabela speeches). O total de carreira soma todos os anos."
+
+[[coluna]]
+nome = "committees"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = true
+regra = "Comissões distintas em que a pessoa é membro hoje (to_on nulo ou futuro). É o mesmo número em todas as linhas da pessoa, não um valor por ano."
+
+[[coluna]]
+nome = "expenses_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Soma da cota parlamentar (tabela expenses) no período, em centavos. Nulo quando a casa não tem despesas carregadas."
+
+[[coluna]]
+nome = "amendments_paid_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Emendas pagas à pessoa, em centavos. Nenhum job grava esta coluna hoje (derive.stats não a preenche), então fica nula."
+
+[[coluna]]
+nome = "salary_received_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Salário recebido pela pessoa no período, em centavos. Nenhum job grava esta coluna hoje (derive.stats não a preenche), então fica nula."
+
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Moeda ISO 4217 das colunas monetárias; BRL por padrão."
+
+[[coluna]]
+nome = "top_topics"
+tipo_negocio = "estrutura"
+nulavel = false
+regra = "Até três temas com mais proposições de autoria ou coautoria no período, em JSON: topic_slug e proposals. O comentário da migração prevê também speeches, que o código não grava."
+
+[[coluna]]
+nome = "missing_datasets"
+tipo_negocio = "estrutura"
+nulavel = false
+regra = "Lista de conjuntos de dados que a casa não publica ou que não foram carregados para a pessoa. Alimenta o aviso de dados faltantes no site."
+
+[[coluna]]
+nome = "computed_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que o derive.stats calculou a linha."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha; o upsert só grava quando algum valor muda."

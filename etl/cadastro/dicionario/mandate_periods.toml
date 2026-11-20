@@ -1,0 +1,58 @@
+tabela = "mandate_periods"
+objeto = "tabela"
+descricao = "Período de um mandato em que o titular está em exercício, licenciado, afastado ou suspenso, com datas; a carga atual não grava esta tabela (sem gravador no ETL)."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha (uuid gerado pelo banco)."
+
+[[coluna]]
+nome = "mandate_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Mandato (mandates) ao qual o período pertence."
+
+[[coluna]]
+nome = "status"
+tipo_negocio = "categoria"
+dominio = ["afastado", "em_exercicio", "licenciado", "suspenso"]
+nulavel = false
+regra = "Situação do titular no período. Sem gravador no ETL atual; a fonte que alimentaria esta tabela não está definida no código."
+
+[[coluna]]
+nome = "reason"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Motivo do afastamento como a fonte informa (ex.: licença para cargo no Executivo, saúde, decisão judicial); nulo quando não informado."
+
+[[coluna]]
+nome = "from_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data de início do período."
+
+[[coluna]]
+nome = "to_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data de fim do período; nula enquanto o período está em curso. Não pode sobrepor outro período do mesmo mandato (constraint)."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Chave da fonte que originou o período, para a carga não duplicar a mesma situação."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi inserida no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."

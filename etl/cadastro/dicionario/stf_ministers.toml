@@ -1,0 +1,43 @@
+tabela = "stf_ministers"
+objeto = "tabela"
+descricao = "Ministro do STF com datas de posse e de saída, mandato presidencial que o indicou e foto; base dos relatores de stf_cases."
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Identificador do ministro (uuid gerado pelo banco)."
+[[coluna]]
+nome = "name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome do ministro como publicado pelo STF; único junto com a data de posse."
+[[coluna]]
+nome = "appointed_by_term_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Mandato presidencial (government_terms) que indicou o ministro; nulo quando não mapeado."
+[[coluna]]
+nome = "took_office_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data de posse no cargo (data civil)."
+[[coluna]]
+nome = "left_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data de saída do cargo (aposentadoria ou outra); nula enquanto o ministro está em exercício."
+[[coluna]]
+nome = "photo_path"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Caminho da foto no armazenamento do site; nulo quando não há foto."
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da criação da linha no banco (timestamptz, UTC)."
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Data e hora da última alteração da linha (timestamptz, UTC)."

@@ -1,0 +1,88 @@
+tabela = "agenda_events"
+objeto = "tabela"
+descricao = "Evento da agenda do plenário (sessão ou pauta marcada) de Câmara, Senado ou sessão do Congresso, lido das fontes oficiais e ligado à sessão realizada quando o código bate."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha, gerada pelo banco (identidade sequencial)."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa que publica o evento (legislative_bodies.id), conforme a fonte indicada em house."
+
+[[coluna]]
+nome = "house"
+tipo_negocio = "categoria"
+dominio = ["camara", "congresso", "senado"]
+nulavel = false
+regra = "Origem do evento: Câmara (API de eventos, órgão 180), Senado (agenda de plenário) ou congresso (sessão do CN listada pelo Senado)."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Código do evento na fonte: id do evento na Câmara ou CodigoSessao no Senado. Par com house é único."
+
+[[coluna]]
+nome = "session_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Sessão realizada (sessions.id) ligada quando o código da fonte bate com sessions.source_key; nulo enquanto não houver sessão correspondente."
+
+[[coluna]]
+nome = "starts_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Início do evento, convertido para instante a partir do horário de Brasília publicado pela fonte."
+
+[[coluna]]
+nome = "kind"
+tipo_negocio = "categoria"
+nulavel = false
+regra = "Tipo do evento como a fonte escreve (ex.: Sessão Deliberativa Ordinária), sem normalização."
+
+[[coluna]]
+nome = "title"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Título do evento como publicado pela fonte; nulo quando a fonte não traz título."
+
+[[coluna]]
+nome = "status"
+tipo_negocio = "categoria"
+nulavel = false
+regra = "Situação como a fonte escreve (Convocada, Encerrada, Sessão não realizada...), sem normalização."
+
+[[coluna]]
+nome = "location"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Local do evento como publicado pela fonte (plenário, comissão ou sala); nulo quando a fonte não informa."
+
+[[coluna]]
+nome = "official_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Página oficial do evento na Câmara ou no Senado; nulo quando a fonte não publica página."
+
+[[coluna]]
+nome = "source_url"
+tipo_negocio = "url"
+nulavel = false
+regra = "Endereço do dado de origem consultado pelo ETL para gravar esta linha."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi criada no banco (default now())."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha, mantido pelo trigger set_updated_at."

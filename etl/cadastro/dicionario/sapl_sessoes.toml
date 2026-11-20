@@ -1,0 +1,63 @@
+tabela = "sapl_sessoes"
+objeto = "tabela"
+descricao = "Sessão legislativa espelhada do SAPL de uma casa municipal, com data, nome e situação de encerramento."
+
+[[coluna]]
+nome = "house_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa do SAPL (sapl_houses) à qual a sessão pertence."
+
+[[coluna]]
+nome = "sapl_id"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Id da sessão no SAPL; com house_id é a chave da linha."
+
+[[coluna]]
+nome = "starts_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data da sessão."
+
+[[coluna]]
+nome = "starts_time"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Horário de início como o SAPL envia, em texto; nulo quando a fonte não informa."
+
+[[coluna]]
+nome = "name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome da sessão como o SAPL escreve, por exemplo: 1ª Ordinária da 2ª Sessão Legislativa da 20ª Legislatura."
+
+[[coluna]]
+nome = "type_id"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Código do tipo da sessão no SAPL; nulo quando não informado."
+
+[[coluna]]
+nome = "finished"
+tipo_negocio = "indicador"
+nulavel = true
+regra = "Sessão encerrada segundo o SAPL; nulo quando a fonte não informa."
+
+[[coluna]]
+nome = "url"
+tipo_negocio = "url"
+nulavel = false
+regra = "Página da sessão no SAPL."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco."

@@ -1,0 +1,18 @@
+tabela = "person_current_party"
+objeto = "visao"
+descricao = "Partido de cada pessoa na data de hoje, lido de party_memberships pela vigência (from_on até to_on); base do hemiciclo, do S07 e do crachá."
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Pessoa com filiação vigente hoje (people)."
+[[coluna]]
+nome = "party_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Partido em que a pessoa está filiada hoje (parties)."
+[[coluna]]
+nome = "from_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data em que a filiação atual começou (party_memberships.from_on); data civil."

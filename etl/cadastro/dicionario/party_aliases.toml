@@ -1,0 +1,45 @@
+tabela = "party_aliases"
+objeto = "tabela"
+descricao = "Grafia que as fontes usam para um partido (ex.: PC do B, PCDOB, PR) e o partido canônico que ela designa; não funde partido sucessor, que fica em parties."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha (uuid gerado pelo banco)."
+
+[[coluna]]
+nome = "alias"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Grafia crua da sigla como a fonte escreve. Uma grafia não pode apontar para dois partidos na mesma data (constraint de sobreposição)."
+
+[[coluna]]
+nome = "party_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Partido canônico (parties) que a grafia designa."
+
+[[coluna]]
+nome = "valid_from"
+tipo_negocio = "data"
+nulavel = false
+regra = "Início da vigência da grafia. A carga atual grava sempre 1979-12-20 (VALID_FROM em parties.py), não a data da renomeação."
+
+[[coluna]]
+nome = "valid_to"
+tipo_negocio = "data"
+nulavel = true
+regra = "Fim da vigência da grafia; nulo quando ainda vigente. A carga atual não preenche (sempre nulo)."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi inserida no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."

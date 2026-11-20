@@ -1,0 +1,82 @@
+tabela = "expenses"
+objeto = "tabela"
+descricao = "Despesa de cota parlamentar ou verba de gabinete publicada pela Câmara, pelo Senado ou por assembleia; uma linha por documento de gasto, com estornos negativos."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave sequencial gerada pelo banco (identity); a chave de negócio é (body_id, source_key)."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Parlamentar que usou a cota, de people; toda despesa é atribuída a uma pessoa."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa da despesa, de legislative_bodies; a cota pertence ao órgão de origem."
+
+[[coluna]]
+nome = "occurred_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data da despesa como a fonte publica, em geral a emissão do documento fiscal (datEmissao na Câmara)."
+
+[[coluna]]
+nome = "category"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Rótulo da despesa como a fonte o descreve (subcota da Câmara, tipo do CEAPS), com inicial maiúscula; não é conjunto fechado."
+
+[[coluna]]
+nome = "supplier_name"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Nome do fornecedor como a fonte grava, razão social ou nome da pessoa (pode ser MEI com CPF no nome); nulo quando a fonte não informa."
+
+[[coluna]]
+nome = "supplier_doc"
+tipo_negocio = "documento"
+nulavel = true
+regra = "CNPJ ou CPF do fornecedor como a fonte publica; pode ser CPF de pessoa física e é legível pelo web_reader; o MCP (mcp/src/tools.ts) a lê e só aproveita CNPJ de 14 dígitos. Exposição em aberto: D338.F3b.d."
+
+[[coluna]]
+nome = "amount_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = false
+regra = "Valor da despesa em centavos de real; negativo quando é estorno ou glosa, como a fonte publica."
+
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Moeda da despesa (ISO 4217, char(3)); BRL em todas as cargas, pois as fontes publicam em real."
+
+[[coluna]]
+nome = "receipt_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link do documento fiscal ou comprovante na fonte; nulo quando a fonte não publica o arquivo."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Chave do registro na fonte (cota ano:id, ceaps:id), única por casa; impede carregar o mesmo gasto duas vezes."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que o ETL gravou o gasto pela primeira vez."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última gravação pelo ETL, quando a fonte corrige o valor ou o documento."

@@ -1,0 +1,76 @@
+tabela = "sapl_parlamentares"
+objeto = "tabela"
+descricao = "Vereador ou deputado estadual publicado no SAPL (Interlegis), por casa legislativa, com o resultado do casamento com a pessoa do TSE; não alimenta as tabelas do modelo comum."
+
+[[coluna]]
+nome = "house_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Casa legislativa do SAPL (sapl_houses) a que o parlamentar pertence."
+
+[[coluna]]
+nome = "sapl_id"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Id do parlamentar no próprio SAPL; é único por casa, junto com house_id."
+
+[[coluna]]
+nome = "nome_parlamentar"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome parlamentar como a casa publica no SAPL; é o primeiro critério do casamento com o TSE."
+
+[[coluna]]
+nome = "nome_completo"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Nome completo informado no SAPL; nulo quando a casa não publica."
+
+[[coluna]]
+nome = "sexo"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Primeira letra do campo sexo do SAPL (M ou F); nulo quando a casa não informa."
+
+[[coluna]]
+nome = "ativo"
+tipo_negocio = "indicador"
+nulavel = true
+regra = "Marca do SAPL que indica se o cadastro do parlamentar está ativo; nulo quando a casa não informa."
+
+[[coluna]]
+nome = "foto_url"
+tipo_negocio = "url"
+nulavel = true
+regra = "Link da foto no SAPL (campo fotografia), como a casa publica."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Pessoa do TSE vinculada a esta linha, só com casamento único (match_status casado); nula nos demais casos."
+
+[[coluna]]
+nome = "match_status"
+tipo_negocio = "categoria"
+dominio = ["ambiguo", "casado", "fora_da_legislatura", "nao_tentado", "sem_candidato"]
+nulavel = false
+regra = "Resultado do casamento com os eleitos do TSE na legislatura atual: casado só com um candidato único pelo nome; ambiguo com mais de um; sem_candidato com nenhum."
+
+[[coluna]]
+nome = "match_note"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Motivo do status de casamento, sempre preenchido pela carga."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi inserida no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha pela carga."

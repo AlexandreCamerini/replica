@@ -1,0 +1,34 @@
+tabela = "pocket_week_count"
+objeto = "visao"
+descricao = "Número de propostas distintas com item no plenário na semana corrente (segunda a domingo, horário de Brasília), com a indicação de leitura incompleta."
+
+[[coluna]]
+nome = "total"
+tipo_negocio = "contagem"
+unidade = "contagem"
+nulavel = true
+regra = "Propostas distintas com item de plenário na semana corrente, contadas uma vez por proposição mesmo em mais de uma pauta."
+
+[[coluna]]
+nome = "at_least"
+tipo_negocio = "indicador"
+nulavel = true
+regra = "Verdadeiro quando alguma leitura mais recente de Casa teve evento que falhou; o total sai como 'pelo menos N' (D5)."
+
+[[coluna]]
+nome = "read_at"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Leitura mais antiga entre as mais recentes de cada Casa; data até a qual o total é conhecido."
+
+[[coluna]]
+nome = "week_starts"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Início da semana corrente: segunda-feira às 00h no horário de Brasília, como instante."
+
+[[coluna]]
+nome = "week_ends"
+tipo_negocio = "instante"
+nulavel = true
+regra = "Fim da semana corrente, exclusivo: início da semana seguinte no horário de Brasília, como instante."

@@ -1,0 +1,40 @@
+tabela = "proposal_authors"
+objeto = "tabela"
+descricao = "Autoria de uma proposição por pessoa, com o papel na autoria e a ordem de assinatura; vem de Câmara, Senado e assembleias estaduais."
+
+[[coluna]]
+nome = "proposal_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Proposição (proposals) de que a pessoa é autora."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Autor, vinculado a people; com proposal_id forma a chave da linha."
+
+[[coluna]]
+nome = "role"
+tipo_negocio = "categoria"
+dominio = ["apoio", "coautoria", "principal"]
+nulavel = false
+regra = "Papel na autoria. Câmara: principal é o primeiro subscritor proponente, coautoria os demais proponentes, apoio os não proponentes. Senado: principal ou coautoria."
+
+[[coluna]]
+nome = "sign_order"
+tipo_negocio = "ordem"
+nulavel = true
+regra = "Posição de assinatura do autor (ordemAssinatura na Câmara; posição na lista nas assembleias). Nula na carga do Senado, que não traz a ordem."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi inserida no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha pela carga."

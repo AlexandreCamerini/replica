@@ -1,0 +1,77 @@
+tabela = "government_terms"
+objeto = "tabela"
+descricao = "Período de chefia do Executivo de uma pessoa (titular, interino ou em exercício) em uma esfera e um lugar. Nenhum job do ETL deste repositório grava esta tabela."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave do período, gerada pelo banco."
+
+[[coluna]]
+nome = "sphere"
+tipo_negocio = "categoria"
+dominio = ["estadual", "federal", "municipal"]
+nulavel = false
+regra = "Esfera do Executivo: federal, estadual ou municipal. Com lugar, pessoa, papel e início, forma a chave única."
+
+[[coluna]]
+nome = "place_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Lugar (places.id) do governo. Titulares não se sobrepõem no mesmo lugar e esfera, e os demais papéis também não (restrições de exclusão)."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Pessoa (people.id) que exerceu a chefia no período."
+
+[[coluna]]
+nome = "party_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Partido (parties.id) da pessoa no período; nulo quando não registrado."
+
+[[coluna]]
+nome = "role"
+tipo_negocio = "categoria"
+dominio = ["em_exercicio", "interino", "titular"]
+nulavel = false
+regra = "Papel: titular; interino (substitui o titular em período interrompido); em_exercicio (vice ou presidente da Câmara durante viagem do titular)."
+
+[[coluna]]
+nome = "started_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data de início do período no cargo, inclusiva."
+
+[[coluna]]
+nome = "ended_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data de fim do período, exclusiva (intervalo [início, fim)); nula quando o período segue em aberto."
+
+[[coluna]]
+nome = "interrupted"
+tipo_negocio = "indicador"
+nulavel = false
+regra = "Verdadeiro quando o período terminou antes do fim natural; o motivo fica em end_reason."
+
+[[coluna]]
+nome = "end_reason"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Motivo do término do período, em texto livre; nulo quando o período segue em aberto ou o motivo não foi registrado."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da primeira gravação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."

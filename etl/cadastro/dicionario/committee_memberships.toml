@@ -1,0 +1,51 @@
+tabela = "committee_memberships"
+objeto = "tabela"
+descricao = "Participação de uma pessoa em comissão permanente da Câmara ou do Senado, com papel e período; histórico com datas vindo das APIs de dados abertos de cada casa."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha (uuid gerado pelo banco)."
+
+[[coluna]]
+nome = "committee_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Comissão (committees) de que a pessoa participa, na casa indicada pelo órgão."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Parlamentar participante, vinculado a people."
+
+[[coluna]]
+nome = "role"
+tipo_negocio = "categoria"
+nulavel = false
+regra = "Papel na comissão como a fonte rotula (DescricaoParticipacao da Câmara e do Senado, ex.: titular, suplente, presidente); sem rótulo na fonte, grava Membro."
+
+[[coluna]]
+nome = "from_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data de início da participação, informada pela fonte (/deputados/{id}/orgaos ou /senador/{cod}/comissoes)."
+
+[[coluna]]
+nome = "to_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data de fim da participação, informada pela fonte; nula enquanto a participação está em curso."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi inserida no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha pela carga."

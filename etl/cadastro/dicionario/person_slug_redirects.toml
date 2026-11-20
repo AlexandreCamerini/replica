@@ -1,0 +1,33 @@
+tabela = "person_slug_redirects"
+objeto = "tabela"
+descricao = "Slug antigo de uma pessoa, que passa a redirecionar para a página do slug atual."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria do redirecionamento, gerada pelo banco."
+
+[[coluna]]
+nome = "old_slug"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Slug antigo da pessoa, único; ao ser acessado, redireciona para a pessoa atual."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Pessoa atual dona do slug antigo; apagada junto com a pessoa."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco."

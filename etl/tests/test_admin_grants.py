@@ -44,7 +44,7 @@ DOMINIO = {
     "col_etapas", "col_deltas", "col_publicacoes",  # 0160 (D338.3): o console de coleta lê os portões
 }
 # EXPECTATIVA exata: tabela -> privilégios do admin_central. Toda tabela de `public` fora desta lista não tem nenhum.
-CAD = {"cad_orgaos", "cad_fontes", "cad_conjuntos", "cad_fonte_estado", "cad_fonte_eventos"}  # 0165/0166 (D338.1): projeção do cadastro; a central só lê
+CAD = {"cad_orgaos", "cad_fontes", "cad_conjuntos", "cad_fonte_estado", "cad_fonte_eventos", "cad_colunas"}  # 0165/0166 (D338.1): projeção do cadastro; a central só lê
 SELECT_EM = ADM | DOMINIO | CAD  # tabelas com policy de leitura para o admin_central
 COLUNAS_SEM_SELECT = {("identity_match_queue", "raw")}  # 0156: `select` por coluna em identity_match_queue, sem `raw`
 SELECT_POR_COLUNA = {"identity_match_queue"}  # sem `select` de tabela inteira (has_table_privilege falso); o privilégio vive nas colunas

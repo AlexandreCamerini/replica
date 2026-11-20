@@ -1,0 +1,45 @@
+tabela = "party_memberships"
+objeto = "tabela"
+descricao = "Período de filiação de uma pessoa a um partido, em linha do tempo sem sobreposição; reconstruído a partir de fontes datadas."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da filiação, gerada pelo banco."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Pessoa filiada ao partido; só um partido por vez."
+
+[[coluna]]
+nome = "party_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Partido da filiação, conforme a tabela parties; partido com filiação não pode ser apagado."
+
+[[coluna]]
+nome = "from_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Início da filiação; a linha do tempo vem de observações datadas (Câmara, Senado, candidaturas TSE) reconstruídas no derive_stats."
+
+[[coluna]]
+nome = "to_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Fim da filiação, exclusivo no intervalo [from_on, to_on); nulo quando a filiação está vigente."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco."

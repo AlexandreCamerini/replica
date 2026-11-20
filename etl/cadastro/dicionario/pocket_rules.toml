@@ -1,0 +1,45 @@
+tabela = "pocket_rules"
+objeto = "tabela"
+descricao = "Regra 1 de 'No seu bolso', versionada: temas, termos e padrão de busca na ementa. Cada mudança é uma versão nova, nunca update."
+
+[[coluna]]
+nome = "version"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Número da versão da regra e chave própria da linha; a versão 1 foi publicada em 03/11/2026 e a 2 também."
+
+[[coluna]]
+nome = "topic_slugs"
+tipo_negocio = "estrutura"
+nulavel = false
+regra = "Slugs dos temas do produto (topics.slug) cujos temas oficiais da Câmara contam para a Regra 1."
+
+[[coluna]]
+nome = "terms"
+tipo_negocio = "estrutura"
+nulavel = false
+regra = "Termos exibidos ao público, com acento, que a Regra 1 reconhece na ementa."
+
+[[coluna]]
+nome = "term_pattern"
+tipo_negocio = "texto"
+nulavel = false
+regra = "Expressão regular aplicada à ementa sem acento e em minúsculas; espelha a lista de terms."
+
+[[coluna]]
+nome = "published_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data de publicação da versão da regra, exibida na página Como escolhemos."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi criada no banco (default now())."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha, mantido pelo trigger set_updated_at."

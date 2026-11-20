@@ -1,0 +1,145 @@
+tabela = "sanctions"
+objeto = "tabela"
+descricao = "Sanção de pessoa física por órgão de controle (TCU inabilitados; CGU CEIS e CNEP). Vínculo com pessoa só em casamento de alta confiança por nome civil e UF."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Sequencial da linha (identity)."
+
+[[coluna]]
+nome = "source"
+tipo_negocio = "categoria"
+dominio = ["cgu_ceis", "cgu_cnep", "tcu_inabilitados"]
+nulavel = false
+regra = "Cadastro de origem: tcu_inabilitados (TCU), cgu_ceis ou cgu_cnep (CGU, Portal da Transparência)."
+
+[[coluna]]
+nome = "source_key"
+tipo_negocio = "identificador_externo"
+nulavel = false
+regra = "Chave da fonte: no TCU, processo|deliberação|nome (a fonte não tem id próprio); na CGU, id da sanção na API."
+
+[[coluna]]
+nome = "name"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Nome do sancionado como a fonte escreve. CPF, CNPJ e NIS da fonte nunca são gravados (D131)."
+
+[[coluna]]
+nome = "uf"
+tipo_negocio = "codigo"
+nulavel = true
+regra = "UF da sanção como a fonte publica; na CGU é a UF do órgão sancionador, não a da pessoa (ver body_sphere)."
+
+[[coluna]]
+nome = "municipality"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Município da sanção, como a fonte publica; nulo quando não traz."
+
+[[coluna]]
+nome = "process"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Número do processo na fonte (TCU); nulo quando não há."
+
+[[coluna]]
+nome = "decision"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Número da deliberação ou acórdão que aplicou a sanção; nulo quando não há."
+
+[[coluna]]
+nome = "decided_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data do acórdão ou da decisão que aplicou a sanção; nulo quando a fonte não traz."
+
+[[coluna]]
+nome = "final_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Data do trânsito em julgado, que marca o início da inabilitação; nulo quando não há."
+
+[[coluna]]
+nome = "ends_on"
+tipo_negocio = "data"
+nulavel = true
+regra = "Fim da inabilitação ou da sanção; nulo quando a fonte não informa."
+
+[[coluna]]
+nome = "source_url"
+tipo_negocio = "url"
+nulavel = false
+regra = "Endereço da página oficial da sanção, para conferência."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Pessoa em people, só com casamento de alta confiança por nome civil completo e UF (D132); nulo sem vínculo."
+
+[[coluna]]
+nome = "match_method"
+tipo_negocio = "categoria"
+dominio = ["nome_civil_uf"]
+nulavel = true
+regra = "Método do casamento com a pessoa; hoje só nome civil e UF (nome_civil_uf)."
+
+[[coluna]]
+nome = "match_confidence"
+tipo_negocio = "percentual"
+unidade = "fracao_0_1"
+nulavel = true
+regra = "Confiança do casamento com a pessoa, de 0 a 1 (check constraint); nulo sem vínculo."
+
+[[coluna]]
+nome = "match_note"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Motivo do casamento ou da falta de vínculo, em texto curto."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi gravada pela primeira vez no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco; atualizado por trigger a cada UPDATE."
+
+[[coluna]]
+nome = "sanction_kind"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Tipo da sanção na CGU (tipoSancao.descricaoResumida), como a API publica; nulo no TCU."
+
+[[coluna]]
+nome = "body"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Órgão sancionador, como a API da CGU publica (orgaoSancionador.nome); nulo no TCU."
+
+[[coluna]]
+nome = "body_sphere"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Esfera do órgão sancionador (Federal, Estadual ou Municipal). Só órgão estadual ou municipal casa por UF."
+
+[[coluna]]
+nome = "fine_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = true
+regra = "Valor da multa em centavos (valorMulta); vem só do CNEP, nulo nos demais cadastros."
+
+[[coluna]]
+nome = "ingest_run_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Run do coletor (ingest_runs) que gravou a linha por último (D338.4). Nulo até o job passar a preencher (F1)."

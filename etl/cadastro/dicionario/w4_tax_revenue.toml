@@ -1,0 +1,40 @@
+tabela = "w4_tax_revenue"
+objeto = "tabela"
+descricao = "Arrecadação federal mensal por UF e tributo, da Receita Federal, em centavos de real nominais (sem correção); alimenta a página /impostos."
+
+[[coluna]]
+nome = "year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano de referência; o ETL grava a partir de 2013, porque antes a fonte não traz a Receita Previdenciária de forma comparável."
+
+[[coluna]]
+nome = "month"
+tipo_negocio = "ordem"
+nulavel = false
+regra = "Mês de referência, de 1 a 12 (check da 0040)."
+
+[[coluna]]
+nome = "uf"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Sigla da UF; a Receita publica uma linha por UF e mês, e a tabela não guarda o total nacional."
+
+[[coluna]]
+nome = "tax"
+tipo_negocio = "categoria"
+nulavel = false
+regra = "Nome da coluna da Receita para o tributo, sem renomear (COFINS, PIS/PASEP, CSLL, Receita Previdenciária etc.)."
+
+[[coluna]]
+nome = "amount_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = false
+regra = "Arrecadação em centavos de real, valor nominal sem correção; célula vazia na fonte não é gravada, nunca vira zero."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última gravação pelo ETL da linha, no job de arrecadação federal (arrecadacao-estado.csv)."

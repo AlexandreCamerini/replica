@@ -1,0 +1,99 @@
+tabela = "agenda_items"
+objeto = "tabela"
+descricao = "Item de pauta de um evento da agenda (sessão ou reunião da Câmara ou do Senado), na ordem em que a fonte o publica."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria do item, gerada pelo banco (identidade)."
+
+[[coluna]]
+nome = "agenda_event_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Evento da agenda a que o item pertence; apagado junto com o evento."
+
+[[coluna]]
+nome = "position"
+tipo_negocio = "ordem"
+nulavel = false
+regra = "Posição do item dentro do evento, na ordem da pauta publicada pela fonte; única por evento."
+
+[[coluna]]
+nome = "proposal_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Proposição ligada ao item; preenchida só quando a matéria já existe em proposals, senão nulo."
+
+[[coluna]]
+nome = "proposal_type"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Tipo da proposição (PL, PEC, PLP, REQ etc.) lido da fonte; com número e ano identifica a matéria."
+
+[[coluna]]
+nome = "proposal_number"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Número da proposição na casa de origem, dentro do tipo e do ano."
+
+[[coluna]]
+nome = "proposal_year"
+tipo_negocio = "ano"
+nulavel = true
+regra = "Ano da proposição na casa de origem."
+
+[[coluna]]
+nome = "source_proposal_id"
+tipo_negocio = "identificador_externo"
+nulavel = true
+regra = "Código da matéria na fonte: id da proposição na Câmara ou CodigoMateria no Senado."
+
+[[coluna]]
+nome = "title"
+tipo_negocio = "nome"
+nulavel = false
+regra = "Identificação do item como a fonte escreve, por exemplo PL 3099/2019."
+
+[[coluna]]
+nome = "summary"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Ementa da matéria, como a fonte a publica."
+
+[[coluna]]
+nome = "topic"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Câmara: tópico da pauta. Senado: tipo de pauta (Ordem do Dia, Extrapauta). Como a fonte escreve."
+
+[[coluna]]
+nome = "regime"
+tipo_negocio = "categoria"
+nulavel = true
+regra = "Câmara: regime de tramitação. Senado: tipo de apreciação. Como a fonte escreve."
+
+[[coluna]]
+nome = "rapporteur"
+tipo_negocio = "nome"
+nulavel = true
+regra = "Relator ou relatora do item, conforme a pauta publicada pela fonte."
+
+[[coluna]]
+nome = "outcome_text"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Situação do item como a fonte escreve, sem normalizar."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha; atualizada por trigger a cada UPDATE."

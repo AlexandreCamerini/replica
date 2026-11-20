@@ -1,0 +1,64 @@
+tabela = "salaries"
+objeto = "tabela"
+descricao = "Subsídio pago e teto remuneratório por cargo, lugar e data de vigência, com a norma que o fixa como fonte; o site data a atualização pelo maior updated_at da tabela."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha (uuid gerado pelo banco)."
+
+[[coluna]]
+nome = "office_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Cargo (offices) a que o valor se aplica."
+
+[[coluna]]
+nome = "place_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Lugar do cargo (município ou UF); nulo quando o valor é nacional, como o subsídio federal."
+
+[[coluna]]
+nome = "valid_from"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data de início da vigência do valor."
+
+[[coluna]]
+nome = "amount_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = false
+regra = "Valor mensal em centavos de real: subsídio pago (is_ceiling falso) ou teto constitucional (verdadeiro), que deriva do subsídio federal."
+
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Código da moeda do valor. A carga grava sempre BRL."
+
+[[coluna]]
+nome = "is_ceiling"
+tipo_negocio = "indicador"
+nulavel = false
+regra = "Verdadeiro para o teto constitucional (CF art. 27 par. 2 e art. 29 VI); falso para o valor pago. Cada cargo tem um valor pago e um teto por data."
+
+[[coluna]]
+nome = "source_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Norma que fixa o valor (sources): DL 172/2022 para o subsídio federal, Constituição para os tetos, DL 276/2014 e DL 277/2014 para as datas anteriores."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi inserida no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha; a página mostra o máximo desta coluna como data de atualização."

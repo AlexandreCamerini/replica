@@ -1,0 +1,52 @@
+tabela = "asset_declarations"
+objeto = "tabela"
+descricao = "Total de bens declarados por uma candidatura no registro do TSE: uma declaração por candidatura, com o ano da eleição."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria da linha, gerada pelo banco (uuid)."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Pessoa do cadastro (people.id) dona dos bens declarados na candidatura."
+
+[[coluna]]
+nome = "candidacy_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Candidatura (candidacies.id) à qual a declaração pertence; única por candidatura, a partir do arquivo de bens do TSE."
+
+[[coluna]]
+nome = "year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano da eleição da declaração, conforme o arquivo de bens candidatos do TSE (bem_candidato)."
+
+[[coluna]]
+nome = "total_cents"
+tipo_negocio = "moeda"
+unidade = "centavos_brl"
+nulavel = false
+regra = "Soma dos bens declarados na candidatura, em centavos de real, como informado no registro do TSE."
+
+[[coluna]]
+nome = "currency"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Código da moeda (ISO 4217); BRL em todas as cargas, por padrão da tabela."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento em que a linha foi criada no banco (default now())."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha, mantido pelo trigger set_updated_at."

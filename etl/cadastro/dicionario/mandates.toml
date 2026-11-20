@@ -1,0 +1,107 @@
+tabela = "mandates"
+objeto = "tabela"
+descricao = "Mandato de uma pessoa em um cargo e lugar, com período, partido de início e situação atual (cópia do último período)."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave própria do mandato, gerada pelo banco."
+
+[[coluna]]
+nome = "person_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Pessoa que ocupa o mandato; a mesma pessoa não ocupa o mesmo cargo em períodos sobrepostos."
+
+[[coluna]]
+nome = "office_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Cargo ocupado, conforme a tabela offices."
+
+[[coluna]]
+nome = "place_id"
+tipo_negocio = "referencia"
+nulavel = false
+regra = "Lugar (município ou UF) onde o cargo é exercido, conforme a tabela places."
+
+[[coluna]]
+nome = "body_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Casa legislativa do mandato; nulo quando o cargo não é de uma casa (ex.: Executivo)."
+
+[[coluna]]
+nome = "party_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Partido no início do mandato; a filiação atual e as trocas ficam em party_memberships."
+
+[[coluna]]
+nome = "candidacy_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Candidatura TSE que originou o mandato; nulo quando não há correspondência ou a candidatura foi apagada."
+
+[[coluna]]
+nome = "role"
+tipo_negocio = "categoria"
+dominio = ["suplente_em_exercicio", "titular"]
+nulavel = false
+regra = "Titular eleito ou suplente em exercício; padrão titular, conforme o check da tabela."
+
+[[coluna]]
+nome = "status"
+tipo_negocio = "categoria"
+dominio = ["afastado", "cassado", "eleito_aguardando_posse", "em_exercicio", "encerrado", "licenciado", "renunciou"]
+nulavel = false
+regra = "Situação atual do mandato, cópia do último período em mandate_periods; o histórico completo fica lá."
+
+[[coluna]]
+nome = "started_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Início do mandato; com person_id, office_id e place_id forma a chave de upsert do ETL."
+
+[[coluna]]
+nome = "ends_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Fim previsto do mandato, sempre posterior ao início (restrição mandate_order)."
+
+[[coluna]]
+nome = "elected_by"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Forma de chegada ao cargo quando não é a eleição direta comum (ex.: sucessão, eleição indireta), em texto livre; nulo quando não se aplica."
+
+[[coluna]]
+nome = "status_source"
+tipo_negocio = "codigo"
+nulavel = false
+regra = "Fonte que informa a situação do mandato (ex.: tse, camara, cldf)."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento de criação da linha no banco."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Última alteração da linha no banco."
+
+[[coluna]]
+nome = "vacancy_note"
+tipo_negocio = "texto"
+nulavel = true
+regra = "Motivo da vaga, com fonte, exibido no lugar de quem exerce o cargo; preenchido pela lista curada EXECUTIVO_FORA_DO_TSE (derive_stats)."
+
+[[coluna]]
+nome = "ingest_run_id"
+tipo_negocio = "referencia"
+nulavel = true
+regra = "Run de ingestão que gravou a linha por último; nulo enquanto o job não passar a preencher."

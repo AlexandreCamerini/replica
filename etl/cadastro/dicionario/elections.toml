@@ -1,0 +1,47 @@
+tabela = "elections"
+objeto = "tabela"
+descricao = "Eleição das candidaturas do TSE (ano, turno, tipo e data da votação); uma linha por pleito e turno, carregada do cadastro de candidaturas."
+
+[[coluna]]
+nome = "id"
+tipo_negocio = "identificador"
+nulavel = false
+regra = "Chave da eleição, gerada pelo banco."
+
+[[coluna]]
+nome = "year"
+tipo_negocio = "ano"
+nulavel = false
+regra = "Ano do pleito, lido do cadastro de candidaturas do TSE (tse_candidatos.py)."
+
+[[coluna]]
+nome = "round"
+tipo_negocio = "categoria"
+dominio = ["1", "2"]
+nulavel = false
+regra = "Turno da votação: 1 ou 2, conforme o campo de turno do cadastro do TSE."
+
+[[coluna]]
+nome = "kind"
+tipo_negocio = "categoria"
+dominio = ["geral", "municipal", "suplementar"]
+nulavel = false
+regra = "Tipo do pleito (geral, municipal ou suplementar), conforme o cadastro do TSE."
+
+[[coluna]]
+nome = "held_on"
+tipo_negocio = "data"
+nulavel = false
+regra = "Data da votação do turno, conforme o cadastro do TSE; com ano, turno e tipo forma a chave única."
+
+[[coluna]]
+nome = "created_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da primeira gravação da linha."
+
+[[coluna]]
+nome = "updated_at"
+tipo_negocio = "instante"
+nulavel = false
+regra = "Momento da última alteração da linha."
