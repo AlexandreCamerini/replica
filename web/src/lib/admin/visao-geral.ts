@@ -1,10 +1,15 @@
 // Visão geral (spec §3.1): tipos e regras puras. Alertas, em andamento, blocos Coleta e Revisão. Sem React, sem Next, sem banco: importável pelos testes.
 // COLETA E REVISÃO NUNCA SÃO SOMADAS: nada aqui devolve um total que junte as duas.
 import { nomeDoColetor } from "./coletar-agora.ts";
+import { abaDoAlerta, hrefDaFicha } from "./fontes.ts";
 import { descreverRecorte, nomeDaClasse, statusDaRodada } from "./rotulos.ts";
 
 export type RodadaProblema = { id: string; coletor: string; modo: string; status: string; iniciada_em: string | null; finalizada_em: string | null };
 export type RodadaEmAndamento = { id: string; coletor: string; modo: string; status: string; iniciada_em: string | null; decorrido_s: number; mensagem: string | null; feitas: number | null; total: number | null };
+export type FonteAlerta = { slug: string; nome: string; estado: string; slaVencida: boolean; slaHoras: number | null; ultimaBoa: string | null };
+export type RunBloqueado = { id: string; dataset: string; iniciado_em: string | null; regra: string | null };
+export type PublicacaoRetida = { criado_em: string | null; invariantes: number; origem: string };
+export type ReferenciasVencidas = { total: number; maisAntiga: string | null };
 export type AcoesAtivas = { naFila: number; emExecucao: number };
 export type DadosVisao = {
   agora: string | null;
@@ -19,6 +24,14 @@ export type DadosVisao = {
   coletaAcoes: AcoesAtivas;
   /** ações de DECISÃO (adm_pedidos_decisao): bloco Revisão */
   revisaoAcoes: AcoesAtivas;
+  /** F5b: fontes degradadas, suspensas ou com SLA vencida agora (calculada na hora) */
+  fontesAlerta: FonteAlerta[];
+  /** F5b: runs bloqueados pelo portão (7 dias, ainda não liberados por um run posterior) */
+  runsBloqueados: RunBloqueado[];
+  /** F5b: publicação retida (invariante quebrada, sem publicação liberada depois), ou null */
+  publicacaoRetida: PublicacaoRetida | null;
+  /** F5b: referências (ref_*) vencidas com alerta aberto */
+  referenciasVencidas: ReferenciasVencidas;
 };
 
 const numero = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
@@ -58,6 +71,21 @@ export type EntradaAlertas = { dados: DadosVisao; processador: { parado: boolean
 export function alertasDaVisao({ dados, processador }: EntradaAlertas): Alerta[] {
   const out: Alerta[] = [];
   if (processador?.parado) out.push({ chave: "processador", tom: "erro", texto: `Processador parado${processador.motivoParado ? `: ${processador.motivoParado}` : ""}. As ações esperam na fila.`, href: "/admin/atividade?f_estado=na_fila", rotuloLink: "Ver a fila de ações" });
+  for (const f of dados.fontesAlerta) {
+    const href = hrefDaFicha(f.slug, abaDoAlerta(f.estado)) ?? "/admin/fontes";
+    const estado = f.estado === "degradada" ? "degradada" : f.estado === "suspensa" ? "suspensa" : null;
+    const texto = estado ? `Fonte ${f.nome} ${estado}${f.slaVencida ? " e com SLA vencida" : ""}.` : `Fonte ${f.nome} com SLA vencida${f.slaHoras ? ` (prazo de ${f.slaHoras} h)` : ""}.`;
+    out.push({ chave: `fonte-${f.slug}`, tom: f.estado === "degradada" ? "erro" : "alerta", texto, href, rotuloLink: f.estado === "degradada" ? "Ver a etapa e o motivo" : "Ver a fonte" });
+  }
+  for (const b of dados.runsBloqueados) {
+    out.push({ chave: `bloqueado-${b.id}`, tom: "erro", texto: `Execução ${b.dataset} bloqueada pelo portão${b.regra ? ` (regra ${b.regra})` : ""}. O dado anterior continua no ar.`, href: `/admin/execucoes/run/${b.id}`, rotuloLink: "Ver a regra, o medido e o esperado" });
+  }
+  if (dados.publicacaoRetida) {
+    out.push({ chave: "publicacao", tom: "erro", texto: `Publicação retida: ${plural(dados.publicacaoRetida.invariantes, "invariante quebrada", "invariantes quebradas")}. O cache só renova no prazo (até 1 h).`, href: "/admin/execucoes?visao=publicacoes", rotuloLink: "Ver as publicações" });
+  }
+  if (dados.referenciasVencidas.total > 0) {
+    out.push({ chave: "referencias", tom: "alerta", texto: `${plural(dados.referenciasVencidas.total, "referência vencida", "referências vencidas")}.`, href: "/admin/dicionario?aba=referencias", rotuloLink: "Ver as referências" });
+  }
   for (const r of dados.rodadasComProblema) {
     out.push({
       chave: `rodada-${r.id}`,

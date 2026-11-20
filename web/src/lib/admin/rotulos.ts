@@ -106,7 +106,7 @@ export const STATUS_RODADA: Readonly<Record<string, string>> = {
 };
 export const statusDaRodada = (s: string): string => STATUS_RODADA[s] ?? s.replaceAll("_", " ");
 
-export const TIPO_PEDIDO: Readonly<Record<string, string>> = { rodada: "Execução", recoleta: "Coletar agora", parecer: "Parecer automático (teste)", aprovar: "Decisão: aprovar", corrigir: "Decisão: corrigir", descartar: "Decisão: descartar", pedir_confirmacao: "Decisão: pedir confirmação" };
+export const TIPO_PEDIDO: Readonly<Record<string, string>> = { rodada: "Execução", recoleta: "Coletar agora", parecer: "Parecer automático (teste)", aprovar: "Decisão: aprovar", corrigir: "Decisão: corrigir", descartar: "Decisão: descartar", pedir_confirmacao: "Decisão: pedir confirmação", fonte_suspender: "Fonte: suspender", fonte_reativar: "Fonte: reativar", fonte_responsavel: "Fonte: responsável", fonte_sla: "Fonte: SLA", fonte_anotacao: "Fonte: anotação" };
 export const tipoDoPedido = (t: string): string => TIPO_PEDIDO[t] ?? semSublinhado(t);
 
 export const MODO_RODADA: Readonly<Record<string, string>> = { descobrir: "Descobrir fontes", recoletar: "Coletar fontes conhecidas", reprocessar: "Reprocessar sem rede" };

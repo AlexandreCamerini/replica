@@ -42,10 +42,30 @@ test.describe("visão geral", () => {
     await expect(revisao).toContainText(/vence(m)? em 24 h|Nenhuma vence em 24 h/);
   });
 
-  test("fontes degradadas, portões e referências vencidas: linha discreta 'disponível depois da próxima etapa do coletor', sem número inventado", async ({ page }) => {
+  test("alertas de fonte, portão, publicação e referência: sem a linha 'disponível depois'; cada alerta traz link para a causa", async ({ page }) => {
     await page.goto("/admin");
-    await expect(page.locator('[data-bloco="alertas"]')).toContainText("Fontes e portões: disponível depois da próxima etapa do coletor");
-    await expect(page.locator('[data-bloco="alertas"]')).not.toContainText(/\d+ fontes? degradadas?/);
+    const alertas = page.locator('[data-bloco="alertas"]');
+    await expect(alertas).not.toContainText("disponível depois da próxima etapa do coletor");
+    for (const a of await page.locator("[data-alerta^='fonte-'], [data-alerta^='bloqueado-'], [data-alerta='publicacao'], [data-alerta='referencias']").all()) {
+      await expect(a.getByRole("link")).toHaveAttribute("href", /^\/admin\/(fontes\/|execucoes|dicionario)/);
+    }
+  });
+
+  test("com 1 fonte degradada e 1 execução bloqueada: as duas acima da dobra em 1366×768, com link para a causa (spec 3.1)", async ({ page }) => {
+    // Pré-condição (o dono semeia com o role dono do banco): update cad_fonte_estado set estado = 'degradada' where fonte_slug = 'tse';
+    // e um run bloqueado: insert into ingest_runs (source_id, dataset, status, started_at, finished_at) select id, 'tse.candidatos.2024', 'bloqueado', now(), now() from sources where slug = 'tse';
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/admin");
+    const fonte = page.locator("[data-alerta^='fonte-']").first();
+    const bloqueada = page.locator("[data-alerta^='bloqueado-']").first();
+    test.skip((await fonte.count()) === 0 || (await bloqueada.count()) === 0, "banco sem fonte degradada ou sem run bloqueado: semeie conforme o comentário deste teste");
+    for (const bloco of [fonte, bloqueada]) {
+      const caixa = await bloco.boundingBox();
+      expect(caixa!.y + caixa!.height, "acima da dobra").toBeLessThan(768);
+      await expect(bloco.getByRole("link")).toBeVisible();
+    }
+    await expect(fonte.getByRole("link")).toHaveAttribute("href", /^\/admin\/fontes\/[a-z0-9-]+/);
+    await expect(bloqueada.getByRole("link")).toHaveAttribute("href", /^\/admin\/execucoes\/run\/[0-9a-f-]{36}$/);
   });
 
   test("com dado: um alerta e uma execução em andamento aparecem acima da dobra em 1366×768, cada um com link para a causa", async ({ page }) => {

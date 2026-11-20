@@ -87,7 +87,7 @@ async function criterio15(rotas, extras) {
   R.info(`rotas achadas em web/src/app/(admin): ${dentro.length} (${dentro.filter((r) => !r.api).length} páginas, ${dentro.filter((r) => r.api).length} de API); métodos exportados: ${dentro.filter((r) => r.api).map((r) => `${urlDe(r, {})} [${r.metodos.join(",")}]`).join(" ")}`);
   R.checa(rotas.filter((r) => r.foraDoGrupo).length === 0, "nenhuma rota /admin fora do grupo (admin)", rotas.filter((r) => r.foraDoGrupo).map((r) => r.arquivo).join(", "));
   R.checa(extras.length === 0, "o grupo (admin) não tem loading, template, default, error ou not-found (o 404 não pode sair depois de um stream iniciado; o not-found.admin.tsx é só o da raiz)", extras.join(", "));
-  const ex = { classe: "vinculo_sapl", chave: "1", rodada: UUID0, id: UUID0, uf: "35" };
+  const ex = { classe: "vinculo_sapl", chave: "1", rodada: UUID0, id: UUID0, uf: "35", slug: "camara" };
   const modos = [
     ["(a) sem ADMIN_CENTRAL", {}],
     ["(b) ADMIN_CENTRAL=1 e VERCEL=1", { ADMIN_CENTRAL: "1", VERCEL: "1" }],
@@ -133,7 +133,7 @@ async function criterio15(rotas, extras) {
 async function criterio15Host(rotas) {
   R.cabecalho("critério 15 (G1-4): central ligada, Host fora de localhost/127.0.0.1/[::1] responde 404 em páginas e GET de API");
   const dentro = rotas.filter((r) => !r.foraDoGrupo);
-  const ex = { classe: "vinculo_sapl", chave: "1", rodada: UUID0, id: UUID0, uf: "35" };
+  const ex = { classe: "vinculo_sapl", chave: "1", rodada: UUID0, id: UUID0, uf: "35", slug: "camara" };
   const srv = await C.subirNext(C.envCentral(C.BANCO_C7));
   try {
     for (const host of ["evil.example.com", "rebind.attacker.test:80", "localhost.evil.example.com", "127.0.0.1.evil.example.com"]) {
@@ -384,7 +384,7 @@ async function varreduraCompleta(base, rotas, ex, host, { exceto = [], excetoPos
 async function criterio15Producao(rotas) {
   R.cabecalho("critério 15 (modo produção, simulado): central fechada para quem não passa pela guarda, em toda rota e método");
   const dentro = rotas.filter((r) => !r.foraDoGrupo);
-  const ex = { classe: "vinculo_sapl", chave: "1", rodada: UUID0, id: UUID0, uf: "35" };
+  const ex = { classe: "vinculo_sapl", chave: "1", rodada: UUID0, id: UUID0, uf: "35", slug: "camara" };
   const env = await C.envProducao(C.BANCO_C7);
   R.info(`variáveis: ADMIN_CENTRAL=producao VERCEL_ENV=production AUTH_PROVIDER=pg SESSION_SECRET=(de prova) ADMIN_DATABASE_URL=...@127.0.0.1:54329/${C.BANCO_C7}?sslmode=require; sem RESEND_API_KEY e sem TURNSTILE_SECRET_KEY (nada sai da máquina)`);
   const srv = await C.subirNext(env);
@@ -1116,7 +1116,7 @@ async function completo() {
     R.cabecalho("controle positivo do critério 15 (central ligada: as mesmas rotas existem no build)");
     const ligada = await C.subirNext(C.envCentral(C.BANCO_C7));
     centralAtiva = ligada;
-    const ex = { classe: "vinculo_sapl", chave: casas.AM[0], rodada: rod.v2, id: rod.v2, uf: casas.AM[1] };
+    const ex = { classe: "vinculo_sapl", chave: casas.AM[0], rodada: rod.v2, id: rod.v2, uf: casas.AM[1], slug: "camara" };
     const a = await varrer(ligada.base, dentro.filter((r) => !r.soProducao), ex);
     const entrada404 = await Promise.all(dentro.filter((r) => r.soProducao).map(async (r) => [urlDe(r, ex), (await C.http(ligada.base, urlDe(r, ex))).status]));
     R.checa(entrada404.length === 6 && entrada404.every(([, st]) => st === 404), `as páginas e as quatro APIs de entrada (${entrada404.map(([u]) => u).join(", ")}) respondem 404 no modo local (só existem no modo produção)`, entrada404.join(" "));

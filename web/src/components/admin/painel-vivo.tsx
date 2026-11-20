@@ -62,6 +62,8 @@ type Props = {
   relatorio: RelatorioSerial | null;
   mapaPais?: MapaPaisVivo;
   mostrarPaineis: boolean;
+  /** a página já traz os botões de coletar de novo (detalhe da execução, F5b): não repetir os daqui */
+  semRepetir?: boolean;
   /** início: "N pendências abertas por classe" no topo da faixa de estado */
   mostrarPendencias?: boolean;
 };
@@ -71,7 +73,7 @@ const CLASSES_ORDEM = ["vinculo_sapl", "cobertura", "contato_mandato", "identida
 
 type FalhaViva = { falha: Falha; desde: string };
 
-export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaPais, mostrarPaineis, mostrarPendencias = false }: Props) {
+export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaPais, mostrarPaineis, semRepetir = false, mostrarPendencias = false }: Props) {
   const [estado, setEstado] = useState<EstadoApi | null>(inicial);
   const [relatorio, setRelatorio] = useState<RelatorioSerial | null>(relatorioInicial);
   const [statusRodada, setStatusRodada] = useState<string | null>(rodada?.status ?? null);
@@ -301,6 +303,7 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
                   <Selo>Concluída</Selo> <strong>Execução concluída.</strong> Leitura bem-sucedida não quer dizer campos confirmados: veja o painel da revisão.
                 </p>
               )}
+              {!semRepetir && (
               <div className="adm-acoes">
                 <BotaoPedido
                   rotulo="Coletar agora (mesmo escopo)"
@@ -315,6 +318,7 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
                   confirmacao={confirmacaoDeRepetir({ coletor: rodada.coletor, modo: rodada.modo, recorte: recorteDaRodada, soPendencias: true })}
                 />
               </div>
+              )}
               <details className="adm-ids">
                 <summary>Detalhe técnico da execução</summary>
                 <code>execução {abreviarId(rodada.id)}</code>

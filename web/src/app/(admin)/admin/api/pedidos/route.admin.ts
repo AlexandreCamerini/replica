@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { pedir, respostaDeErro } from "@/lib/admin/consultas";
+import { pedir, pedirFonte, respostaDeErro } from "@/lib/admin/consultas";
 import { exigirAdminApi, recusarOrigemExterna } from "@/lib/admin/guarda";
 import { ErroPedidoInvalido } from "@/lib/admin/sql";
 
-// POST { tipo: "rodada" | "recoleta" | "parecer", parametros }: grava um pedido na fila (`adm_pedidos`) e devolve { id, novo }. Não aplica nada e não chama modelo:
+// POST { tipo: "rodada" | "recoleta" | "parecer" | "fonte", parametros }: grava um pedido na fila (`adm_pedidos`) e devolve { id, novo }. Não aplica nada e não chama modelo:
 // o executor da CLI consome o pedido. Dois POST iguais enquanto o primeiro está na fila ou em execução devolvem o mesmo id (novo = false).
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,9 @@ export async function POST(req: Request) {
     if (corpo === null || typeof corpo !== "object" || Array.isArray(corpo)) throw new ErroPedidoInvalido("o corpo tem de ser um objeto");
     const { tipo, parametros, ...resto } = corpo as Record<string, unknown>;
     if (Object.keys(resto).length > 0) throw new ErroPedidoInvalido("campo não aceito no corpo");
-    return NextResponse.json(await pedir(tipo as string, parametros), { headers: { "Cache-Control": "no-store" } });
+    // "fonte" (D338.F5b) grava em `adm_pedidos_fonte`: suspender, reativar, responsável, SLA e anotação de uma fonte. Mesma porta, mesma guarda, mesmo ritmo (429).
+    const gravado = tipo === "fonte" ? await pedirFonte(parametros) : await pedir(tipo as string, parametros);
+    return NextResponse.json(gravado, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return respostaDeErro(e);
   }

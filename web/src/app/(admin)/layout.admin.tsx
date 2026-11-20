@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { exigirAdminOuEntrada } from "@/lib/admin/guarda";
 import "@/styles/admin.css";
+import "@/styles/admin-fontes.css";
+import "@/styles/admin-execucoes.css";
+import "@/styles/admin-dicionario.css";
 
 // Central de administração de coleta. Dois modos (AC-23): local (ADMIN_CENTRAL=1, fora da Vercel) e produção (ADMIN_CENTRAL=producao, só em admin.segueovoto.com.br).
 // Fechada, ou quem pede não é admin com MFA (produção) / ADMIN_LOCAL_EMAIL ativo em adm_admins (local): tudo daqui responde 404.

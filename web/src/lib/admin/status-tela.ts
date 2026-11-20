@@ -29,6 +29,7 @@ const MAPAS: Readonly<Record<TipoStatus, Readonly<Record<string, StatusInfo>>>> 
     ativa: { tom: "sucesso", texto: "Ativa" },
     degradada: { tom: "alerta", texto: "Degradada" },
     suspensa: { tom: "erro", texto: "Suspensa" },
+    aposentada: { tom: "neutro", texto: "Aposentada" },
   },
   // adm_pendencias / revisão
   revisao: {

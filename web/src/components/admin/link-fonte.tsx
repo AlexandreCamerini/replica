@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { hrefDaFonte } from "../../lib/admin/revisao-url.ts";
 
-// Fonte como link, em todos os pontos da central (D338 F5a): cada slug válido abre /admin/fontes?f_fonte=<slug>; slug inválido vira texto (nunca vira endereço).
+// Fonte como link, em todos os pontos da central (D338 F5a/F5b): cada slug válido abre a ficha /admin/fontes/<slug>; slug inválido vira texto (nunca vira endereço).
 export function LinkFonte({ slug, className = "adm-rev__mono" }: { slug: string; className?: string }) {
   const href = hrefDaFonte(slug);
   return href ? (

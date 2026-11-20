@@ -4,7 +4,7 @@ import { sqlAdmin } from "./db.ts";
 import { exigirAdmin } from "./guarda.ts";
 import { codificarCursor, decodificarCursor, TAMANHO_PAGINA, type FiltroAtividade, type LinhaAtividade } from "./atividade.ts";
 import { lerAndamento, type DadosVisao } from "./visao-geral.ts";
-import { SQL_ATIVIDADE, SQL_VISAO_ALERTAS, SQL_VISAO_COLETA_ACOES, SQL_VISAO_COLETA_POR_SITUACAO, SQL_VISAO_EM_ANDAMENTO, SQL_VISAO_REVISAO_ACOES, SQL_VISAO_REVISAO_POR_CLASSE, SQL_VISAO_RODADAS_COM_PROBLEMA } from "./sql-visao.ts";
+import { SQL_ATIVIDADE, SQL_VISAO_ALERTAS, SQL_VISAO_FONTES, SQL_VISAO_PUBLICACAO_RETIDA, SQL_VISAO_REFERENCIAS_VENCIDAS, SQL_VISAO_RUNS_BLOQUEADOS, SQL_VISAO_COLETA_ACOES, SQL_VISAO_COLETA_POR_SITUACAO, SQL_VISAO_EM_ANDAMENTO, SQL_VISAO_REVISAO_ACOES, SQL_VISAO_REVISAO_POR_CLASSE, SQL_VISAO_RODADAS_COM_PROBLEMA } from "./sql-visao.ts";
 
 // Consultas da Visão geral e da Atividade (F5a). Mesma regra de consultas.ts: toda função exportada começa por `exigirAdmin()`, usa o pool próprio (db.ts) e só LÊ.
 // Erro de banco vira `ErroLeituraBanco` (a mesma classe de consultas.ts: as páginas já a tratam como erro_leitura); a mensagem é fixa, sem detalhe técnico.
@@ -47,7 +47,16 @@ export async function dadosDaVisao(): Promise<DadosVisao> {
     };
     const coletaAcoes = await acoes(SQL_VISAO_COLETA_ACOES);
     const revisaoAcoes = await acoes(SQL_VISAO_REVISAO_ACOES);
+    // F5b: alertas de fonte, portão, publicação e referência. Se alguma dessas leituras falhar (migração ainda não aplicada), a Visão geral inteira vira parcial: nunca mostra "sem alerta" por engano.
+    const fontes = await q<{ fonte_slug: string; nome: string; estado: string; sla_vencida: boolean; ultima_boa: unknown; sla_horas: number | null }>(SQL_VISAO_FONTES);
+    const bloqueados = await q<{ id: string; dataset: string; started_at: unknown; regra: string | null }>(SQL_VISAO_RUNS_BLOQUEADOS);
+    const retida = (await q<{ criado_em: unknown; invariantes_quebradas: number; origem: string }>(SQL_VISAO_PUBLICACAO_RETIDA))[0];
+    const refs = (await q<{ total: number; mais_antiga: unknown }>(SQL_VISAO_REFERENCIAS_VENCIDAS))[0];
     return {
+      fontesAlerta: fontes.map((f) => ({ slug: f.fonte_slug, nome: f.nome, estado: f.estado, slaVencida: f.sla_vencida === true, slaHoras: f.sla_horas, ultimaBoa: iso(f.ultima_boa) })),
+      runsBloqueados: bloqueados.map((b) => ({ id: b.id, dataset: b.dataset, iniciado_em: iso(b.started_at), regra: b.regra })),
+      publicacaoRetida: retida ? { criado_em: iso(retida.criado_em), invariantes: retida.invariantes_quebradas, origem: retida.origem } : null,
+      referenciasVencidas: { total: refs?.total ?? 0, maisAntiga: iso(refs?.mais_antiga) },
       agora: iso(a.agora),
       acoesComFalha24h: a.acoes_com_falha_24h,
       pendenciasVencidas: a.pendencias_vencidas,

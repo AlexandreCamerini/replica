@@ -196,7 +196,10 @@ test("filtro de campo é por PREFIXO: sem valor pessoal na URL, no SQL nem na op
 
 test("fonte: só slug válido vira link; inválido vira texto", async () => {
   const { hrefDaFonte } = await import("../admin/revisao-url.ts");
-  assert.equal(hrefDaFonte("tse"), "/admin/fontes?f_fonte=tse");
+  assert.equal(hrefDaFonte("tse"), "/admin/fontes/tse"); // D338 F5b: a Revisão abre a ficha da fonte
+  assert.equal(hrefDaFonte("ibge-sidra"), "/admin/fontes/ibge-sidra");
+  assert.equal(hrefDaFonte("Tse"), null); // fora da regra do cadastro (minúsculas, números, hífen): texto, nunca um link que dê 404
+  assert.equal(hrefDaFonte("sapl.x"), null);
   assert.equal(hrefDaFonte("a b"), null);
   assert.equal(hrefDaFonte("<x>"), null);
   assert.equal(hrefDaFonte(undefined), null);
