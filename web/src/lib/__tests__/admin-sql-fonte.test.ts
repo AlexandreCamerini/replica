@@ -65,6 +65,8 @@ test("pedido de fonte: normaliza o valor como o Python (strip, vazio vira nulo, 
   recusa({ acao: "suspender", fonte_slug: "TSE" });
   recusa({ acao: "suspender", fonte_slug: "a b" });
   recusa({ acao: "suspender", fonte_slug: "" });
+  recusa({ acao: "responsavel", valor: "a\ud800b" }); // surrogate isolado: o Python também recusa (UnicodeEncodeError); sem isto vira 503 no banco
+  recusa({ acao: "suspender", justificativa: "x\udc00" });
   recusa({ acao: "suspender", por_nome: "Ana" }); // quem pede vem da sessão, nunca do corpo
   recusa({ acao: "suspender", por_email: "a@b.c" });
   assert.throws(() => validarPedidoFonte(null), ErroPedidoInvalido);

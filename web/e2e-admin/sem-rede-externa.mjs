@@ -72,6 +72,9 @@ function estatica() {
     // a própria origem da central e o alias que a guarda RECUSA (texto de comentário e de constante, nunca requisição)
     ...["src/lib/admin/guarda-regra.ts", "src/lib/admin/cabecalhos.ts", "src/middleware.admin.ts", "src/app/(admin)/layout.admin.tsx"].flatMap((arquivo) => ["admin.segueovoto.com.br", "segueovoto.com.br"].map((trecho) => ({ arquivo, regra: "host sem esquema (domínio com TLD) em texto de código", trecho }))),
     { arquivo: "src/lib/admin/guarda-regra.ts", regra: "host sem esquema (domínio com TLD) em texto de código", trecho: "vercel.app" },
+    // D338.F5b: dado gerado do dicionário (F3b): uma regra de coluna cita um endereço de exemplo como TEXTO (nunca lido como recurso; o teste admin-guarda-codigo exige que fique só em `"regra":`)
+    { arquivo: "src/lib/admin/dicionario-gerado.ts", regra: "URL absoluta (http, https, ws, wss)", trecho: "https://sapl.cidade.uf.leg.br" },
+    { arquivo: "src/lib/admin/dicionario-gerado.ts", regra: "host sem esquema (domínio com TLD) em texto de código", trecho: "sapl.cidade.uf.leg.br" },
   ];
   const nao = achados.filter((a) => !justificativas.some((j) => j.arquivo === a.arquivo && j.regra === a.regra && a.trecho.includes(j.trecho)));
   for (const a of achados) R.info(`achado${nao.includes(a) ? "" : " (justificado)"}: ${a.arquivo}:${a.linha} [${a.regra}] ${a.trecho}`);
@@ -150,6 +153,8 @@ const EXCECOES = [
   // dados do banco exibidos COMO TEXTO nas páginas (URL da casa SAPL e da evidência da proposta): o HTML as escreve em texto, sem href/src (conferido na seção de referências)
   [/^https:\/\/sapl\.al\.[a-z]{2}\.leg\.br(?:\/[^\s]*)?$/, /^HTML /, "URL de fonte (casa SAPL ou evidência da proposta) vinda do banco e escrita como texto na ficha/rodada; o HTML não a usa como href nem src e a página não a busca"],
 ];
+// D338.F5b: Fontes (URL padrão da fonte) e Dicionário (exemplo em regra de coluna e evidência das referências) escrevem URL como TEXTO copiável; refsDoHtml prova que nenhuma vira href, src ou action.
+EXCECOES.push([/^https?:\/\/[^\s]+$/, /^HTML \/admin\/(?:fontes|dicionario)/, "URL de fonte, de exemplo de regra ou de evidência de referência escrita como texto (IdCopiavel/código); o HTML não a usa como href nem src e a página não a busca"]);
 const justificativa = (u, onde = "") => EXCECOES.find(([re, reOnde]) => re.test(u) && reOnde.test(onde))?.[2] ?? null;
 
 // uso de host externo COMO RECURSO em JS: nenhuma exceção possível
@@ -183,6 +188,8 @@ function garantirBanco() {
   return {
     rodada: C.sql(C.BANCO_C7, "select id from adm_rodadas where status = 'concluida' order by iniciada_em desc, id limit 1"),
     casaComProposta: C.sql(C.BANCO_C7, "select registro_chave from adm_pendencias where classe = 'vinculo_sapl' order by criada_em, id limit 1"),
+    fonte: C.sql(C.BANCO_C7, "select slug from cad_fontes order by slug limit 1") || "camara",
+    run: C.sql(C.BANCO_C7, "select id from ingest_runs order by started_at desc limit 1"),
     casa: C.sql(C.BANCO_C7, "select h.id || ',' || p.ibge_code from sapl_houses h join places p on p.id = h.place_id where p.kind = 'uf' order by h.id limit 1").split(","),
   };
 }
@@ -225,7 +232,7 @@ async function dinamica(ctx, estaticosDoManifest) {
   R.cabecalho("2. central ligada: HTML de cada página e todo recurso que ele referencia");
   const srv = await C.subirNext(C.envCentral(C.BANCO_C7));
   try {
-    const paginas = paginasDaCentral().map((p) => p.replace("[classe]", "vinculo_sapl").replace("[chave]", ctx.casa[0]).replace("[id]", ctx.rodada).replace("[uf]", ctx.casa[1]))
+    const paginas = paginasDaCentral().filter((p) => ctx.run || !p.startsWith("/admin/execucoes/run/")).map((p) => p.replace("[slug]", ctx.fonte).replace("execucoes/run/[id]", `execucoes/run/${ctx.run}`).replace("[classe]", "vinculo_sapl").replace("[chave]", ctx.casa[0]).replace("[id]", ctx.rodada).replace("[uf]", ctx.casa[1]))
       // /admin/fila e /admin/ficha viraram redirecionamentos (D338/F5a): o destino é a Revisão.
       .map((p) => (p === "/admin/fila" ? "/admin/revisao" : p === "/admin/rodadas" ? "/admin/execucoes" : p.startsWith("/admin/ficha/") ? `/admin/revisao?classe=vinculo_sapl&registro=${ctx.casa[0]}` : p));
     const alvos = [...paginas, `/admin?visao=revisao&rodada=${ctx.rodada}`, `/admin/uf/${ctx.casa[1]}?visao=revisao`, `/admin/registros?uf=${ctx.casa[1]}`, `/admin/registros?uf=${ctx.casa[1]}&municipio=1190099`, ...(ctx.casaComProposta ? [`/admin/revisao?classe=vinculo_sapl&registro=${ctx.casaComProposta}`] : [])];

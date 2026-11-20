@@ -109,8 +109,8 @@ order by criado_em desc, id desc
 limit 1
 `;
 
-/** Referências (ref_*) vencidas: alertas abertos em adm_alertas_referencia (0172), que o check abre e fecha. Contagem e a mais antiga. */
-export const SQL_VISAO_REFERENCIAS_VENCIDAS = `select count(*)::int as total, min(valido_ate) as mais_antiga from adm_alertas_referencia where resolvido_em is null
+/** Referências (ref_*) vencidas AGORA, pela view cad_referencias (0190; mesma regra da aba Referências do Dicionário): não depende de o check do ETL ter aberto alerta. Contagem e a mais antiga. */
+export const SQL_VISAO_REFERENCIAS_VENCIDAS = `select count(*)::int as total, min(valido_ate) as mais_antiga from cad_referencias where vencida
 `;
 
 export const CONSULTAS_VISAO: Readonly<Record<string, string>> = {

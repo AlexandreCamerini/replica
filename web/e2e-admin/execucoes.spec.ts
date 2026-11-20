@@ -189,13 +189,13 @@ test.describe("execuções", () => {
       corpos.push(route.request().postDataJSON());
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "dddddddd-0000-4000-8000-000000000001", novo: true }) });
     });
-    await page.getByRole("button", { name: "Coletar de novo" }).click();
+    await page.getByRole("button", { name: "Coletar de novo", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: /Ação gravada na fila/ })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("group", { name: /Confirme/ })).toHaveCount(0);
     expect(corpos).toEqual([{ tipo: "rodada", parametros: { repetir: RODADA_LIGADA, so_pendencias: false } }]);
     await expect(page.getByRole("link", { name: "Ver na Atividade" })).toHaveAttribute("href", "/admin/atividade");
-    await page.getByRole("button", { name: "Só pendências" }).click();
+    await page.getByRole("button", { name: "Só pendências", exact: true }).click();
     await expect.poll(() => corpos.length).toBe(2);
     expect(corpos[1]).toEqual({ tipo: "rodada", parametros: { repetir: RODADA_LIGADA, so_pendencias: true } });
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -203,7 +203,7 @@ test.describe("execuções", () => {
 
   test("o detalhe de um run do ETL não tem Coletar de novo (não há execução pedida); só o link para a execução de origem, quando existe", async ({ page }) => {
     await abrirOuPular(page, `/admin/execucoes/run/${RUN_BLOQUEADO}`, "run semeado ausente: veja o INSERT no cabeçalho deste arquivo");
-    await expect(page.getByRole("button", { name: "Coletar de novo" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Coletar de novo", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Ver a execução pedida de origem" })).toHaveAttribute("href", `/admin/rodadas/${RODADA_LIGADA}`);
   });
 

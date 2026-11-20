@@ -767,7 +767,7 @@ function textoDaFonte(valor: unknown, nome: string, max: number): string | null 
   if (typeof valor !== "string") return invalido(`${nome}: esperado texto`);
   const v = pyStrip(valor);
   if (pontos(v) > max) invalido(`${nome}: ${pontos(v)} caracteres (máximo ${max})`);
-  if (v.includes("\u0000")) invalido(`${nome}: caractere inválido`);
+  if (v.includes("\u0000") || !v.isWellFormed()) invalido(`${nome}: caractere inválido`);
   return v === "" ? null : v;
 }
 
@@ -787,7 +787,7 @@ export function validarPedidoFonte(parametros: unknown): PedidoFonteValidado {
   const justificativa = typeof p.justificativa === "string" ? pyStrip(p.justificativa) : "";
   if (justificativa === "") invalido("a justificativa é obrigatória: todo pedido sobre uma fonte diz por quê");
   if (pontos(justificativa) > MAX_JUSTIFICATIVA_FONTE) invalido(`justificativa: no máximo ${MAX_JUSTIFICATIVA_FONTE} caracteres`);
-  if (justificativa.includes("\u0000")) invalido("justificativa: caractere inválido");
+  if (justificativa.includes("\u0000") || !justificativa.isWellFormed()) invalido("justificativa: caractere inválido");
   let valor: string | number | null;
   if (acao === "suspender" || acao === "reativar") {
     if (p.valor !== undefined && p.valor !== null) invalido(`${acao} não leva valor`);

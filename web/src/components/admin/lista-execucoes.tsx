@@ -7,6 +7,7 @@ import { LinkFonte } from "./link-fonte.tsx";
 import { Status, StatusDe } from "./status.tsx";
 import { TabelaConsole } from "./tabela-console.tsx";
 import { nomeDoColetor } from "../../lib/admin/coletar-agora.ts";
+import { estadoDaRodada } from "../../lib/admin/estado-tela.ts";
 import { PERIODOS } from "../../lib/admin/atividade.ts";
 import {
   duracaoDeMs,
@@ -100,7 +101,7 @@ export function ListaExecucoes({ dados, params }: { dados: DadosDaLista; params:
             estado={erro ? "erro_leitura" : "ok"}
             vazio={{ titulo: "Nenhuma execução ainda", texto: "Quando alguém pedir uma coleta, a execução aparece aqui. Peça a primeira com o botão Coletar agora, acima.", acao: { rotulo: "Ver a atividade recente", href: "/admin/atividade" } }}
             paginacao={{ cursorAnterior: null, cursorProxima: dados.pagina?.cursorProxima ?? null }}
-            estadoLinha={(l) => (l.n_bloqueados > 0 ? "execucao_bloqueada" : l.status === "falhou" ? "execucao_falhou" : undefined)}
+            estadoLinha={(l) => (l.n_bloqueados > 0 ? "execucao_bloqueada" : estadoDaRodada(l.status))}
             colunas={[
               {
                 id: "coletor",

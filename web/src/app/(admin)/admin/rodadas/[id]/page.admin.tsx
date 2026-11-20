@@ -55,7 +55,7 @@ export default async function PaginaRodada({ params, searchParams }: { params: P
       corpo = (
         <>
           {parcial && <p className="adm-marca">Os totais desta execução ainda não fecham (execução em andamento). Eles aparecem assim que fecharem.</p>}
-          <PainelVivo inicial={inicial} rodada={cabecalho} relatorio={relatorio} mostrarPaineis />
+          <PainelVivo inicial={inicial} rodada={cabecalho} relatorio={relatorio} mostrarPaineis semRepetir />
           <section className="adm-bloco" aria-labelledby="adm-ped-t">
             <h2 id="adm-ped-t">Ações ligadas a esta execução</h2>
             {r.pedidos.length === 0 && <p>Nenhuma ação ligada.</p>}

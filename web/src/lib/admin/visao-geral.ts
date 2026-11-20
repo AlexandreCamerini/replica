@@ -75,7 +75,7 @@ export function alertasDaVisao({ dados, processador }: EntradaAlertas): Alerta[]
     const href = hrefDaFicha(f.slug, abaDoAlerta(f.estado)) ?? "/admin/fontes";
     const estado = f.estado === "degradada" ? "degradada" : f.estado === "suspensa" ? "suspensa" : null;
     const texto = estado ? `Fonte ${f.nome} ${estado}${f.slaVencida ? " e com SLA vencida" : ""}.` : `Fonte ${f.nome} com SLA vencida${f.slaHoras ? ` (prazo de ${f.slaHoras} h)` : ""}.`;
-    out.push({ chave: `fonte-${f.slug}`, tom: f.estado === "degradada" ? "erro" : "alerta", texto, href, rotuloLink: f.estado === "suspensa" ? "Ver a fonte" : "Ver a etapa e o motivo" });
+    out.push({ chave: `fonte-${f.slug}`, tom: f.estado === "degradada" ? "erro" : "alerta", texto, href, rotuloLink: f.estado === "degradada" ? "Ver a etapa e o motivo" : "Ver a fonte" });
   }
   for (const b of dados.runsBloqueados) {
     out.push({ chave: `bloqueado-${b.id}`, tom: "erro", texto: `Execução ${b.dataset} bloqueada pelo portão${b.regra ? ` (regra ${b.regra})` : ""}. O dado anterior continua no ar.`, href: `/admin/execucoes/run/${b.id}`, rotuloLink: "Ver a regra, o medido e o esperado" });
