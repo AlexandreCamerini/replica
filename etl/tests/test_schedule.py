@@ -431,6 +431,9 @@ def test_exclude_pula_so_as_camaras_e_mantem_as_ales(monkeypatch):
             class _R:
                 def fetchone(s):
                     return None
+
+                def fetchall(s):
+                    return []  # cad_conjuntos (D338.6): sem conjuntos, nada é pulado
             return _R()
 
     monkeypatch.setattr(S, "last_stamp", lambda *a, **k: None)

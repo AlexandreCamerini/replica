@@ -524,10 +524,35 @@ def task_filter(env: dict[str, str] | None = None) -> tuple[frozenset[str] | Non
     return parse("ETL_TASKS_INCLUDE"), parse("ETL_TASKS_EXCLUDE") or frozenset()
 
 
+def estado_dos_conjuntos(conn: psycopg.Connection) -> list[tuple[str, str, bool]]:
+    """D338.6 (F4): [(parte literal do padrão do conjunto, fonte, inativa?)] de cad_conjuntos x cad_fonte_estado. Inativa = suspensa ou aposentada
+    (só por pessoa). Sem a 0165 aplicada (código novo contra banco antigo) devolve vazio: nada é pulado."""
+    try:
+        rows = conn.execute(
+            "select c.dataset, c.fonte_slug, coalesce(e.estado, 'ativa') as estado from cad_conjuntos c left join cad_fonte_estado e on e.fonte_slug = c.fonte_slug").fetchall()
+        return [(r["dataset"].split("{")[0], r["fonte_slug"], r["estado"] in ("suspensa", "aposentada")) for r in rows]
+    except psycopg.errors.UndefinedTable:
+        conn.rollback()
+        return []
+
+
+def fonte_inativa(task: Task, today: date, conjuntos: list[tuple[str, str, bool]]) -> str | None:
+    """A tarefa só é pulada se TODAS as suas famílias de dataset caem em conjuntos de fonte inativa (tarefa que serve a duas fontes, uma delas
+    suspensa, continua rodando). Devolve os slugs, ou None."""
+    fontes: set[str] = set()
+    for fam in task.families(today):
+        achados = [(f, off) for lit, f, off in conjuntos if lit and (fam.startswith(lit) or lit.startswith(fam))]
+        if not achados or not all(off for _, off in achados):
+            return None
+        fontes |= {f for f, _ in achados}
+    return ", ".join(sorted(fontes)) or None
+
+
 def plan(conn: psycopg.Connection, now: datetime, only: list[str] | None, force: bool, has_repairs: bool,
          include: frozenset[str] | None = None, exclude: frozenset[str] = frozenset()) -> tuple[list[tuple[Task, str]], list[dict]]:
     today = now.date()
     due, skipped = [], []
+    conjuntos = estado_dos_conjuntos(conn)
     for t in TASKS:
         if only and t.name not in only:
             continue
@@ -535,6 +560,10 @@ def plan(conn: psycopg.Connection, now: datetime, only: list[str] | None, force:
             continue  # chamada dedicada a outras tarefas (launchd do SAPL): nem aparece como "pula"
         if t.name in exclude:
             skipped.append({"task": t.name, "why": "fora desta chamada (ETL_TASKS_EXCLUDE): roda em outro lugar"})
+            continue
+        inativa = fonte_inativa(t, today, conjuntos)
+        if inativa:  # D338.6: suspensa/aposentada só por pessoa; a agenda respeita, mesmo com --force
+            skipped.append({"task": t.name, "why": f"fonte {inativa} suspensa ou aposentada (cad_fonte_estado); reative pelo console"})
             continue
         if t.needs_repairs and not has_repairs:
             skipped.append({"task": t.name, "why": "aguarda identity.repairs (a recarga do TSE depende dos reparos)"})
