@@ -34,8 +34,8 @@ export function ResultadoPedido({ r, acomp, refMensagem }: { r: RespostaPedido |
       <div role="status" data-estado={estado} className="adm-aviso" tabIndex={-1} ref={refMensagem}>
         <p>
           {r.novo
-            ? `Pedido gravado na fila (pedido ${abreviarId(r.id)}). Nada foi executado nem aplicado por esta tela: o executor consome o pedido.`
-            : `Já existe um pedido igual na fila (pedido ${abreviarId(r.id)}). Nenhum pedido novo foi criado.`}{" "}
+            ? `Ação gravada na fila (ação ${abreviarId(r.id)}). Nada foi executado nem aplicado por esta tela: o processador consome a ação.`
+            : `Já existe uma ação igual na fila (ação ${abreviarId(r.id)}). Nenhuma ação nova foi criada.`}{" "}
           {acomp && (
             <span className="adm-status" data-status-pedido={acomp.fase}>
               {acomp.texto}
@@ -43,7 +43,7 @@ export function ResultadoPedido({ r, acomp, refMensagem }: { r: RespostaPedido |
           )}
         </p>
         <details className="adm-ids">
-          <summary>Identificador completo do pedido</summary>
+          <summary>Identificador completo da ação</summary>
           <code>{r.id}</code>
         </details>
       </div>

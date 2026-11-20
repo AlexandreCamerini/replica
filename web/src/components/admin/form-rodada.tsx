@@ -61,7 +61,7 @@ export function FormRodada() {
   };
 
   return (
-    <form onSubmit={revisar} className="adm-form" aria-label="Abrir rodada">
+    <form onSubmit={revisar} className="adm-form" aria-label="Abrir execução">
       <div className="adm-campo">
         <label htmlFor={`${uid}-col`}>Coletor</label>
         <select id={`${uid}-col`} value={coletor} onChange={(e) => escolherColetor(e.target.value)} required disabled={parametros !== null}>
@@ -76,7 +76,7 @@ export function FormRodada() {
       {c && (
         <>
           <p className="adm-ajuda">
-            Fontes: {c.fontes.join(", ")}.{c.exige_chave ? " Exige chave de API no ambiente do executor." : ""}
+            Fontes: {c.fontes.join(", ")}.{c.exige_chave ? " Exige chave de API no ambiente do processador." : ""}
           </p>
           <div className="adm-campo">
             <label htmlFor={`${uid}-modo`}>Modo</label>
@@ -95,7 +95,7 @@ export function FormRodada() {
           </div>
           {aceita("uf") && (
             <fieldset className="adm-campo adm-ufs" disabled={parametros !== null}>
-              <legend>Estados do recorte (opcional)</legend>
+              <legend>Estados do escopo (opcional)</legend>
               <div className="adm-ufs__grade">
                 {UFS.map((u) => (
                   <label key={u.sigla} className="chip adm-ufs__item" data-on={ufs.includes(u.sigla) ? "true" : undefined}>
@@ -108,13 +108,13 @@ export function FormRodada() {
           )}
           {aceita("ano") && (
             <div className="adm-campo">
-              <label htmlFor={`${uid}-anos`}>Anos do recorte (opcional, ex.: 2024, 2025)</label>
+              <label htmlFor={`${uid}-anos`}>Anos do escopo (opcional, ex.: 2024, 2025)</label>
               <input id={`${uid}-anos`} type="text" inputMode="numeric" value={anos} onChange={(e) => setAnos(e.target.value)} autoComplete="off" disabled={parametros !== null} />
             </div>
           )}
           {aceita("casa") && (
             <div className="adm-campo">
-              <label htmlFor={`${uid}-casas`}>Casas legislativas do recorte (opcional)</label>
+              <label htmlFor={`${uid}-casas`}>Casas legislativas do escopo (opcional)</label>
               <input id={`${uid}-casas`} type="text" value={casas} onChange={(e) => setCasas(e.target.value)} autoComplete="off" disabled={parametros !== null} />
             </div>
           )}
@@ -137,14 +137,14 @@ export function FormRodada() {
               </select>
             </div>
           )}
-          {c.recortes.length === 0 && <p className="adm-ajuda">Este coletor não aceita recorte: ele lê tudo o que cobre.</p>}
+          {c.recortes.length === 0 && <p className="adm-ajuda">Este coletor não aceita escopo: ele lê tudo o que cobre.</p>}
         </>
       )}
       {parametros ? (
         <PainelConfirmacao conf={confirmacaoDeRodada(CATALOGO, parametros)} emVoo={emVoo} onConfirmar={enviar} onVoltar={() => setParametros(null)} />
       ) : (
         <button type="submit" className="adm-botao" disabled={emVoo}>
-          Revisar e abrir rodada
+          Revisar e abrir execução
         </button>
       )}
       {aviso && (

@@ -990,3 +990,17 @@ Decisões tomadas sem o dono, sob a autorização prévia da execução. Andamen
   - **D338.F2.c · Premissas assumidas (reversíveis, no TOML).** `nivel_confianca`: `sapl` e `sapl-ale` = oficial_secundaria, `curadoria` = curadoria, o resto oficial_primaria. `acesso` e `formato` por fonte vêm do que o código já faz. `cgu` e `transparencia` nascem na migração 0082 e o seed também as grava: origem `migracao` mais `seed_tambem = true` (o catálogo diz `migracao`). `sla_horas_efetivo` nasce nulo (= sem override; SLA vigente = `coalesce(efetivo, cad_fontes.sla_horas)`), para mudar o SLA no TOML chegar a quem lê. Campos de portão de `cad_conjuntos` (política de ausentes, denominador, faixa, tabela) ficam nulos até a F1/F4 classificarem.
   - **D338.F2.d · Garantias.** A projeção nunca apaga (órfãs só viram aviso), nunca sobrescreve estado operacional e é idempotente (arquivos e banco). Toda mudança de estado grava evento por gatilho; o log de eventos não aceita update, delete nem truncate. Fonte de origem job (alesp, alemg, sapl-ale) é conferida por teste contra os literais dos jobs.
   - **D338.F2.e · Testes de outras frentes tocados, com motivo.** `test_catalogo.py` e `test_catalogo_lote_a.py` leem o literal de SOURCES em `cadastro_gerado.py` (o seed agora o importa); `test_admin_grants.py` ganha o conjunto CAD (a central só lê); `test_admin_migracao.py` declara a coluna nova da 0167; `caracterizacao.py` trata `ingest_run_id` como referência a run (o retrato de `camara_equipe` não muda).
+
+- **D338.F5a · Console de coleta, casca (20/11/2026).** Frente F5a do ADR D338 entregue no branch `claude/d338-f5a-console-a9f46d`; evidências em `replica/prompts/evidencias/coletor-v2/f5a.md`.
+  - **Entregue:** navegação lateral, trilha e indicador do processador; vocabulário da seção 1 da spec; `TabelaConsole`; Visão geral (alertas, em andamento, Coleta e Revisão separados); Revisão dividida com diff, atalhos (J/K/A/C/D/P/Enter) e lote com fila de 20 por minuto no cliente; Atividade sem o limite de 20; diálogo único "Coletar agora"; Registros com trilha; migração aditiva 0175 (`uf`, `fonte_slug` em `adm_pendencias`). AC-19, ordem fixa da fila e `entrar/**` intactos.
+  - **Decisões conservadoras:**
+    - `/admin/fila` e `/admin/ficha/*` viram redirecionamento permanente (308) para `/admin/revisao`; `/admin/rodadas` para `/admin/execucoes`.
+    - Fontes, Execuções (etapas e portão) e Dicionário ficam com estado vazio honesto até a F5b.
+    - "Corrigir" não existe em lote. O filtro de campo da Revisão compara só o prefixo (antes de `:`), para não isolar uma pessoa.
+    - Lista de coletores que apagam ausentes (`COLETORES_QUE_APAGAM`) e nomes legíveis (`NOMES_COLETOR`) são provisórios até o cadastro da F2.
+    - Exceções de arquivo declaradas: `e2e-admin/sem-navegador.mjs`, `sem-rede-externa.mjs` e `apoio.ts` ajustados aos redirecionamentos e ao link de evidência externo (`rel="noopener noreferrer"`, só navegação).
+  - **Pendências para a integração:**
+    - O ETL ainda não preenche `uf` e `fonte_slug` nas pendências novas (fora da F5a). Ordem: migração 0175, depois deploy do web (a Revisão lê as duas colunas).
+    - Specs Playwright escritas e não executadas (sandbox). Várias pulam sem dado semeado.
+    - A barra de progresso das execuções depende de `feitas` e `total` em `andamento`.
+    - Visão geral: alertas de fonte degradada, execução bloqueada e referência vencida dependem de F1/F2/F3a.

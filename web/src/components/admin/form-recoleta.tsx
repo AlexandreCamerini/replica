@@ -29,7 +29,7 @@ export function FormRecoleta({ nivel, ibge, nome, contagens }: { nivel: "uf" | "
 
   const revisar = (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (classe === "") return setAviso("Escolha a classe de campo antes de recoletar.");
+    if (classe === "") return setAviso("Escolha o tipo de revisão antes de coletar agora.");
     setAviso(null);
     setConfirmando(true);
   };
@@ -43,11 +43,11 @@ export function FormRecoleta({ nivel, ibge, nome, contagens }: { nivel: "uf" | "
   };
 
   return (
-    <form onSubmit={revisar} className="adm-form" aria-label={`Recoletar fichas pendentes em ${nome}`}>
+    <form onSubmit={revisar} className="adm-form" aria-label={`Coletar agora: registros pendentes em ${nome}`}>
       <div className="adm-campo">
-        <label htmlFor={`${uid}-cl`}>Classe de campo</label>
+        <label htmlFor={`${uid}-cl`}>Tipo de revisão</label>
         <select id={`${uid}-cl`} value={classe} onChange={(e) => setClasse(e.target.value as "" | Classe)} disabled={confirmando}>
-          <option value="">Escolha a classe…</option>
+          <option value="">Escolha o tipo de revisão…</option>
           {CLASSES.map((c) => (
             <option key={c} value={c}>
               {nomeDaClasse(c)}
@@ -61,7 +61,7 @@ export function FormRecoleta({ nivel, ibge, nome, contagens }: { nivel: "uf" | "
         <PainelConfirmacao conf={confirmacaoDeRecoleta(entrada)} emVoo={emVoo} onConfirmar={enviar} onVoltar={() => setConfirmando(false)} />
       ) : (
         <button type="submit" className="adm-botao" disabled={emVoo}>
-          {classe === "" ? "Recoletar fichas pendentes" : `Revisar: ${botaoDaRecoleta(entrada)}`}
+          {classe === "" ? "Coletar agora: registros pendentes" : `Revisar: ${botaoDaRecoleta(entrada)}`}
         </button>
       )}
       {aviso && (

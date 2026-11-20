@@ -51,9 +51,9 @@ export function rotuloDaFaixa(f: Faixa): string {
   switch (f) {
     case 0: return formatarContagem(0);
     case 1: return formatarContagem(1);
-    case 2: return "2 a 4 fichas";
-    case 3: return "5 a 9 fichas";
-    case 4: return "10 ou mais fichas";
+    case 2: return "2 a 4 registros";
+    case 3: return "5 a 9 registros";
+    case 4: return "10 ou mais registros";
   }
 }
 
@@ -63,7 +63,7 @@ export const PADROES: readonly Padrao[] = ["cheio", "hachura", "pontilhado", "va
 
 /** Estados da visão Coleta: última tentativa das fontes vinculadas ao território. */
 export const ESTADOS_COLETA = ["lida", "falhou", "em_andamento", "sem_tentativa"] as const;
-/** Estados da visão Revisão: parecer vigente das fichas do território.
+/** Estados da visão Revisão: parecer vigente dos registros do território.
  *  reaberta = ficha decidida que voltou para a fila (destaque); pendente = aguarda parecer;
  *  decidida = parecer vigente registrado; sem_pendencia = nada a revisar. */
 export const ESTADOS_REVISAO = ["decidida", "reaberta", "pendente", "sem_pendencia"] as const;
@@ -112,8 +112,8 @@ export function legenda(visao: Visao, max: number): Legenda {
     titulo: visao === "coleta" ? "Coleta" : "Revisão",
     explicacao:
       visao === "coleta"
-        ? "Última tentativa das fontes vinculadas ao território, andamento da rodada em curso e motivo de cada falha."
-        : "Parecer vigente por ficha; pendências reabertas em destaque; histórico de decisões em Ver registros.",
+        ? "Última tentativa das fontes vinculadas ao território, andamento da execução em curso e motivo de cada falha."
+        : "Parecer vigente por registro; pendências reabertas em destaque; histórico de decisões em Ver registros.",
     faixas: FAIXAS.filter((f) => f <= ate).map((f) => ({ faixa: f, rotulo: rotuloDaFaixa(f) })),
     estados: estadosDaVisao(visao).map((estado) => {
       const e = entrada(visao, estado);

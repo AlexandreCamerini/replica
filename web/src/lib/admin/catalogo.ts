@@ -22,7 +22,7 @@ export const ROTULO_ESCOPO: Readonly<Record<string, string>> = { capitais: "Só 
 /** Nomes de recorte do catálogo que a tela sabe desenhar; outro nome aceito pelo coletor aparece como "recorte sem campo na tela" (a CLI atende). */
 export const RECORTES_NA_TELA = ["ano", "uf", "casa", "ibge", "escopo"] as const;
 
-export const TERRITORIO_DO_COLETOR: Readonly<Record<string, string>> = { pais: "país inteiro", uf: "por estado", municipio: "por município", nenhuma: "sem recorte territorial" };
+export const TERRITORIO_DO_COLETOR: Readonly<Record<string, string>> = { pais: "país inteiro", uf: "por estado", municipio: "por município", nenhuma: "sem escopo territorial" };
 
 export const coletorDoCatalogo = (cat: Catalogo, id: string): ColetorCatalogo | null => cat.coletores.find((c) => c.id === id) ?? null;
 
@@ -47,24 +47,24 @@ export function validarRodada(cat: Catalogo, e: EntradaRodada): ResultadoRodada 
   const aceitos = new Set(c.recortes);
   const anos = separar(e.anos);
   if (anos.length > 0) {
-    if (!aceitos.has("ano")) return { ok: false, erro: `${c.id} não aceita recorte por ano.` };
+    if (!aceitos.has("ano")) return { ok: false, erro: `${c.id} não aceita escopo por ano.` };
     const nums = anos.map(Number);
     if (nums.some((n) => !Number.isInteger(n) || n < 1900 || n > 2100)) return { ok: false, erro: "Ano tem 4 dígitos, entre 1900 e 2100, separados por vírgula." };
     recorte.anos = [...new Set(nums)].sort((a, b) => a - b);
   }
   if (e.ufs.length > 0) {
-    if (!aceitos.has("uf")) return { ok: false, erro: `${c.id} não aceita recorte por estado.` };
-    if (e.ufs.some((u) => !UFS.some((x) => x.sigla === u))) return { ok: false, erro: "Estado desconhecido no recorte." };
+    if (!aceitos.has("uf")) return { ok: false, erro: `${c.id} não aceita escopo por estado.` };
+    if (e.ufs.some((u) => !UFS.some((x) => x.sigla === u))) return { ok: false, erro: "Estado desconhecido no escopo." };
     recorte.ufs = [...e.ufs].sort();
   }
   const casas = separar(e.casas);
   if (casas.length > 0) {
-    if (!aceitos.has("casa")) return { ok: false, erro: `${c.id} não aceita recorte por casa.` };
+    if (!aceitos.has("casa")) return { ok: false, erro: `${c.id} não aceita escopo por casa.` };
     recorte.casas = [...new Set(casas)];
   }
   const ibges = separar(e.ibges);
   if (ibges.length > 0) {
-    if (!aceitos.has("ibge")) return { ok: false, erro: `${c.id} não aceita recorte por município.` };
+    if (!aceitos.has("ibge")) return { ok: false, erro: `${c.id} não aceita escopo por município.` };
     if (ibges.some((i) => !/^\d{7}$/.test(i))) return { ok: false, erro: "Código IBGE de município tem 7 dígitos." };
     recorte.ibges = [...new Set(ibges)];
   }

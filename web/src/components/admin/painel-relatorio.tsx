@@ -10,7 +10,7 @@ export function PainelRelatorio({ id, titulo, painel, parcial }: { id: string; t
   return (
     <section className="adm-painel" aria-labelledby={`${id}-t`} data-painel={id}>
       <h3 id={`${id}-t`}>{titulo}</h3>
-      {parcial && <p className="adm-marca">Números parciais: a rodada ainda não terminou.</p>}
+      {parcial && <p className="adm-marca">Números parciais: a execução ainda não terminou.</p>}
       {mensagem && <p className="adm-ajuda">{mensagem}</p>}
       <ul className="adm-totais">
         {linhas.map((l) => (

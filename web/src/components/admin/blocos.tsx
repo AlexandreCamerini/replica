@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { FALHA_BANCO, type Falha } from "../../lib/admin/falhas.ts";
-import { BotaoSair } from "./botao-sair.tsx";
 import { FormRodada } from "./form-rodada.tsx";
 
 /** Selo carimbado (design v1: palavra em mono maiúsculo, borda 1,5 px). A cor vem do `data-estado` do bloco em volta (admin.css); a palavra vai escrita, nunca só a cor. */
@@ -21,52 +20,25 @@ export function BlocoErro({ falha = FALHA_BANCO }: { falha?: Falha }) {
   );
 }
 
-/** Nenhuma rodada em `adm_rodadas`. Com `comFormulario` (início), traz o formulário de abrir rodada; em /admin/rodadas o formulário é permanente e fica fora deste bloco. */
+/** Nenhuma execução em `adm_rodadas`. Com `comFormulario` (início), traz o formulário de abrir rodada; em /admin/execucoes o formulário é permanente e fica fora deste bloco. */
 export function BlocoVazio({ comFormulario = true }: { comFormulario?: boolean }) {
   return (
     <section className="adm-bloco" data-estado="vazio" aria-labelledby="adm-vazio-t">
-      <h2 id="adm-vazio-t">Nenhuma rodada ainda</h2>
-      <p>Ainda não há rodada de coleta registrada. Abra a primeira {comFormulario ? "por aqui" : "no formulário abaixo"} ou pela linha de comando:</p>
+      <h2 id="adm-vazio-t">Nenhuma execução ainda</h2>
+      <p>Ainda não há execução de coleta registrada. Abra a primeira {comFormulario ? "por aqui" : "no formulário abaixo"} ou pela linha de comando:</p>
       <pre className="adm-codigo">civico-etl admin rodada abrir --coletor ID --executar</pre>
       {comFormulario && <FormRodada />}
     </section>
   );
 }
 
-/** Território (UF ou município) sem nenhuma ficha. */
+/** Território (UF ou município) sem nenhum registro. */
 export function BlocoTerritorioSemFicha({ nome }: { nome: string }) {
   return (
     <section className="adm-bloco" data-estado="territorio_sem_ficha" aria-labelledby="adm-sf-t">
       <h2 id="adm-sf-t">{nome}</h2>
-      <p>0 fichas neste território. Ele aparece vazio no mapa, sem preenchimento: só o 0 escrito.</p>
+      <p>0 registros neste território. Ele aparece vazio no mapa, sem preenchimento: só o 0 escrito.</p>
     </section>
-  );
-}
-
-const LINKS = [
-  ["/admin", "Início"],
-  ["/admin/fila", "Fila"],
-  ["/admin/rodadas", "Rodadas"],
-] as const;
-
-/** Navegação da central: links internos (relativos ao site) no formato `.chip` do design v1; a página atual leva aria-current. */
-export function Navegacao({ atual }: { atual: string }) {
-  return (
-    <header className="adm-topo">
-      <p className="adm-marca-central">Central de coleta</p>
-      <nav aria-label="Central de coleta">
-        <ul className="adm-nav">
-          {LINKS.map(([href, t]) => (
-            <li key={href}>
-              <Link href={href} className="chip" aria-current={atual === href ? "page" : undefined}>
-                {t}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      {process.env.ADMIN_CENTRAL === "producao" && <BotaoSair />}
-    </header>
   );
 }
 

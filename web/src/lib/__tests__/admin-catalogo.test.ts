@@ -26,7 +26,7 @@ test("catalogo.json: forma, ids únicos, modos e recortes dentro do vocabulário
     for (const m of c.modos) assert.ok(["descobrir", "recoletar", "reprocessar"].includes(m));
     for (const m of Object.keys(c.modos_recusados)) assert.ok(!c.modos.includes(m) && c.modos_recusados[m].length > 0, `${c.id}: ${m}`);
     assert.equal(c.modos.length + Object.keys(c.modos_recusados).length, 3, `${c.id}: os três modos são suportados ou têm motivo`);
-    for (const r of c.recortes) assert.ok((RECORTES_NA_TELA as readonly string[]).includes(r), `${c.id}: recorte "${r}" sem campo na tela`);
+    for (const r of c.recortes) assert.ok((RECORTES_NA_TELA as readonly string[]).includes(r), `${c.id}: escopo "${r}" sem campo na tela`);
   }
 });
 
@@ -70,7 +70,7 @@ test("recortesDoColetor separa o que a tela desenha do que fica de fora", () => 
   for (const c of cat.coletores) {
     const { naTela, foraDaTela } = recortesDoColetor(c);
     assert.deepEqual([...naTela, ...foraDaTela].sort(), [...c.recortes].sort());
-    assert.deepEqual(foraDaTela, [], `${c.id}: recorte sem campo na tela`);
+    assert.deepEqual(foraDaTela, [], `${c.id}: escopo sem campo na tela`);
   }
 });
 
@@ -78,9 +78,9 @@ test("confirmação de rodada: coletor, modo, recorte pelo nome, aviso de chave 
   const p = validarRodada(cat, { ...vazio, coletor: "sapl.assembleias", ufs: ["PB"] });
   assert.ok(p.ok);
   const c = confirmacaoDeRodada(cat, p.parametros);
-  assert.equal(c.botao, "Abrir rodada de sapl.assembleias");
-  assert.equal(c.itens.find((i) => i.rotulo === "Recorte")?.valor, "estado: Paraíba");
-  assert.equal(c.itens.find((i) => i.rotulo === "Modo")?.valor, "Recoletar fontes conhecidas");
+  assert.equal(c.botao, "Abrir execução de sapl.assembleias");
+  assert.equal(c.itens.find((i) => i.rotulo === "Escopo")?.valor, "estado: Paraíba");
+  assert.equal(c.itens.find((i) => i.rotulo === "Modo")?.valor, "Coletar fontes conhecidas");
   const comChave = cat.coletores.find((x) => x.exige_chave);
   assert.ok(comChave);
   assert.equal(confirmacaoDeRodada(cat, { coletor: comChave.id, modo: comChave.modos[0] }).avisos.length, 1);

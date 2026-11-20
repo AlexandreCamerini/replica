@@ -142,8 +142,8 @@ async function criterio15Host(rotas) {
       R.checa(ruins.length === 0, `Host: ${host}: ${a.length} GET (todas as páginas e todas as rotas de API) com status 404`, ruins.map((x) => `${x.u} -> ${x.status}`).join("; "));
     }
     const ok = await C.http(srv.base, "/admin/api/estado");
-    const okPag = await C.http(srv.base, "/admin/fila");
-    R.checa(ok.status === 200 && okPag.status === 200, "controle positivo: com o Host local (127.0.0.1) a API de estado e a página da fila respondem 200", `estado ${ok.status}, fila ${okPag.status}`);
+    const okPag = await C.http(srv.base, "/admin/revisao");
+    R.checa(ok.status === 200 && okPag.status === 200, "controle positivo: com o Host local (127.0.0.1) a API de estado e a página da revisão respondem 200", `estado ${ok.status}, revisão ${okPag.status}`);
     const lh = await crua(srv.base, "/admin/api/estado", { cabecalhos: { host: "localhost:3000" } });
     const v6 = await crua(srv.base, "/admin/api/estado", { cabecalhos: { host: "[::1]:3000" } });
     R.checa(lh === 200 && v6 === 200, "controle positivo: Host localhost:porta e [::1]:porta também respondem 200", `localhost ${lh}, [::1] ${v6}`);
@@ -271,7 +271,7 @@ async function criterio24(base, ufCodigo) {
     } else cont = contagensDoRsc(rsc);
     const texto = C.semComentarios(h).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     R.checa(Array.isArray(cont) && (p !== "/admin" || cont.length > 0), `24 ${rotulo}: as contagens por território chegam no payload da página (${cont?.length ?? "ausente"} territórios${p === "/admin" ? ", de porUf" : ", de contagens dos municípios"})`);
-    R.checa(/sem território no mapa: \d+/.test(texto) && (p === "/admin" ? /fichas no total/.test(texto) : /da UF, sem município: \d+/.test(texto) && /Neste estado: \d+/.test(texto)), `24 ${rotulo}: as contagens de fora do mapa estão escritas em texto no HTML (sem território no mapa${p === "/admin" ? ", fichas no total" : ", da UF sem município, neste estado"})`);
+    R.checa(/sem território no mapa: \d+/.test(texto) && (p === "/admin" ? /registros no total/.test(texto) : /da UF, sem município: \d+/.test(texto) && /Neste estado: \d+/.test(texto)), `24 ${rotulo}: as contagens de fora do mapa estão escritas em texto no HTML (sem território no mapa${p === "/admin" ? ", fichas no total" : ", da UF sem município, neste estado"})`);
     if (!Array.isArray(cont)) continue;
     const malhaUrl = p === "/admin" ? "/geo/br.json" : `/geo/uf/${ufCodigo}.json`;
     const malha = await C.http(base, malhaUrl);
@@ -279,7 +279,7 @@ async function criterio24(base, ufCodigo) {
     const semNome = itens.filter((i) => typeof i.name !== "string" || i.name.trim() === "");
     const porIbge = new Map(itens.map((i) => [i.ibge, i]));
     const semMalha = cont.filter(([ibge]) => !porIbge.has(ibge));
-    const nUf = (n) => (n === 1 ? "ficha" : "fichas");
+    const nUf = (n) => (n === 1 ? "registro" : "registros");
     R.checa(malha.status === 200 && itens.length > 0 && semNome.length === 0 && semMalha.length === 0 && !/circle/i.test(malha.texto),
       `24 ${rotulo}: a malha local ${malhaUrl} traz ${itens.length} territórios, todos com nome (sem <circle>); todo território com contagem tem forma e nome na malha`, `status ${malha.status}; sem nome ${semNome.length}; contagem sem forma ${semMalha.map((c) => c[0])}`);
     const ex = cont.slice(0, 4).map(([ibge, n]) => `"${porIbge.get(ibge)?.uf ? porIbge.get(ibge).uf + ": " : ""}${porIbge.get(ibge)?.name}: ${Array.isArray(n) ? n : n} ${nUf(n)}"`);
@@ -319,7 +319,7 @@ const semSeguranca = (h) => ["content-security-policy", "x-frame-options", "refe
 // (c) cabeçalhos: `fetch` com redirect "manual" e leitura dos headers (o equivalente a `curl -I`), em página, rota de API e no 404 da central; AUSENTES no site público.
 async function cabecalhosLocal(base) {
   R.cabecalho("cabeçalhos de segurança em resposta real (fetch, redirect manual): página, API, 404 da central; ausentes no site público");
-  for (const [rotulo, caminho, esperado] of [["página /admin/fila", "/admin/fila", 200], ["API /admin/api/estado", "/admin/api/estado", 200], ["404 da central (rota inexistente)", "/admin/nao-existe", 404]]) {
+  for (const [rotulo, caminho, esperado] of [["página /admin/revisao", "/admin/revisao", 200], ["API /admin/api/estado", "/admin/api/estado", 200], ["404 da central (rota inexistente)", "/admin/nao-existe", 404]]) {
     const r = await C.http(base, caminho);
     const pr = problemasDeSeguranca(r.cabecalhos, { turnstile: false });
     R.checa(r.status === esperado && pr.length === 0, `${rotulo}: ${r.status}, CSP com frame-ancestors 'none' (sem Turnstile no modo local), X-Frame-Options DENY, Referrer-Policy same-origin`, `status ${r.status}; ${pr.join("; ")}`);
@@ -915,7 +915,7 @@ async function completo() {
     await espera(R, base, "/admin/uf/35", ["territorio_sem_ficha"], "UF sem nenhuma ficha");
     await espera(R, base, "/admin/registros?uf=35", ["territorio_sem_ficha"], "registros de UF sem ficha");
     await espera(R, base, "/admin/registros?uf=35&municipio=3550308", ["territorio_sem_ficha"], "registros de município sem ficha");
-    for (const p of ["/admin/fila", "/admin/rodadas"]) {
+    for (const p of ["/admin/revisao", "/admin/execucoes"]) {
       const r = await C.http(base, p);
       R.checa(r.status === 200, `página ${p} com banco vazio responde 200`, `status ${r.status}`);
     }
@@ -944,8 +944,8 @@ async function completo() {
     await espera(R, base, `/admin?rodada=${rod.v2}`, ["rodada_concluida", "executor_ok", "carregando"], "rodada v2 concluída", { naoDeve: ["vazio", "erro_leitura"] });
     await espera(R, base, `/admin/uf/${casas.AM[1]}?rodada=${rod.v2}`, ["carregando"], "UF com fichas (não é território sem ficha)", { naoDeve: ["territorio_sem_ficha"] });
     await espera(R, base, "/admin/uf/35", ["territorio_sem_ficha"], "UF sem ficha continua vazia com banco populado");
-    await espera(R, base, `/admin/ficha/vinculo_sapl/${casas.RO[0]}`, ["ficha_sem_evidencia"], "ficha sem proposta (RO não mudou entre v1 e v2)");
-    await espera(R, base, `/admin/ficha/vinculo_sapl/${casas.AM[0]}`, [], "ficha com proposta (URL, trecho e hash): NÃO é ficha_sem_evidencia", { naoDeve: ["ficha_sem_evidencia"] });
+    await espera(R, base, `/admin/revisao?classe=vinculo_sapl&registro=${casas.RO[0]}`, ["ficha_sem_evidencia"], "ficha sem proposta (RO não mudou entre v1 e v2)");
+    await espera(R, base, `/admin/revisao?classe=vinculo_sapl&registro=${casas.AM[0]}`, [], "ficha com proposta (URL, trecho e hash): NÃO é ficha_sem_evidencia", { naoDeve: ["ficha_sem_evidencia"] });
     const fichaApi = await C.http(base, `/admin/api/ficha/vinculo_sapl/${casas.AM[0]}`);
     R.checa(fichaApi.status === 200 && fichaApi.json, "API da ficha de AM responde 200 com JSON", `status ${fichaApi.status}`);
 
@@ -1048,7 +1048,7 @@ async function completo() {
       } catch (e) { R.falha(`montar rodada interrompida: ${e.message.split("\n")[0]}`); }
     } else R.falha("abrir a rodada a interromper");
     if (montou) await espera(R, base, `/admin?rodada=${rInt}`, ["rodada_interrompida"], "rodada interrompida (pede Repetir)");
-    const lista = await get(base, "/admin/rodadas");
+    const lista = await get(base, "/admin/execucoes");
     R.checa(["rodada_concluida", "rodada_em_andamento", "rodada_interrompida"].every((e) => lista.estados.includes(e)), "lista de rodadas mostra os três estados de rodada em cada item", `achados: [${lista.estados.join(", ")}]`);
     // executor parado: pedido na fila há mais de 60 s
     const pp = await C.http(base, "/admin/api/pedidos", { metodo: "POST", corpo: { tipo: "parecer", parametros: { pendencia_id: PEND_PB ?? pendParecer } } });
@@ -1063,7 +1063,7 @@ async function completo() {
     }
     R.checa(pp.json?.novo === true && velho, `pedido de parecer na fila com mais de 60 s (retroagido no banco ${C.BANCO_C7}): ${pp.json?.id}`);
     const par = await espera(R, base, `/admin?rodada=${rod.v2}`, ["executor_parado"], "executor parado com pedido velho na fila", { naoDeve: ["executor_ok"] });
-    R.checa(/Executor parado/.test(par.texto) && /Tempo de espera/.test(C.semComentarios(par.texto)), "o bloco diz que o executor está parado e o tempo de espera");
+    R.checa(/Processador parado/.test(par.texto) && /Tempo de espera/.test(C.semComentarios(par.texto)), "o bloco diz que o processador está parado e o tempo de espera");
     const apiEstado = await C.http(base, "/admin/api/estado");
     R.checa(apiEstado.status === 200 && apiEstado.json?.executor?.parado === true, "GET /admin/api/estado: executor.parado = true", `status ${apiEstado.status}`);
     const d3 = C.esvaziarFila(C.BANCO_C7);
@@ -1088,7 +1088,7 @@ async function completo() {
     })();
     centralAtiva = ruim;
     try {
-      for (const p of ["/admin", `/admin/uf/${casas.AM[1]}`, "/admin/registros?uf=13", "/admin/fila", "/admin/rodadas"]) await espera(R, ruim.base, p, ["erro_leitura"], "leitura negada pelo banco", { naoDeve: ["vazio", "rodada_concluida"] });
+      for (const p of ["/admin", `/admin/uf/${casas.AM[1]}`, "/admin/registros?uf=13", "/admin/revisao", "/admin/execucoes"]) await espera(R, ruim.base, p, ["erro_leitura"], "leitura negada pelo banco", { naoDeve: ["vazio", "rodada_concluida"] });
       const e = await C.http(ruim.base, "/admin/api/estado");
       R.checa(e.status === 503 && !/postgres|ECONNREFUSED|admin_central|permission/i.test(e.texto), "GET /admin/api/estado: 503 sem detalhe técnico no corpo", `status ${e.status} ${e.texto.slice(0, 160)}`);
       const nPed = C.sql(C.BANCO_C7, "select count(*) from adm_pedidos");
@@ -1122,11 +1122,13 @@ async function completo() {
     R.checa(entrada404.length === 6 && entrada404.every(([, st]) => st === 404), `as páginas e as quatro APIs de entrada (${entrada404.map(([u]) => u).join(", ")}) respondem 404 no modo local (só existem no modo produção)`, entrada404.join(" "));
     const postEntrada = await Promise.all(dentro.filter((r) => r.soProducao && r.api).map(async (r) => [urlDe(r, ex), (await C.http(ligada.base, urlDe(r, ex), { metodo: "POST", corpo: { email: "a@b.co", code: "123456" } })).status]));
     R.checa(postEntrada.length === 4 && postEntrada.every(([, st]) => st === 404), "POST nas quatro APIs de entrada no modo local: 404 (exigirEntradaApi: só modo produção)", postEntrada.join(" "));
-    const nao200 = a.filter((x) => x.m === "GET" && x.exportado && x.status !== 200);
+    // /admin/fila e /admin/ficha/* viraram redirecionamentos permanentes (308) para /admin/revisao (D338/F5a).
+    const nao200 = a.filter((x) => x.m === "GET" && x.exportado && x.status !== 200 && !(x.status === 308 && /^\/admin\/(fila|rodadas$|ficha\/)/.test(x.u)));
     const post404 = a.filter((x) => x.m === "POST" && x.exportado && x.status === 404);
     R.checa(nao200.length === 0 && post404.length === 0, `${a.filter((x) => x.exportado).length} requisições (GET: 200; POST sem corpo válido: 400/403, nunca 404): todas as rotas respondem de fato com a central ligada`, [...nao200, ...post404].map((x) => `${x.m} ${x.u} -> ${x.status}`).join("; "));
-    R.checa(a.filter((x) => x.m === "POST" && x.exportado).every((x) => [400, 403].includes(x.status)), "POST com corpo vazio é recusado (400 validação ou 403 origem), não aceito", a.filter((x) => x.m === "POST").map((x) => `${x.u} ${x.status}`).join(" "));
-    for (const pg of ["/admin/fila", "/admin?visao=revisao", `/admin?visao=revisao&rodada=${rod.v2}`]) {
+    // /admin/api/sair responde 200 no modo local por desenho (nada a encerrar; só manda ao início): não é rota de pedido.
+    R.checa(a.filter((x) => x.m === "POST" && x.exportado && !x.u.endsWith("/api/sair")).every((x) => [400, 403].includes(x.status)), "POST com corpo vazio é recusado (400 validação ou 403 origem), não aceito", a.filter((x) => x.m === "POST").map((x) => `${x.u} ${x.status}`).join(" "));
+    for (const pg of ["/admin/revisao", "/admin?visao=revisao", `/admin?visao=revisao&rodada=${rod.v2}`]) {
       const r = await get(ligada.base, pg);
       R.checa(r.status === 200 && !r.estados.includes("erro_leitura"), `com pendências abertas, a página ${pg} lê o banco sem cair em erro_leitura`, `status ${r.status}, data-estado [${r.estados.join(", ")}]`);
     }

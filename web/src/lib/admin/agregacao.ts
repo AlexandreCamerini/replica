@@ -153,8 +153,8 @@ export function verRegistros(fichas: readonly Ficha[], filtro?: FiltroRegistros)
   return saida;
 }
 
-/** "1 ficha", "2 fichas", "0 fichas": o número sempre escrito. */
+/** "1 registro", "2 registros", "0 registros": o número sempre escrito. */
 export function formatarContagem(n: number): string {
   if (!Number.isInteger(n) || n < 0) throw new RangeError(`contagem inválida: ${n}`);
-  return n === 1 ? "1 ficha" : `${n} fichas`;
+  return n === 1 ? "1 registro" : `${n} registros`;
 }

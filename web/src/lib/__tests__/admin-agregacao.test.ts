@@ -170,9 +170,9 @@ test("ufDoIbge", () => {
 });
 
 test("formatarContagem", () => {
-  assert.equal(formatarContagem(0), "0 fichas");
-  assert.equal(formatarContagem(1), "1 ficha");
-  assert.equal(formatarContagem(2), "2 fichas");
+  assert.equal(formatarContagem(0), "0 registros");
+  assert.equal(formatarContagem(1), "1 registro");
+  assert.equal(formatarContagem(2), "2 registros");
   assert.throws(() => formatarContagem(-1), RangeError);
   assert.throws(() => formatarContagem(1.5), RangeError);
 });

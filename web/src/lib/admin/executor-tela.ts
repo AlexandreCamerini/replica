@@ -18,7 +18,7 @@ export function ultimoSinal(pedidos: readonly PedidoRecente[] | null | undefined
 }
 
 /** A promessa da tela: o laço do executor consulta a fila a cada 2 s (padrão da CLI e do container) e a tela atualiza a cada 5 s. */
-export const PROMESSA_EXECUTOR = "Com o executor ativo, um pedido começa em até ~5 s.";
+export const PROMESSA_EXECUTOR = "Com o processador ativo, uma ação começa em até ~5 s.";
 
 export type ResumoExecutor = {
   /** "Executor visto há 12 s (17/11/2026 07:30)" ou "Sem sinal registrado do executor nos pedidos recentes" */
@@ -30,8 +30,8 @@ export type ResumoExecutor = {
 
 export function resumoDoExecutor(pedidos: readonly PedidoRecente[] | null | undefined, agora: unknown): ResumoExecutor {
   const sinal = ultimoSinal(pedidos);
-  if (!sinal) return { visto: "Sem sinal registrado do executor nos pedidos recentes", segundosDesdeSinal: null, promessa: PROMESSA_EXECUTOR };
+  if (!sinal) return { visto: "Sem sinal registrado do processador nas ações recentes", segundosDesdeSinal: null, promessa: PROMESSA_EXECUTOR };
   const rel = tempoRelativo(sinal, agora);
   const quando = rel === "" ? dataBrasilia(sinal) : `${rel} (${dataBrasilia(sinal)})`;
-  return { visto: `Executor visto ${quando}`, segundosDesdeSinal: segundosDesde(sinal, agora), promessa: PROMESSA_EXECUTOR };
+  return { visto: `Processador visto ${quando}`, segundosDesdeSinal: segundosDesde(sinal, agora), promessa: PROMESSA_EXECUTOR };
 }

@@ -21,13 +21,13 @@ test("a central só fala com o próprio servidor (páginas, mapa, polling, ficha
   await page.goto(`/admin/uf/${uf.ibge}`);
   await expect(page.getByRole("group", { name: /por município$/ })).toBeVisible();
   await page.goto(`/admin/registros?uf=${uf.ibge}`);
-  await page.goto("/admin/rodadas");
+  await page.goto("/admin/execucoes");
   await page.goto(await primeiraFichaDaFila(page));
   await page.goto("/admin");
   await expect(page.getByRole("group", { name: "Brasil por estado" })).toBeVisible();
   await page.waitForTimeout(6_000); // deixa passar ao menos uma consulta periódica (intervalo de 5 s)
-  await page.getByRole("link", { name: "Fila" }).first().click();
-  await expect(page).toHaveURL(/\/admin\/fila/);
+  await page.getByRole("link", { name: "Revisão" }).first().click();
+  await expect(page).toHaveURL(/\/admin\/revisao/);
 
   expect(externos, "requisição para host fora do servidor local").toEqual([]);
   expect(sockets, "WebSocket para host externo").toEqual([]);

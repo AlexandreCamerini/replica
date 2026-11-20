@@ -16,7 +16,7 @@ test("falhas: um tipo por situação, com próxima ação; nada de detalhe técn
   const sessao = classificarFalha({ status: 404 });
   assert.equal(sessao.tipo, "sessao");
   assert.equal(sessao.href, "/admin/entrar");
-  assert.equal(classificarFalha({ status: 404, mensagem: "ficha não encontrada" }).tipo, "nao_encontrado");
+  assert.equal(classificarFalha({ status: 404, mensagem: "registro não encontrado" }).tipo, "nao_encontrado");
   assert.equal(classificarFalha({ status: 400, mensagem: "justificativa obrigatória" }).mensagem, "justificativa obrigatória");
   for (const s of [null, 400, 403, 404, 429, 500, 503]) {
     const f = classificarFalha({ status: s });
@@ -37,11 +37,11 @@ test("executor: último sinal vem do pedido mais recente (batimento, fim ou iní
   const s = ultimoSinal([{ iniciado_em: "2026-11-17T10:00:00Z", batimento_em: null, finalizado_em: "2026-11-17T10:20:00Z" }, { iniciado_em: "2026-11-17T09:00:00Z", batimento_em: "2026-11-17T10:25:00Z" }]);
   assert.equal(s?.toISOString(), "2026-11-17T10:25:00.000Z");
   const r = resumoDoExecutor([{ batimento_em: "2026-11-17T10:25:00Z" }], agora);
-  assert.equal(r.visto, "Executor visto há 5 min (17/11/2026 07:25)");
+  assert.equal(r.visto, "Processador visto há 5 min (17/11/2026 07:25)");
   assert.equal(r.segundosDesdeSinal, 300);
   assert.equal(r.promessa, PROMESSA_EXECUTOR);
   assert.match(PROMESSA_EXECUTOR, /até ~5 s/);
-  assert.equal(resumoDoExecutor([], agora).visto, "Sem sinal registrado do executor nos pedidos recentes");
+  assert.equal(resumoDoExecutor([], agora).visto, "Sem sinal registrado do processador nas ações recentes");
 });
 
 test("acompanhar pedido: na fila, em execução, concluído, falhou com erro, interrompido, sumiu", () => {
@@ -52,7 +52,7 @@ test("acompanhar pedido: na fila, em execução, concluído, falhou com erro, in
     { id: "d", status: "falhou", erro: "fonte fora do ar" },
     { id: "e", status: "interrompido", erro: "executor encerrado (SIGTERM)" },
   ];
-  assert.match(acompanharPedido("a", rec).texto, /^Na fila\. Com o executor ativo, um pedido começa em até ~5 s\./);
+  assert.match(acompanharPedido("a", rec).texto, /^Na fila\. Com o processador ativo, uma ação começa em até ~5 s\./);
   assert.equal(acompanharPedido("a", rec).terminal, false);
   assert.equal(acompanharPedido("b", rec).texto, "Em execução: lendo 3 de 10");
   assert.deepEqual([acompanharPedido("c", rec).terminal, acompanharPedido("c", rec).problema], [true, false]);
@@ -70,7 +70,7 @@ test("região viva: só mudança de estado é anunciada; oscilação de contagem
   const a = resumoVivo(base);
   assert.equal(anunciarMudanca(null, a), null);
   assert.equal(anunciarMudanca(a, resumoVivo({ ...base, executor: { parado: false, naFila: 7 } })), null);
-  assert.match(anunciarMudanca(a, resumoVivo({ ...base, executor: { parado: true, naFila: 1 } })) ?? "", /Executor parado/);
+  assert.match(anunciarMudanca(a, resumoVivo({ ...base, executor: { parado: true, naFila: 1 } })) ?? "", /Processador parado/);
   assert.match(anunciarMudanca(resumoVivo({ ...base, executor: { parado: true, naFila: 1 } }), a) ?? "", /voltou/);
   const com = resumoVivo({ ...base, rodadasEmCurso: [{ id: "r1" }] });
   assert.match(anunciarMudanca(a, com) ?? "", /entrou em andamento/);
@@ -87,7 +87,7 @@ test("confirmação de decisão: campo, valor atual, valor novo, escopo e botão
   assert.equal(m["Campo"], "base_url");
   assert.equal(m["Valor atual"], "https://a.exemplo");
   assert.equal(m["Valor novo"], "https://b.exemplo");
-  assert.match(m["Escopo"], /^1 ficha: Câmara de Adamantina \(Vínculo SAPL\), Adamantina \(SP\)$/);
+  assert.match(m["Escopo"], /^1 registro: Câmara de Adamantina \(Vínculo SAPL\), Adamantina \(SP\)$/);
   assert.equal(m["Decidindo como"], "Ana");
   assert.deepEqual(c.avisos, []);
   assert.equal(botaoDaDecisao("aprovar", false), "Aprovar (sem aplicar)");
@@ -105,10 +105,10 @@ test("valor novo: aprovar sem candidato ou com candidatos divergentes avisa que 
 });
 
 test("recoleta: o botão diz quantas fichas e onde; sem classe pré-escolhida a contagem vem por classe e território exato", () => {
-  assert.equal(botaoDaRecoleta({ classe: "vinculo_sapl", territorioNome: "São Paulo", nivel: "uf", pendentes: 12, truncado: false }), "Recoletar 12 fichas em São Paulo");
-  assert.equal(botaoDaRecoleta({ classe: "vinculo_sapl", territorioNome: "São Paulo", nivel: "uf", pendentes: 1, truncado: false }), "Recoletar 1 ficha em São Paulo");
-  assert.equal(botaoDaRecoleta({ classe: "vinculo_sapl", territorioNome: "São Paulo", nivel: "uf", pendentes: 1000, truncado: true }), "Recoletar 1000 ou mais fichas em São Paulo");
-  assert.equal(botaoDaRecoleta({ classe: "vinculo_sapl", territorioNome: "São Paulo", nivel: "uf", pendentes: null, truncado: false }), "Recoletar fichas pendentes em São Paulo");
+  assert.equal(botaoDaRecoleta({ classe: "vinculo_sapl", territorioNome: "São Paulo", nivel: "uf", pendentes: 12, truncado: false }), "Coletar agora: 12 registros em São Paulo");
+  assert.equal(botaoDaRecoleta({ classe: "vinculo_sapl", territorioNome: "São Paulo", nivel: "uf", pendentes: 1, truncado: false }), "Coletar agora: 1 registro em São Paulo");
+  assert.equal(botaoDaRecoleta({ classe: "vinculo_sapl", territorioNome: "São Paulo", nivel: "uf", pendentes: 1000, truncado: true }), "Coletar agora: 1000 ou mais registros em São Paulo");
+  assert.equal(botaoDaRecoleta({ classe: "vinculo_sapl", territorioNome: "São Paulo", nivel: "uf", pendentes: null, truncado: false }), "Coletar agora: registros pendentes em São Paulo");
   const itens = [
     { classe: "vinculo_sapl", registro_chave: "1", territorio: { ibge: "35", nivel: "uf" } },
     { classe: "vinculo_sapl", registro_chave: "1", territorio: { ibge: "35", nivel: "uf" } },
@@ -126,9 +126,9 @@ test("recoleta: o botão diz quantas fichas e onde; sem classe pré-escolhida a 
 
 test("repetir rodada: escopo e botão com efeito", () => {
   const c = confirmacaoDeRepetir({ coletor: "sapl.assembleias", modo: "recoletar", recorte: { ufs: ["PB"] }, soPendencias: true });
-  assert.equal(c.botao, "Repetir só pendências de sapl.assembleias");
-  assert.equal(c.itens.find((i) => i.rotulo === "Recorte")?.valor, "estado: Paraíba");
-  assert.equal(confirmacaoDeRepetir({ coletor: "x", modo: "recoletar", recorte: undefined, soPendencias: false }).botao, "Repetir rodada de x");
+  assert.equal(c.botao, "Coletar agora: só pendências de sapl.assembleias");
+  assert.equal(c.itens.find((i) => i.rotulo === "Escopo")?.valor, "estado: Paraíba");
+  assert.equal(confirmacaoDeRepetir({ coletor: "x", modo: "recoletar", recorte: undefined, soPendencias: false }).botao, "Coletar agora de novo: x");
 });
 
 test("rascunho de decisão: ida e volta; texto corrompido ou de outra forma vira null; rascunho vazio não se guarda", () => {
