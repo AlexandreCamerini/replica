@@ -310,8 +310,10 @@ def test_ao_fechar_nao_levanta_sem_tabela(erro_rollback, rw, monkeypatch):
     assert c.rollbacks >= 1
     # banco sem as migrações: a checagem de prontidão sai em silêncio e não escreve
     monkeypatch.setattr(AV, "SQL_PRONTO", "select false as ok")
+    antes = rw.execute("select fonte_slug, estado, atualizado_em from cad_fonte_estado order by fonte_slug").fetchall()
     AV.ao_fechar(rw, "camara.votacoes.2025")
     rw.rollback()
+    assert rw.execute("select fonte_slug, estado, atualizado_em from cad_fonte_estado order by fonte_slug").fetchall() == antes, "sem prontidão nada pode ser escrito"
 
 
 @pytest.mark.parametrize("excecao", [lambda: D.SkipUnchanged("x"), lambda: SystemExit(3)], ids=["skip", "systemexit"])
@@ -521,3 +523,90 @@ def test_view_sem_grant_para_anon_e_web(rw):
     cols = [r["column_name"] for r in rw.execute("select column_name from information_schema.columns where table_name = 'cad_fonte_metricas' order by ordinal_position")]
     assert cols == ["fonte_slug", "janela_dias", "runs", "runs_sucesso", "runs_pulados", "runs_falha", "runs_bloqueado", "runs_parcial", "pontualidade", "sucesso",
                     "estabilidade", "conformidade", "bloqueios"]
+
+
+# --------------------------------------------------------------------------------------------------------------------------------------------
+# verificação independente (Opus): stream do padrão, instância velha, desempenho, lock
+# --------------------------------------------------------------------------------------------------------------------------------------------
+def test_dois_failed_em_instancias_diferentes_do_mesmo_padrao_degradam(rw, fonte):
+    """Virada de ano ({ano}): 2 falhas seguidas do mesmo conjunto em instâncias diferentes contam (D338.6: "do mesmo conjunto")."""
+    mk_run(rw, fonte, "zz-av.ano.2024", "failed", 3)
+    mk_run(rw, fonte, "zz-av.ano.2025", "failed", 2)
+    AV.ao_fechar(rw, "zz-av.ano.2025")
+    assert estado(rw) == "degradada"
+
+
+def test_instancia_velha_que_nao_roda_mais_nao_trava_a_reativacao(rw, fonte):
+    mk_run(rw, fonte, "zz-av.ano.2024", "failed", 30)
+    mk_run(rw, fonte, "zz-av.ano.2024", "failed", 29)
+    AV.ao_fechar(rw, "zz-av.ano.2024")
+    assert estado(rw) == "degradada"
+    mk_run(rw, fonte, "zz-av.ano.2025", "succeeded", 0)
+    mk_run(rw, fonte, "zz-av.ano.2025", "succeeded", 0)
+    AV.ao_fechar(rw, "zz-av.ano.2025")
+    assert estado(rw) == "ativa"
+
+
+def test_gancho_com_milhares_de_instancias_territoriais_e_rapido(rw, fonte):
+    """5000 instâncias {ibge} com 3 runs: o fechamento tem de ficar em segundos, não em dezenas (casar o padrão linha a linha no SQL custava ~8 s)."""
+    rw.execute(
+        """insert into ingest_runs (source_id, dataset, status, started_at, finished_at)
+           select %s, 'zz-av.mun.' || (1000000 + g), 'succeeded', now() - (r || ' hours')::interval - interval '1 minute', now() - (r || ' hours')::interval
+           from generate_series(1, 5000) g cross join generate_series(1, 3) r""", (fonte,))
+    rw.commit()
+    t0 = time.monotonic()
+    AV.ao_fechar(rw, "zz-av.mun.1000001")
+    assert time.monotonic() - t0 < 3.0
+    assert estado(rw) == "ativa"
+    for h in (3, 2):  # a instância fecha com 2 failed seguidos: só ela, 1 de 5000, não degrada a fonte
+        mk_run(rw, fonte, "zz-av.mun.1000001", "failed", h - 1.5)
+    t0 = time.monotonic()
+    AV.ao_fechar(rw, "zz-av.mun.1000001")
+    assert time.monotonic() - t0 < 3.0
+    assert estado(rw) == "ativa"
+
+
+def test_trava_de_avaliacao_ocupada_nao_perde_a_transicao_em_silencio(rw, fonte, caplog):
+    import logging
+
+    import psycopg
+
+    mk_run(rw, fonte, "zz-av.fixo", "failed", 3)
+    mk_run(rw, fonte, "zz-av.fixo", "failed", 2)
+    with psycopg.connect(rw.info.dsn, autocommit=True) as outra:
+        outra.execute("select pg_advisory_lock(hashtext('avaliacao'), hashtext(%s))", (FONTE,))
+        try:
+            with caplog.at_level(logging.WARNING, logger="etl.avaliacao"):
+                AV.ao_fechar(rw, "zz-av.fixo")
+            assert estado(rw) == "ativa"
+            assert any("falhou" in r.message for r in caplog.records), "a transição perdida tem de deixar warning"
+        finally:
+            outra.execute("select pg_advisory_unlock(hashtext('avaliacao'), hashtext(%s))", (FONTE,))
+    AV.ao_fechar(rw, "zz-av.fixo")  # o próximo fechamento reavalia
+    assert estado(rw) == "degradada"
+
+
+def test_ao_fechar_real_com_avaliar_quebrado_nao_levanta_e_db_run_propaga_skip(rw, monkeypatch):
+    import psycopg
+
+    ds = f"zz.teste.av-{uuid.uuid4().hex[:8]}"
+    rw.execute("insert into sources (slug, name, url) values ('zz-teste-run', 'Teste', 'https://example.invalid/') on conflict (slug) do nothing")
+    rw.commit()
+
+    def explode(conn, dataset):
+        raise RuntimeError("avaliação quebrou")
+
+    monkeypatch.setattr(AV, "_avaliar", explode)  # o ao_fechar REAL roda: é ele que precisa engolir
+    try:
+        with pytest.raises(D.SkipUnchanged):
+            with D.run(rw, ds, "zz-teste-run"):
+                raise D.SkipUnchanged(ds)
+        with psycopg.connect(rw.info.dsn) as outra:
+            assert outra.execute("select pg_try_advisory_lock(hashtext(%s))", (ds,)).fetchone()[0], "o lock do dataset ficou preso"
+            outra.execute("select pg_advisory_unlock(hashtext(%s))", (ds,))
+    finally:
+        rw.rollback()
+        rw.execute("delete from dataset_stamps where dataset = %s", (ds,))
+        rw.execute("delete from ingest_runs where dataset = %s", (ds,))
+        rw.execute("delete from sources where slug = 'zz-teste-run'")
+        rw.commit()
