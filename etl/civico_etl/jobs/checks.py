@@ -82,28 +82,28 @@ def carregar_referencia(conn: psycopg.Connection) -> dict:
 
 def __getattr__(name: str):
     """Compatibilidade: as antigas constantes de módulo (GOVERNO_POR_UF etc.) agora vêm do banco, na primeira leitura (cache por processo).
-    Conecta pelo ETL_DATABASE_URL/DATABASE_URL (db.connect); sem eles, usa o banco local de desenvolvimento (porta 54329)."""
+    Conecta por ETL_DATABASE_URL/DATABASE_URL; sem eles, usa o banco local de desenvolvimento (porta 54329) SEM gravar no ambiente.
+    Sem banco, levanta AttributeError (hasattr dá False). O código de produção não usa isto: run_checks lê pela própria conexão."""
     global _cache_ref
-    if name in ("GOVERNO_POR_UF", "GOVERNADOR_EXCECOES", "PREFEITO_EXCECOES", "PRESIDENTE_TSE", "COTA_REFERENCIA", "VEREADOR_FAIXAS", "VEREADOR_EXCECOES"):
-        if _cache_ref is None:
-            import os
+    if name not in ("GOVERNO_POR_UF", "GOVERNADOR_EXCECOES", "PREFEITO_EXCECOES", "PRESIDENTE_TSE", "COTA_REFERENCIA", "VEREADOR_FAIXAS", "VEREADOR_EXCECOES"):
+        raise AttributeError(name)
+    if _cache_ref is None:
+        import os
 
-            from .. import db
+        from psycopg.rows import dict_row
 
-            if not (os.environ.get("ETL_DATABASE_URL") or os.environ.get("DATABASE_URL")):
-                os.environ["ETL_DATABASE_URL"] = "postgres://postgres@localhost:54329/civico"
-            c = db.connect()
-            try:
+        url = os.environ.get("ETL_DATABASE_URL") or os.environ.get("DATABASE_URL") or "postgres://postgres@localhost:54329/civico"
+        try:
+            with psycopg.connect(url, row_factory=dict_row, connect_timeout=5) as c:
                 _cache_ref = carregar_referencia(c)
-            finally:
-                c.close()
-        return _cache_ref[name]
-    raise AttributeError(name)
+        except psycopg.Error as e:
+            raise AttributeError(f"{name}: referência indisponível ({type(e).__name__})") from e
+    return _cache_ref[name]
 
 
-def vereador_seats(population: int) -> int:
-    """Cadeiras máximas de vereador pela população (CF art. 29, IV), das faixas em ref_vereador_faixa."""
-    return next(s for lim, s in __getattr__("VEREADOR_FAIXAS") if population <= lim)
+def vereador_seats(population: int, faixas: list[tuple[int, int]] | None = None) -> int:
+    """Cadeiras máximas de vereador pela população (CF art. 29, IV), das faixas em ref_vereador_faixa (`faixas` = já lidas pela conexão do check)."""
+    return next(s for lim, s in (faixas if faixas is not None else __getattr__("VEREADOR_FAIXAS")) if population <= lim)
 
 
 VEREADORES_ACIMA_DO_TETO = f"""
@@ -453,6 +453,8 @@ def _alertas_referencia(conn: psycopg.Connection) -> list[dict]:
 
         w = db.connect()
         try:
+            w.execute("set lock_timeout = '5s'")  # não trava o check por causa de um lock alheio: estourou, vira aviso
+            w.execute("set statement_timeout = '30s'")
             w.execute("create temp table _venc (tabela text, chave text, motivo text, url_evidencia text, conferido_em date, valido_ate date) on commit drop")
             with w.cursor() as cur:
                 cur.executemany("insert into _venc values (%s, %s, %s, %s, %s, %s)",
@@ -483,11 +485,12 @@ def run_checks(conn: psycopg.Connection) -> int:
     if stale:
         log.warning("exceção vencida (o município já tem prefeito; tirar de PREFEITO_EXCECOES): %s", ", ".join(sorted(stale)))
     log.info("prefeito: %d município(s) em exceção listada (PREFEITO_EXCECOES, com motivo)", conn.execute("select count(*) n from ref_prefeito_excecao").fetchone()["n"])
+    faixas = [(r["populacao_ate"], r["cadeiras"]) for r in conn.execute("select populacao_ate, cadeiras from ref_vereador_faixa order by populacao_ate")]
     sobra = [r["ibge_code"] for r in conn.execute(
         """select pl.ibge_code, pl.population, (select count(*) from mandates m join offices o on o.id = m.office_id and o.slug = 'vereador'
                   where m.place_id = pl.id and m.status = 'em_exercicio' and m.started_on <= current_date and m.ends_on > current_date) n
            from places pl where pl.kind = 'municipio' and pl.ibge_code in (select ibge_code from ref_vereador_excecao)""")
-             if r["population"] is not None and r["n"] <= vereador_seats(r["population"])]
+             if r["population"] is not None and r["n"] <= vereador_seats(r["population"], faixas)]
     if sobra:
         log.warning("exceção de vereador vencida (o município já cabe no teto pela população; tirar de VEREADOR_EXCECOES): %s", ", ".join(sorted(sobra)))
     venc = _alertas_referencia(conn)

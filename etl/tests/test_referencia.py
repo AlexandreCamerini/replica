@@ -49,7 +49,7 @@ def test_tabelas_carregadas_com_evidencia(su):
 
 def test_carregar_referencia_reproduz_as_constantes(su):
     ref = checks.carregar_referencia(su)
-    assert sorted(ref["GOVERNO_POR_UF"]) == sorted(ref["GOVERNO_POR_UF"]) and len(ref["GOVERNO_POR_UF"]) == 27
+    assert len(ref["GOVERNO_POR_UF"]) == 27 and all(f.startswith("https://") for _, _, f in ref["GOVERNO_POR_UF"].values())
     assert ref["GOVERNO_POR_UF"]["RJ"][:2] == (None, None) and ref["GOVERNO_POR_UF"]["AM"][:2] == ("roberto-cidade", "serafim-correa")
     assert set(ref["GOVERNADOR_EXCECOES"]) == {"RJ", "RR"}
     assert ref["PRESIDENTE_TSE"][(2022, 1)] == (118_229_719, 156_454_011)
@@ -64,8 +64,8 @@ def test_referencia_vencida_gera_alerta_e_reconferencia_fecha(su, monkeypatch, b
     su.execute("delete from adm_alertas_referencia")
     base = checks.run_checks(su)
     assert su.execute("select count(*) n from adm_alertas_referencia").fetchone()["n"] == 0, "nada vencido: nenhum alerta"
-    su.execute("update ref_prefeito_excecao set valido_ate = current_date - 1 where ibge_code = '5300108'")
-    su.execute("update ref_presidente_tse set valido_ate = current_date - 5 where (ano, turno) = (2018, 1)")
+    su.execute("update ref_prefeito_excecao set conferido_em = date '2020-01-01', valido_ate = current_date - 1 where ibge_code = '5300108'")
+    su.execute("update ref_presidente_tse set conferido_em = date '2020-01-01', valido_ate = current_date - 5 where (ano, turno) = (2018, 1)")
     try:
         assert checks.run_checks(su) == base, "referência vencida alerta, não reprova o check"
         assert checks.run_checks(su) == base  # idempotente: o 2º run não duplica
@@ -77,19 +77,43 @@ def test_referencia_vencida_gera_alerta_e_reconferencia_fecha(su, monkeypatch, b
         abertos = su.execute("select chave from adm_alertas_referencia where resolvido_em is null").fetchall()
         assert [r["chave"] for r in abertos] == ["2018/1"], "reconferida: o alerta fecha"
     finally:
-        su.execute("update ref_prefeito_excecao set valido_ate = conferido_em + 90 where ibge_code = '5300108'")
-        su.execute("update ref_presidente_tse set valido_ate = conferido_em + 90 where (ano, turno) = (2018, 1)")
+        su.execute("update ref_prefeito_excecao set conferido_em = date '2026-11-03', valido_ate = date '2026-11-03' + 90 where ibge_code = '5300108'")
+        su.execute("update ref_presidente_tse set conferido_em = date '2026-11-03', valido_ate = date '2026-11-03' + 90 where (ano, turno) = (2018, 1)")
         su.execute("delete from adm_alertas_referencia")
 
 
 def test_check_le_a_tabela_nao_o_codigo(su):
-    """Tirar a exceção do banco muda o resultado do check de prefeito: prova que o SQL lê ref_prefeito_excecao."""
+    """Município sem prefeito: reprova o check; com exceção em ref_prefeito_excecao, passa. Prova que o SQL lê a tabela."""
     sql = dict(checks.CHECKS)["município: exatamente 1 prefeito titular em exercício (salvo exceção listada com motivo)"]
     with su.transaction(force_rollback=True):
-        antes = su.execute(sql).fetchone()["count"]
-        su.execute("delete from ref_prefeito_excecao")
-        depois = su.execute(sql).fetchone()["count"]
-    assert depois >= antes
+        su.execute("insert into places (kind, slug, name, ibge_code, uf) values ('municipio', 'sem-prefeito-teste', 'Sem Prefeito Teste', '9999999', 'SP')")
+        assert su.execute(sql).fetchone()["count"] >= 1
+        su.execute("insert into ref_prefeito_excecao (ibge_code, motivo, url_evidencia, conferido_em, valido_ate) values ('9999999', 'teste', 'https://x.test', current_date, current_date + 90)")
+        assert su.execute(sql).fetchone()["count"] == 0
+
+
+def test_falha_ao_gravar_alerta_vira_aviso(su, monkeypatch, caplog):
+    monkeypatch.setenv("ETL_DATABASE_URL", "postgresql://postgres@localhost:1/inexistente")
+    su.execute("update ref_prefeito_excecao set conferido_em = date '2020-01-01', valido_ate = current_date - 1 where ibge_code = '5300108'")
+    try:
+        with caplog.at_level("WARNING", logger="etl.check"):
+            checks.run_checks(su)
+        assert "não consegui gravar adm_alertas_referencia" in caplog.text
+    finally:
+        su.execute("update ref_prefeito_excecao set conferido_em = date '2026-11-03', valido_ate = date '2026-11-03' + 90 where ibge_code = '5300108'")
+
+
+def test_import_sem_ambiente_nao_grava_variavel(monkeypatch):
+    import os
+
+    monkeypatch.delenv("ETL_DATABASE_URL", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setattr(checks, "_cache_ref", None)
+    try:
+        checks.__getattr__("PREFEITO_EXCECOES")
+    except AttributeError:
+        pass
+    assert "ETL_DATABASE_URL" not in os.environ and "DATABASE_URL" not in os.environ
 
 
 # ------------------------------------------------------------------ grants
