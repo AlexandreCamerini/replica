@@ -26,7 +26,7 @@ import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
 
-from . import portao, rawstore
+from . import avaliacao, portao, rawstore
 
 log = logging.getLogger("etl.db")
 
@@ -231,8 +231,14 @@ def run(conn: psycopg.Connection, dataset: str, source_slug: str, *, input_check
             rawstore.reset()
     finally:
         conn.rollback()  # nada pendente é confirmado pelo unlock; também tira a sessão de uma transação abortada
-        conn.execute("select pg_advisory_unlock(hashtext(%s))", (dataset,))
-        conn.commit()
+        try:
+            try:
+                avaliacao.ao_fechar(conn, dataset)  # D338.6: degrada/reativa a fonte; nunca muda o run nem mascara a exceção em voo
+            except Exception as e:  # noqa: BLE001
+                log.warning("%s: avaliação da fonte falhou: %s", dataset, e)
+        finally:
+            conn.execute("select pg_advisory_unlock(hashtext(%s))", (dataset,))
+            conn.commit()
 
 
 def _stamp(conn: psycopg.Connection, dataset: str, src: str, run_id: str) -> None:

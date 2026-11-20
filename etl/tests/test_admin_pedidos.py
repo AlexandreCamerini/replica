@@ -541,7 +541,7 @@ def test_executor_parado_pela_regra_do_plano(cx):
     ev = lambda seg: EX.estado_dos_pedidos(cx, agora=agora + timedelta(seconds=seg))["executor_parado"]  # noqa: E731
     cx.rollback()
     vazio = EX.estado_dos_pedidos(cx, agora=agora)
-    assert vazio["executor_parado"]["sim"] is False and vazio["executor_parado"]["motivo"] is None and vazio["ativos"] == [] and vazio["contagens"] == {"adm_pedidos": {}, "adm_pedidos_decisao": {}}
+    assert vazio["executor_parado"]["sim"] is False and vazio["executor_parado"]["motivo"] is None and vazio["ativos"] == [] and vazio["contagens"] == {"adm_pedidos": {}, "adm_pedidos_decisao": {}, "adm_pedidos_fonte": {}}
     # fila recente: não está parado; fila com mais de 60 s: parado por fila velha, com o horário do pedido mais antigo
     p, _ = pedir_e_comitar(cx, "recoleta", recoleta("vinculo_sapl", UF_PB, "uf"))
     criado = pedido(cx, p["id"])["criado_em"]

@@ -6,6 +6,7 @@ A tela NÃO executa coleta nem chama modelo: grava um pedido; este módulo o con
 TABELAS DE PEDIDO (migrações 0150 e 0153)
   adm_pedidos          tipo `rodada` | `recoleta` | `parecer`; colunas `parametros`, `andamento`, `rodada_id`, `erro`.
   adm_pedidos_decisao  a decisão pela tela (AC-19): `pendencia_id`, `acao`, `por_nome`, `justificativa`, `valor`, `aplicar`, `decisao_id`, `erro`. Não tem `andamento` nem `rodada_id`.
+  adm_pedidos_fonte    (migração 0186, D338 F4) o pedido de estado de fonte: `fonte_slug`, `acao`, `valor`, `por_nome`, `por_email`, `justificativa`, `erro`. Não tem `andamento` nem `rodada_id`.
   Ciclo: na_fila -> em_execucao -> concluido | falhou | interrompido (o gatilho de estado só permite isso: para RECUSAR um pedido o executor passa por `em_execucao`).
 
 PARÂMETROS E `chave_idem` (critério 20: "clicar duas vezes em 'Recoletar fichas pendentes' gera um pedido só")
@@ -15,19 +16,22 @@ PARÂMETROS E `chave_idem` (critério 20: "clicar duas vezes em 'Recoletar ficha
               ou `{"repetir": "<uuid da rodada>", "so_pendencias": bool}`. Listas ordenadas e sem repetição (normalização de `parametros_rodada`).
     recoleta  `{"classe": "vinculo_sapl|cobertura|contato_mandato|identidade", "territorio": {"ibge": str, "nivel": "municipio|uf|pais"}}` (`ibge` = `places.ibge_code`: 7 dígitos no município, 2 na UF).
     parecer   `{"pendencia_id": "<uuid>"}` ou `{"rodada_id": "<uuid>"}` (um só dos dois).
+    fonte     (tabela `adm_pedidos_fonte`) `{"fonte_slug": "[a-z0-9-]+", "acao": "suspender|reativar|aposentar|responsavel|sla|anotacao", "valor": ...}` (`CHAVE_FONTE`). `valor` é nulo nas
+              três ações de estado; texto (<= 120) em `responsavel`; texto (<= 2000) em `anotacao`; inteiro > 0 em `sla` (horas; nulo remove o override). A justificativa e o `por_nome` NÃO
+              entram na chave: duas pessoas pedindo a mesma suspensão são um clique repetido, e `por_nome` é sobrescrito pelo gatilho da 0186 (uma chave que dependesse dele seria forjável).
     decisao   (tabela `adm_pedidos_decisao`; `tipo` = "decisao" só para a chave) `{"pendencia_id", "acao", "valor", "por_nome", "aplicar"}`: a justificativa NÃO entra na chave (duas
               justificativas para a mesma decisão ainda são um clique repetido), mas `aplicar` entra: um pedido que só decide não pode engolir um que também aplica.
   `pedir` grava um pedido na fila e devolve `(pedido, novo)`; se já existe um igual `na_fila` ou `em_execucao` devolve ESSE com `novo=False` (dois cliques = um pedido). Depois de
   `concluido`/`falhou`/`interrompido` o mesmo pedido pode entrar de novo (o índice único é parcial).
 
-O QUE A CENTRAL WEB REPETE (insere como `admin_central`: só `insert` e `select`, sem update e sem função com privilégio): `SQL_INSERIR_PEDIDO`, `SQL_INSERIR_PEDIDO_DECISAO`, `SQL_PEDIDO_ATIVO`,
-`SQL_PEDIDO_DECISAO_ATIVO` e `SQL_EXECUTOR_PARADO`. `on conflict (chave_idem) where <o predicado do índice parcial> do nothing` infere o índice parcial `adm_pedidos_idem_uq`; sem linha devolvida
+O QUE A CENTRAL WEB REPETE (insere como `admin_central`: só `insert` e `select`, sem update e sem função com privilégio): `SQL_INSERIR_PEDIDO`, `SQL_INSERIR_PEDIDO_DECISAO`, `SQL_INSERIR_PEDIDO_FONTE`,
+`SQL_PEDIDO_ATIVO`, `SQL_PEDIDO_DECISAO_ATIVO`, `SQL_PEDIDO_FONTE_ATIVO` e `SQL_EXECUTOR_PARADO`. (O lado TS dos pedidos de fonte, em web/src/lib/admin/sql.ts, fica para a F5b.) `on conflict (chave_idem) where <o predicado do índice parcial> do nothing` infere o índice parcial `adm_pedidos_idem_uq`; sem linha devolvida
 o pedido igual já existe e a central lê o existente com `SQL_PEDIDO_ATIVO` (se ele terminou entre as duas consultas, repete o `insert`: `pedir` repete até 3 vezes).
 
 EXECUÇÃO (`executar_um`)
   1. `limpar_orfaos`: pedido `em_execucao` com `batimento_em` (ou, sem ele, `iniciado_em`) mais velho que `LIMITE_BATIMENTO_S` (120 s) vira `interrompido` ("executor ausente") e a rodada ligada, se
      ainda `em_andamento`, vai a `interrompida` por `rodadas.recuperar` (que só age com a trava consultiva livre; se a trava está tomada o motivo é gravado em `erro`). Sem nada vencido não escreve nada.
-  2. `pegar`: o pedido `na_fila` mais antigo das DUAS tabelas (`criado_em, id`; nunca por pessoa, partido ou popularidade), travado com `for update skip locked` (um lock por candidato: não há
+  2. `pegar`: o pedido `na_fila` mais antigo das TRÊS tabelas (`criado_em, id`; nunca por pessoa, partido ou popularidade), travado com `for update skip locked` (um lock por candidato: não há
      `for update` sobre `union`), marcado `em_execucao` com `iniciado_em` e `batimento_em` e COMITADO antes de qualquer trabalho. Dois executores nunca pegam o mesmo pedido.
   3. BATIMENTO: uma thread com CONEXÃO PRÓPRIA (autocommit) atualiza `batimento_em` a cada `BATIMENTO_S` (15 s) enquanto o pedido roda, inclusive durante o coletor (que bloqueia a thread principal e
      faz commit/rollback na conexão de trabalho: por isso o batimento não pode usar essa conexão). A conexão do batimento vem de `conn_factory` ou do DSN da conexão de trabalho.
@@ -42,6 +46,12 @@ agentes. Escreve só em `adm_pareceres` (e no próprio pedido).
 DECISÃO: `decisoes.decidir(..., por_tipo='pessoa', por_nome=<o nome do pedido>)` e, se `aplicar`, `aplicar.aplicar`, tudo na MESMA transação (como `admin decidir --aplicar`: se a aplicação falha a
 decisão também não fica) que grava `decisao_id` e `concluido`. NUNCA `por_tipo='agentes'`.
 
+FONTE: `_fonte` relê a linha, recalcula a chave (recusa se não bate), confere admin ativo (por_email; sem ele, por_nome) e trava `cad_fonte_estado` da fonte (`for update`); aplica a ação e
+finaliza o pedido na MESMA transação (se o pedido já não está `em_execucao`, a mudança é desfeita). Antes de mudar o estado grava `civico.motivo_estado` = "pedido <id> de <por_nome>: <justificativa>"
+(`set_config(..., true)`; é o que a 0185 lê para o evento de estado). Regras: suspender (ativa|degradada -> suspensa), reativar (suspensa|degradada -> ativa), aposentar (qualquer menos aposentada;
+irreversível), responsavel, sla (`sla_horas_efetivo`), anotacao. Ação sem efeito (já suspensa, reativar fonte ativa, qualquer coisa em fonte aposentada) -> `falhou` com o motivo, sem alterar nada.
+Nunca escreve em `cad_fonte_eventos`: o evento nasce do gatilho de `cad_fonte_estado`.
+
 EXECUTOR PARADO (C5): `estado_dos_pedidos(...)["executor_parado"]` pela regra do plano: algum pedido `na_fila` há mais de `LIMITE_FILA_S` (60 s) ou `em_execucao` com batimento vencido (> 120 s).
 Fila velha com um pedido `em_execucao` de batimento em dia (executor ocupado com uma rodada longa) também conta como parado pela regra, mas `executor_ocupado` vem `true` e a mensagem diz isso.
 """
@@ -51,6 +61,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import re
 import signal
 import threading
 import uuid
@@ -71,14 +82,20 @@ from .saida import ErroAdmin, para_json
 
 TIPOS = ("rodada", "recoleta", "parecer")  # tipos de `adm_pedidos`
 TIPO_DECISAO = "decisao"  # pedido de `adm_pedidos_decisao`
-TABELA = {**{t: "adm_pedidos" for t in TIPOS}, TIPO_DECISAO: "adm_pedidos_decisao"}
-TABELAS = ("adm_pedidos", "adm_pedidos_decisao")
+TIPO_FONTE = "fonte"  # pedido de `adm_pedidos_fonte`
+TABELA = {**{t: "adm_pedidos" for t in TIPOS}, TIPO_DECISAO: "adm_pedidos_decisao", TIPO_FONTE: "adm_pedidos_fonte"}
+TABELAS = ("adm_pedidos", "adm_pedidos_decisao", "adm_pedidos_fonte")
+TIPO_DA_TABELA = {"adm_pedidos_decisao": TIPO_DECISAO, "adm_pedidos_fonte": TIPO_FONTE}
 BATIMENTO_S = 15.0
 LIMITE_BATIMENTO_S = 120.0
 LIMITE_FILA_S = 60.0
 NIVEIS = ("municipio", "uf", "pais")
 MODOS = ("descobrir", "recoletar", "reprocessar")
 CHAVE_DECISAO = ("pendencia_id", "acao", "valor", "por_nome", "aplicar")
+CHAVE_FONTE = ("fonte_slug", "acao", "valor")
+ACOES_FONTE = ("suspender", "reativar", "aposentar", "responsavel", "sla", "anotacao")
+ACOES_FONTE_DE_ESTADO = ("suspender", "reativar", "aposentar")
+MAX_RESPONSAVEL, MAX_ANOTACAO = 120, 2000
 CANDIDATOS = 10  # quantos pedidos antigos o `pegar` tenta travar antes de desistir (os travados por outro executor são pulados)
 
 PREDICADO_ATIVO = "status in ('na_fila', 'em_execucao')"  # o predicado do índice único parcial (0150 e 0153)
@@ -87,6 +104,10 @@ SQL_INSERIR_PEDIDO = ("insert into adm_pedidos (tipo, parametros, chave_idem) va
 SQL_PEDIDO_ATIVO = f"select id, tipo, parametros, chave_idem, status, criado_em, rodada_id, andamento, erro from adm_pedidos where chave_idem = %s and {PREDICADO_ATIVO}"
 SQL_INSERIR_PEDIDO_DECISAO = ("insert into adm_pedidos_decisao (pendencia_id, acao, por_nome, justificativa, valor, aplicar, chave_idem) values (%s, %s, %s, %s, %s, %s, %s) "
                               f"on conflict (chave_idem) where {PREDICADO_ATIVO} do nothing returning id, pendencia_id, acao, por_nome, justificativa, valor, aplicar, chave_idem, status, criado_em")
+SQL_INSERIR_PEDIDO_FONTE = ("insert into adm_pedidos_fonte (fonte_slug, acao, valor, por_nome, justificativa, chave_idem) values (%s, %s, %s, %s, %s, %s) "
+                            f"on conflict (chave_idem) where {PREDICADO_ATIVO} do nothing returning id, fonte_slug, acao, valor, por_nome, justificativa, chave_idem, status, criado_em")
+SQL_PEDIDO_FONTE_ATIVO = ("select id, fonte_slug, acao, valor, por_nome, justificativa, chave_idem, status, criado_em, erro from adm_pedidos_fonte "
+                          f"where chave_idem = %s and {PREDICADO_ATIVO}")
 SQL_PEDIDO_DECISAO_ATIVO = ("select id, pendencia_id, acao, por_nome, justificativa, valor, aplicar, chave_idem, status, criado_em, decisao_id, erro from adm_pedidos_decisao "
                             f"where chave_idem = %s and {PREDICADO_ATIVO}")
 
@@ -97,6 +118,8 @@ SQL_EXECUTOR_PARADO = f"""with ativos as (
   select 'adm_pedidos' as tabela, id, status, criado_em, iniciado_em, batimento_em from adm_pedidos where {PREDICADO_ATIVO}
   union all
   select 'adm_pedidos_decisao', id, status, criado_em, iniciado_em, batimento_em from adm_pedidos_decisao where {PREDICADO_ATIVO}
+  union all
+  select 'adm_pedidos_fonte', id, status, criado_em, iniciado_em, batimento_em from adm_pedidos_fonte where {PREDICADO_ATIVO}
 ), t as (select coalesce(%(agora)s::timestamptz, clock_timestamp()) as agora),
 ult as (select a.*, coalesce(a.batimento_em, a.iniciado_em, a.criado_em) as ultimo_sinal from ativos a),
 vencidos as (
@@ -120,6 +143,8 @@ from vencidos
 SQL_ATIVOS = f"""select 'adm_pedidos' as tabela, id, tipo, status, criado_em, iniciado_em, batimento_em, rodada_id, null::uuid as decisao_id, andamento, erro from adm_pedidos where {PREDICADO_ATIVO}
 union all
 select 'adm_pedidos_decisao', id, 'decisao', status, criado_em, iniciado_em, batimento_em, null::uuid, decisao_id, null::jsonb, erro from adm_pedidos_decisao where {PREDICADO_ATIVO}
+union all
+select 'adm_pedidos_fonte', id, 'fonte', status, criado_em, iniciado_em, batimento_em, null::uuid, null::uuid, null::jsonb, erro from adm_pedidos_fonte where {PREDICADO_ATIVO}
 order by criado_em, id"""
 
 # vetores de ouro da `chave_idem` (os testes os conferem; quem reimplementar em outra linguagem deve reproduzi-los)
@@ -130,6 +155,8 @@ VETORES_DE_OURO = (
      "cccf3f45b0b24de626d3570f2c10e734b69b7bf833d74b90a7cbdaf3d7248270"),
     ("decisao", {"pendencia_id": "0a1b2c3d-0000-4000-8000-000000000001", "acao": "corrigir", "valor": "São João", "por_nome": "Maria", "aplicar": True},
      "67c059df8cb2dfea16a5768cb7006727e3d569d07694e1a944062279bf4300d4"),
+    ("fonte", {"fonte_slug": "camara", "acao": "suspender", "valor": None}, "504875e92e6062dbf9e6c9ba02acd003089a6efdff41f2dc3f5fdd36922e9169"),
+    ("fonte", {"fonte_slug": "camara", "acao": "sla", "valor": 48}, "2a8ed00878f5648251b3330c924d281c31034fb8d6dd3b8d447b18cef0a30ed3"),
 )
 
 
@@ -138,6 +165,7 @@ VETORES_DE_OURO = (
 
 MOTIVO_SEM_ADMIN = "quem decide não consta ativo em adm_admins: decisão de pessoa exige admin cadastrado"
 MOTIVO_CHAVE = "chave_idem não confere com os parâmetros"
+MOTIVO_SEM_ADMIN_FONTE = "quem pede não consta ativo em adm_admins: pedido de pessoa sobre uma fonte exige admin cadastrado"
 
 
 def _json_canonico(o: Any) -> str:
@@ -223,6 +251,48 @@ def parametros_decisao(*, pendencia_id: str, acao: str, por_nome: str, justifica
     return {"pendencia_id": _uuid(pendencia_id, "identificador de pendência"), "acao": acao, "por_nome": nome, "justificativa": just, "valor": valor, "aplicar": aplicar}
 
 
+def _texto_fonte(valor: Any, nome: str, maximo: int) -> str | None:
+    if valor is None:
+        return None
+    if not isinstance(valor, str):
+        raise ErroAdmin(f"{nome}: esperado texto, veio {type(valor).__name__}")
+    v = valor.strip()
+    if len(v) > maximo:
+        raise ErroAdmin(f"{nome}: {len(v)} caracteres (máximo {maximo})")
+    return v or None  # vazio = limpar
+
+
+def parametros_fonte(*, fonte_slug: str, acao: str, por_nome: str, justificativa: str, valor: Any = None) -> dict[str, Any]:
+    """Colunas normalizadas de `adm_pedidos_fonte` (sem a chave; `chave_idem("fonte", ...)` usa só `CHAVE_FONTE`). `valor` por ação: suspender, reativar e aposentar exigem nulo;
+    `responsavel` texto até 120 caracteres sem espaço nas pontas (vazio vira nulo); `anotacao` texto até 2000; `sla` inteiro maior que zero (booleano é recusado)."""
+    slug = fonte_slug.strip() if isinstance(fonte_slug, str) else ""
+    if not re.fullmatch(r"[a-z0-9-]+", slug):
+        raise ErroAdmin(f"fonte inválida: {fonte_slug!r} (esperado [a-z0-9-]+)")
+    if acao not in ACOES_FONTE:
+        raise ErroAdmin(f"ação inválida: {acao!r} (esperado uma de {', '.join(ACOES_FONTE)})")
+    nome, just = (por_nome or "").strip(), (justificativa or "").strip()
+    if not nome:
+        raise ErroAdmin("pedido de fonte exige o nome de quem pediu")
+    if not just:
+        raise ErroAdmin("justificativa vazia: todo pedido sobre uma fonte diz por quê")
+    if acao in ACOES_FONTE_DE_ESTADO:
+        if valor is not None:
+            raise ErroAdmin(f"{acao} não leva valor")
+        v: Any = None
+    elif acao == "responsavel":
+        v = _texto_fonte(valor, "responsável", MAX_RESPONSAVEL)
+    elif acao == "anotacao":
+        v = _texto_fonte(valor, "anotação", MAX_ANOTACAO)
+    else:  # sla
+        if valor is None:
+            v = None
+        elif isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0:
+            raise ErroAdmin(f"sla: esperado inteiro maior que zero (horas) ou nulo, veio {valor!r}")
+        else:
+            v = valor
+    return {"fonte_slug": slug, "acao": acao, "valor": v, "por_nome": nome, "justificativa": just}
+
+
 def normalizar(tipo: str, parametros: Any) -> dict[str, Any]:
     """Normaliza os parâmetros de um tipo de `adm_pedidos`. Serve a `pedir` e ao executor (a central insere o JSON como quiser: o que não bate com o formato é recusado na execução)."""
     if tipo == "rodada":
@@ -233,13 +303,15 @@ def normalizar(tipo: str, parametros: Any) -> dict[str, Any]:
         return parametros_recoleta(classe=p.get("classe"), territorio=p.get("territorio") or {})  # type: ignore[arg-type]
     if tipo == "parecer":
         return parametros_parecer(**_chaves(parametros, {"pendencia_id", "rodada_id"}, tipo))
-    raise ErroAdmin(f"tipo de pedido inválido: {tipo!r} (esperado um de {', '.join((*TIPOS, TIPO_DECISAO))})")
+    raise ErroAdmin(f"tipo de pedido inválido: {tipo!r} (esperado um de {', '.join((*TIPOS, TIPO_DECISAO, TIPO_FONTE))})")
 
 
 def chave_idem(tipo: str, parametros: dict[str, Any]) -> str:
-    """sha256 hexadecimal do JSON canônico de `{"tipo", "parametros"}` (ver o docstring do módulo). `parametros` já normalizados; para `decisao`, só `CHAVE_DECISAO` entra."""
+    """sha256 hexadecimal do JSON canônico de `{"tipo", "parametros"}` (ver o docstring do módulo). `parametros` já normalizados; para `decisao` só `CHAVE_DECISAO` entra; para `fonte`, só `CHAVE_FONTE` (sem justificativa nem por_nome: duas pessoas pedindo o mesmo = um clique repetido)."""
     if tipo == TIPO_DECISAO:
         parametros = {k: parametros.get(k) for k in CHAVE_DECISAO}
+    elif tipo == TIPO_FONTE:
+        parametros = {k: parametros.get(k) for k in CHAVE_FONTE}  # justificativa e por_nome ficam de fora (ver o docstring do módulo)
     return hashlib.sha256(_json_canonico({"tipo": tipo, "parametros": parametros}).encode("utf-8")).hexdigest()
 
 
@@ -252,7 +324,8 @@ def _pedido_dict(tabela: str, row: dict[str, Any]) -> dict[str, Any]:
 
 def pedir(conn: Any, tipo: str, parametros: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     """Grava o pedido na fila e devolve `(pedido, novo)`. Pedido igual `na_fila` ou `em_execucao`: devolve ESSE, `novo=False`, sem erro. NÃO comita (a CLI comita).
-    `tipo` = rodada | recoleta | parecer (`adm_pedidos`) ou `decisao` (`adm_pedidos_decisao`, com `parametros_decisao`: pendencia_id, acao, por_nome, justificativa, valor, aplicar)."""
+    `tipo` = rodada | recoleta | parecer (`adm_pedidos`) ou `decisao` (`adm_pedidos_decisao`, com `parametros_decisao`: pendencia_id, acao, por_nome, justificativa, valor, aplicar)
+    ou `fonte` (`adm_pedidos_fonte`, com `parametros_fonte`: fonte_slug, acao, valor, por_nome, justificativa)."""
     if tipo not in TABELA:
         raise ErroAdmin(f"tipo de pedido inválido: {tipo!r} (esperado um de {', '.join(TABELA)})")
     if tipo == TIPO_DECISAO:
@@ -262,6 +335,13 @@ def pedir(conn: Any, tipo: str, parametros: dict[str, Any]) -> tuple[dict[str, A
         chave = chave_idem(tipo, p)
         ins = (SQL_INSERIR_PEDIDO_DECISAO, (p["pendencia_id"], p["acao"], p["por_nome"], p["justificativa"], Jsonb(p["valor"]) if p["valor"] is not None else None, p["aplicar"], chave))
         sel = (SQL_PEDIDO_DECISAO_ATIVO, (chave,))
+    elif tipo == TIPO_FONTE:
+        p = parametros_fonte(**_chaves(parametros, {"fonte_slug", "acao", "por_nome", "justificativa", "valor"}, tipo))
+        if conn.execute("select 1 from cad_fontes where slug = %s", (p["fonte_slug"],)).fetchone() is None:
+            raise ErroAdmin(f"fonte inexistente: {p['fonte_slug']}")
+        chave = chave_idem(tipo, p)
+        ins = (SQL_INSERIR_PEDIDO_FONTE, (p["fonte_slug"], p["acao"], Jsonb(p["valor"]) if p["valor"] is not None else None, p["por_nome"], p["justificativa"], chave))
+        sel = (SQL_PEDIDO_FONTE_ATIVO, (chave,))
     else:
         p = normalizar(tipo, parametros)
         chave = chave_idem(tipo, p)
@@ -280,6 +360,7 @@ def pedir(conn: Any, tipo: str, parametros: dict[str, Any]) -> tuple[dict[str, A
 
 SQL_CANDIDATOS = """select 'adm_pedidos' as tabela, id, criado_em from adm_pedidos where status = 'na_fila'
 union all select 'adm_pedidos_decisao', id, criado_em from adm_pedidos_decisao where status = 'na_fila'
+union all select 'adm_pedidos_fonte', id, criado_em from adm_pedidos_fonte where status = 'na_fila'
 order by criado_em, id limit %s"""
 
 
@@ -409,6 +490,8 @@ def _finalizar(conn: Any, p: dict[str, Any], status: str, erro: str | None, *, r
     if p["tabela"] == "adm_pedidos":
         r = conn.execute("update adm_pedidos set status = %s, erro = %s, finalizado_em = clock_timestamp(), rodada_id = coalesce(%s, rodada_id), andamento = coalesce(%s, andamento) "
                          "where id = %s and status = 'em_execucao' returning id", (status, erro, rodada_id, Jsonb(andamento) if andamento is not None else None, p["id"]))
+    elif p["tabela"] == "adm_pedidos_fonte":
+        r = conn.execute("update adm_pedidos_fonte set status = %s, erro = %s, finalizado_em = clock_timestamp() where id = %s and status = 'em_execucao' returning id", (status, erro, p["id"]))
     else:
         r = conn.execute("update adm_pedidos_decisao set status = %s, erro = %s, finalizado_em = clock_timestamp(), decisao_id = coalesce(%s, decisao_id) "
                          "where id = %s and status = 'em_execucao' returning id", (status, erro, decisao_id, p["id"]))
@@ -604,6 +687,75 @@ def _decisao(conn: Any, pedido_id: str) -> dict[str, Any]:
     return _saida("concluido", None, decisao_id=str(d["id"]), finalizado=True)
 
 
+SQL_FONTE_ESTADO = "select fonte_slug, estado, responsavel, sla_horas_efetivo, anotacao from cad_fonte_estado where fonte_slug = %s for update"
+SQL_FONTE_MOTIVO = "select set_config('civico.motivo_estado', %s, true)"
+_TRANSICOES_FONTE = {"suspender": (("ativa", "degradada"), "suspensa"), "reativar": (("suspensa", "degradada"), "ativa")}
+
+
+def _fonte(conn: Any, pedido_id: str) -> dict[str, Any]:
+    """Executa um pedido de `adm_pedidos_fonte` (ver "FONTE" no docstring do módulo). Recebe só o id e relê a linha `em_execucao`."""
+    row = conn.execute("select * from adm_pedidos_fonte where id = %s and status = 'em_execucao'", (pedido_id,)).fetchone()
+    if row is None:
+        return _falhou(f"pedido de fonte {pedido_id} não está em execução")
+    p = _pedido_dict("adm_pedidos_fonte", row)
+    if chave_idem(TIPO_FONTE, p) != p["chave_idem"]:  # a central escolhe a chave ao inserir: o executor não confia nela
+        return _falhou(MOTIVO_CHAVE)
+    if p.get("por_email"):
+        admin = conn.execute("select 1 from adm_admins where ativo and email = lower(%s)", (p["por_email"],)).fetchone()
+    else:
+        admin = conn.execute("select 1 from adm_admins where ativo and nome = %s", (p["por_nome"],)).fetchone()
+    if admin is None:
+        return _falhou(MOTIVO_SEM_ADMIN_FONTE)
+    acao, valor = p["acao"], p["valor"]
+    try:
+        with conn.transaction():  # mudança + estado final do pedido: tudo ou nada
+            atual = conn.execute(SQL_FONTE_ESTADO, (p["fonte_slug"],)).fetchone()
+            if atual is None:
+                raise _SemEfeito(f"fonte {p['fonte_slug']!r} não tem linha em cad_fonte_estado")
+            est = atual["estado"]
+            if est == "aposentada":
+                raise _SemEfeito(f"a fonte {p['fonte_slug']!r} está aposentada: estado final, nada a fazer")
+            sets: dict[str, Any] = {}
+            if acao in _TRANSICOES_FONTE:
+                de, para = _TRANSICOES_FONTE[acao]
+                if est not in de:
+                    raise _SemEfeito(f"{acao} sem efeito: a fonte {p['fonte_slug']!r} está {est} (só vale a partir de {' ou '.join(de)})")
+                sets["estado"] = para
+            elif acao == "aposentar":
+                sets["estado"] = "aposentada"
+            elif acao == "responsavel":
+                sets["responsavel"] = _texto_fonte(valor, "responsável", MAX_RESPONSAVEL)
+            elif acao == "anotacao":
+                sets["anotacao"] = _texto_fonte(valor, "anotação", MAX_ANOTACAO)
+            elif acao == "sla":
+                if valor is not None and (isinstance(valor, bool) or not isinstance(valor, int) or valor <= 0):
+                    raise _SemEfeito(f"sla inválido: {valor!r} (esperado inteiro maior que zero ou nulo)")
+                sets["sla_horas_efetivo"] = valor
+            else:
+                raise _SemEfeito(f"ação desconhecida: {acao!r}")
+            if all(atual[k] == v for k, v in sets.items()):
+                raise _SemEfeito(f"{acao} sem efeito: a fonte {p['fonte_slug']!r} já está assim")
+            if "estado" in sets:
+                conn.execute(SQL_FONTE_MOTIVO, (f"pedido {p['id']} de {p['por_nome']}: {p['justificativa']}",))
+            colunas = ", ".join(f"{k} = %s" for k in sets)
+            conn.execute(f"update cad_fonte_estado set {colunas}, atualizado_em = now() where fonte_slug = %s", (*sets.values(), p["fonte_slug"]))  # noqa: S608 (colunas fixas)
+            if not _finalizar(conn, p, "concluido", None):
+                raise _Perdido()
+    except _Perdido:
+        return _saida("concluido", None, finalizado=True, finalizacao_perdida=True)
+    except _SemEfeito as e:
+        conn.rollback()
+        return _falhou(str(e))
+    except (ErroAdmin, psycopg.Error) as e:
+        conn.rollback()
+        return _falhou(str(e).strip())
+    return _saida("concluido", None, finalizado=True)
+
+
+class _SemEfeito(Exception):
+    """A ação do pedido de fonte não muda nada (ou não vale no estado atual): o pedido falha com o motivo e a transação é desfeita."""
+
+
 class _Perdido(Exception):
     """O pedido deixou de estar `em_execucao` (outro executor o declarou interrompido): a decisão não pode ficar gravada."""
 
@@ -612,6 +764,8 @@ def _despachar(conn: Any, tabela: str, pedido_id: str, runner: Callable[[list[st
     # Só tabela e id (escalares): o caminho até `aplicar` não aceita mapeamento como parâmetro (critério 9). A linha é relida do banco.
     if tabela == "adm_pedidos_decisao":
         return _decisao(conn, pedido_id)
+    if tabela == "adm_pedidos_fonte":
+        return _fonte(conn, pedido_id)
     if tabela != "adm_pedidos":
         return _falhou(f"tabela de pedido desconhecida: {tabela!r}")
     row = conn.execute("select * from adm_pedidos where id = %s and status = 'em_execucao'", (pedido_id,)).fetchone()
@@ -671,7 +825,7 @@ class Encerramento:
 
 def executar_um(conn: Any, *, agora: Any = None, runner: Callable[[list[str]], int] | None = None, batimento_s: float = BATIMENTO_S,
                 conn_factory: Callable[[], Any] | None = None, encerramento: Encerramento | None = None) -> dict[str, Any] | None:
-    """Limpa órfãos, pega o pedido mais antigo (das duas tabelas), executa e grava o desfecho. None se não há pedido `na_fila`. Comita sozinho.
+    """Limpa órfãos, pega o pedido mais antigo (das três tabelas), executa e grava o desfecho. None se não há pedido `na_fila`. Comita sozinho.
     `agora` (relógio do banco por padrão) só vale para o limite de órfãos (teste); `runner` é repassado a `rodadas.executar` (teste); `batimento_s` é o intervalo do batimento (teste)."""
     conn.rollback()
     orfaos = limpar_orfaos(conn, agora=agora)
@@ -709,7 +863,7 @@ def executar_um(conn: Any, *, agora: Any = None, runner: Callable[[list[str]], i
         conn.rollback()
         perdida = not _finalizar(conn, p, s["status"], s["erro"], rodada_id=s["rodada_id"], decisao_id=s["decisao_id"], andamento=s["andamento"])
     conn.commit()
-    return {"tabela": p["tabela"], "id": str(p["id"]), "tipo": p.get("tipo") or TIPO_DECISAO, "status": s["status"], "erro": s["erro"], "rodada_id": s["rodada_id"], "decisao_id": s["decisao_id"],
+    return {"tabela": p["tabela"], "id": str(p["id"]), "tipo": p.get("tipo") or TIPO_DA_TABELA[p["tabela"]], "status": s["status"], "erro": s["erro"], "rodada_id": s["rodada_id"], "decisao_id": s["decisao_id"],
             "andamento": s["andamento"], "batidas": bat.batidas, "falhas_do_batimento": bat.falhas, "finalizacao_perdida": perdida, "orfaos": orfaos}
 
 
