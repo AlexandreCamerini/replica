@@ -1,1 +1,57 @@
 /* Central de coleta · tela fontes (D338.F5b). Tokens do admin.css (--adm-*, --ds-*). Sem recurso remoto: nada de @import url, fonte ou imagem externa. */
+
+.admin-central .adm-fontes__legenda { margin: 0 0 var(--ds-space-4); }
+.admin-central .adm-fontes__mono { font-family: var(--ds-font-mono); font-size: var(--ds-text-xs); overflow-wrap: anywhere; }
+.admin-central .adm-fontes__sub { display: block; }
+.admin-central .adm-fontes__estado { display: grid; gap: var(--ds-space-2); justify-items: start; }
+
+/* As cinco medidas, cada uma por si (sem nota única). Barra decorativa; o texto ao lado é o dado. */
+.admin-central .adm-fm { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(5.5rem, 1fr)); gap: var(--ds-space-4); min-width: 30rem; }
+.admin-central .adm-fm__item { display: grid; gap: var(--ds-space-1); font-size: var(--ds-text-xs); line-height: var(--ds-leading-xs); }
+.admin-central .adm-fm__rot { color: var(--adm-muted); }
+.admin-central .adm-fm__barra { display: block; height: var(--ds-space-3); border: var(--ds-border-hairline) solid var(--adm-ink); background: var(--adm-sheet); position: relative; }
+.admin-central .adm-fm__barra > i { display: block; height: 100%; background: var(--adm-ink); }
+.admin-central .adm-fm__item[data-sem-dado="true"] .adm-fm__barra { border-style: dashed; border-color: var(--adm-muted); }
+.admin-central .adm-fm__item[data-sem-dado="true"] .adm-fm__val { color: var(--adm-muted); }
+.admin-central .adm-fm__val { font-weight: 600; font-variant-numeric: tabular-nums; }
+.admin-central .adm-fm__dica { color: var(--adm-muted); font-weight: 400; }
+.admin-central .adm-fm--grande { min-width: 0; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.admin-central .adm-fm--grande .adm-fm__item { font-size: var(--ds-text-sm); line-height: var(--ds-leading-sm); }
+.admin-central .adm-fm--grande .adm-fm__barra { height: var(--ds-space-4); }
+
+/* Abas da ficha: links com aria-current (a aba fica na URL) */
+.admin-central .adm-fontes__abas { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); margin: 0; padding: 0; list-style: none; }
+.admin-central .adm-fontes__painel { display: grid; gap: var(--ds-space-6); }
+.admin-central .adm-fontes__painel > section { display: grid; gap: var(--ds-space-4); }
+.admin-central .adm-fontes__painel h2 { margin: 0; }
+.admin-central .adm-fontes__painel h3 { margin: 0; }
+.admin-central .adm-fontes__cabeca { display: grid; gap: var(--ds-space-3); }
+.admin-central .adm-fontes__cabeca-linha { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-4) var(--ds-space-6); }
+
+/* Linha do tempo de estado e listas de runs bloqueados */
+.admin-central .adm-fontes__linha { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-4); }
+.admin-central .adm-fontes__linha > li { border-left: var(--ds-border-rail) solid var(--border); padding-left: var(--ds-space-5); display: grid; gap: var(--ds-space-1); }
+.admin-central .adm-fontes__linha > li[data-tipo="estado"] { border-left-color: var(--adm-ink); }
+.admin-central .adm-fontes__motivo { color: var(--adm-ink); }
+.admin-central .adm-fontes__bloqueio { border: var(--ds-border-control) solid var(--danger); border-left-width: var(--ds-border-rail); padding: var(--ds-space-4) var(--ds-space-5); display: grid; gap: var(--ds-space-2); background: var(--adm-sheet); }
+.admin-central .adm-fontes__bloqueio p { margin: 0; }
+.admin-central .adm-fontes__etapa { display: grid; gap: var(--ds-space-1); }
+
+/* Tabelas simples da ficha (conjuntos, série diária, contrato) */
+.admin-central .adm-fontes__tabela { width: 100%; border-collapse: collapse; font-size: var(--ds-text-sm); }
+.admin-central .adm-fontes__tabela caption { text-align: left; font-weight: 600; padding-bottom: var(--ds-space-3); }
+.admin-central .adm-fontes__tabela th,
+.admin-central .adm-fontes__tabela td { text-align: left; vertical-align: top; padding: var(--ds-space-3) var(--ds-space-4); border-bottom: var(--ds-border-hairline) solid var(--border); }
+.admin-central .adm-fontes__tabela th[scope="col"] { background: var(--adm-sheet); border-bottom-color: var(--adm-ink); }
+.admin-central .adm-fontes__tabela td.adm-fontes__num,
+.admin-central .adm-fontes__tabela th.adm-fontes__num { text-align: right; font-variant-numeric: tabular-nums; }
+.admin-central .adm-fontes__tabela td[data-zero="true"] { color: var(--adm-muted); }
+
+/* Ações da fonte (pedidos) */
+.admin-central .adm-fontes__acoes { display: grid; gap: var(--ds-space-6); }
+.admin-central .adm-fontes__acao { display: grid; gap: var(--ds-space-4); border: var(--ds-border-hairline) solid var(--border); padding: var(--ds-space-5); background: var(--adm-sheet); max-width: var(--ds-layout-reading-max); }
+.admin-central .adm-fontes__acao h3 { margin: 0; }
+.admin-central .adm-fontes__acao textarea { min-height: calc(3 * var(--ds-leading-base)); resize: vertical; }
+.admin-central .adm-fontes__erro { color: var(--danger); font-weight: 600; margin: 0; }
+.admin-central .adm-fontes__aviso-fixo { border: var(--ds-border-control) solid var(--adm-ink); padding: var(--ds-space-4) var(--ds-space-5); background: var(--adm-sheet); }
+.admin-central .adm-fontes__aviso-fixo p { margin: 0; }

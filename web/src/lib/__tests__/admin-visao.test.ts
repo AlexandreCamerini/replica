@@ -4,7 +4,7 @@ import { causaLegivel, codificarCursor, decodificarCursor, ehIdempotente, escopo
 import { CONSULTAS_VISAO, SQL_VISAO_COLETA_ACOES, SQL_VISAO_REVISAO_ACOES, SQL_VISAO_REVISAO_POR_CLASSE } from "../admin/sql-visao.ts";
 import { alertasDaVisao, duracaoCurta, lerAndamento, percentual, type DadosVisao } from "../admin/visao-geral.ts";
 
-const vazio: DadosVisao = { agora: null, acoesComFalha24h: 0, pendenciasVencidas: 0, pendenciasVencem24h: 0, rodadasComProblema: [], emAndamento: [], coletaPorSituacao: {}, revisaoPorClasse: {}, coletaAcoes: { naFila: 0, emExecucao: 0 }, revisaoAcoes: { naFila: 0, emExecucao: 0 } };
+const vazio: DadosVisao = { agora: null, acoesComFalha24h: 0, pendenciasVencidas: 0, pendenciasVencem24h: 0, rodadasComProblema: [], emAndamento: [], coletaPorSituacao: {}, revisaoPorClasse: {}, coletaAcoes: { naFila: 0, emExecucao: 0 }, revisaoAcoes: { naFila: 0, emExecucao: 0 }, fontesAlerta: [], runsBloqueados: [], publicacaoRetida: null, referenciasVencidas: { total: 0, maisAntiga: null } };
 
 test("as consultas da Visão geral e da Atividade só leem (mesmas regras de admin-sql.test.ts)", () => {
   assert.ok(Object.keys(CONSULTAS_VISAO).length >= 6);
@@ -91,8 +91,8 @@ test("andamento: barra só com 'feitas de total' numéricos e coerentes; senão 
   assert.equal(duracaoCurta(3900), "1 h 05 min");
 });
 
-test("bloco Coleta conta só adm_pedidos; decisões só no bloco Revisão (nunca somadas)", () => {
-  assert.match(SQL_VISAO_COLETA_ACOES, /from adm_pedidos\s*$/m);
+test("bloco Coleta conta adm_pedidos e adm_pedidos_fonte; decisões só no bloco Revisão (nunca somadas)", () => {
+  assert.match(SQL_VISAO_COLETA_ACOES, /from adm_pedidos union all select status from adm_pedidos_fonte/);
   assert.ok(!/adm_pedidos_decisao/.test(SQL_VISAO_COLETA_ACOES), "a consulta do bloco Coleta não pode ler adm_pedidos_decisao");
   assert.match(SQL_VISAO_REVISAO_ACOES, /adm_pedidos_decisao/);
   assert.ok(!/from adm_pedidos\s*$/m.test(SQL_VISAO_REVISAO_ACOES));
@@ -101,4 +101,22 @@ test("bloco Coleta conta só adm_pedidos; decisões só no bloco Revisão (nunca
 test("revisão por classe: vencidas e vencem em 24 h são faixas separadas (sem sobreposição)", () => {
   assert.match(SQL_VISAO_REVISAO_POR_CLASSE, /vence_em < now\(\)\)::int as vencidas/);
   assert.match(SQL_VISAO_REVISAO_POR_CLASSE, /vence_em >= now\(\) and vence_em < now\(\) \+ interval '24 hours'\)::int as vencem_24h/);
+});
+
+test("alertas F5b: fonte degradada e run bloqueado aparecem com link para a causa; referência vencida e publicação retida também", () => {
+  const dados: DadosVisao = {
+    ...vazio,
+    fontesAlerta: [{ slug: "tse", nome: "TSE", estado: "degradada", slaVencida: false, slaHoras: 24, ultimaBoa: null }, { slug: "ibge", nome: "IBGE", estado: "ativa", slaVencida: true, slaHoras: 48, ultimaBoa: null }],
+    runsBloqueados: [{ id: "11111111-1111-4111-8111-111111111111", dataset: "tse.candidatos.2024", iniciado_em: null, regra: "volume" }],
+    publicacaoRetida: { criado_em: null, invariantes: 2, origem: "run-due" },
+    referenciasVencidas: { total: 3, maisAntiga: null },
+  };
+  const a = alertasDaVisao({ dados, processador: { parado: false, motivoParado: null } });
+  const por = (c: string) => a.find((x) => x.chave === c)!;
+  assert.equal(por("fonte-tse").href, "/admin/fontes/tse?aba=execucoes");
+  assert.match(por("fonte-ibge").texto, /SLA vencida/);
+  assert.equal(por("bloqueado-11111111-1111-4111-8111-111111111111").href, "/admin/execucoes/run/11111111-1111-4111-8111-111111111111");
+  assert.equal(por("publicacao").href, "/admin/execucoes?visao=publicacoes");
+  assert.equal(por("referencias").href, "/admin/dicionario?aba=referencias");
+  assert.ok(a.every((x) => x.href.startsWith("/admin/")));
 });

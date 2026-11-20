@@ -103,5 +103,5 @@ export function destinoDaFicha(classe: string, chave: string): string {
 /** Slug de fonte aceito como valor de filtro e de link. */
 export const SLUG_FONTE = SLUG;
 export const slugDeFonteValido = (v: unknown): v is string => typeof v === "string" && SLUG.test(v);
-/** Endereço da tela Fontes filtrada por um slug válido; slug inválido: null (o chamador mostra texto, não link). */
-export const hrefDaFonte = (slug: unknown): string | null => (slugDeFonteValido(slug) ? `/admin/fontes?${PREFIXO_FILTRO}fonte=${encodeURIComponent(slug)}` : null);
+/** Endereço da ficha da fonte (/admin/fontes/<slug>, aba padrão Resumo). Só aceita a regra do cadastro (minúsculas, números, hífen), para o link nunca levar a um 404; slug fora dela: null (o chamador mostra texto, não link). */
+export const hrefDaFonte = (slug: unknown): string | null => (typeof slug === "string" && /^[a-z0-9-]{1,100}$/.test(slug) ? `/admin/fontes/${encodeURIComponent(slug)}` : null);

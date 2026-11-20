@@ -196,7 +196,9 @@ def test_matriz_de_tabelas_exata(su):
     for o in outras:
         for priv in PRIVS:
             if o["relname"] == "cad_fonte_metricas" and priv == "SELECT":
-                continue  # 0185 (D338.6): a única view do admin_central, só leitura (security_invoker)
+                continue  # 0185 (D338.6): view do admin_central, só leitura (security_invoker)
+            if o["relname"] == "cad_referencias" and priv == "SELECT":
+                continue  # 0190 (D338 F5b): view das ref_*, só leitura (security_invoker = false; a central não tem grant nas ref_*)
             if o["relkind"] != "S":
                 assert not su.execute("select has_table_privilege(%s, %s, %s) as p", (ROLE, f"public.{o['relname']}", priv)).fetchone()["p"], (o, priv)
 
@@ -528,3 +530,17 @@ def test_criado_em_pelo_relogio_e_nao_pelo_inicio_da_transacao(central, pendenci
         for q, p in ((ped, (uuid.uuid4().hex,)), (dec, (pendencia, uuid.uuid4().hex))):
             e, _ = tentar(central, q, p)
             assert isinstance(e, pe.InsufficientPrivilege) and "row-level security" in str(e), f"{q[:30]}: {type(e).__name__} {e}"
+
+
+def test_cad_referencias_so_select_e_sem_grant_nas_ref(su):
+    """0190 (D338 F5b): a central lê as referências só pela view; nenhuma ref_* ganha grant."""
+    if not su.execute("select to_regclass('public.cad_referencias') is not null as ok").fetchone()["ok"]:
+        pytest.skip("0190 não aplicada")
+    assert su.execute("select has_table_privilege(%s, 'public.cad_referencias', 'SELECT') as p", (ROLE,)).fetchone()["p"]
+    for priv in ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"):
+        assert not su.execute("select has_table_privilege(%s, 'public.cad_referencias', %s) as p", (ROLE, priv)).fetchone()["p"], priv
+    for r in ("web_reader", "web_writer", "anon", "authenticated"):
+        if su.execute("select 1 from pg_roles where rolname = %s", (r,)).fetchone():
+            assert not su.execute("select has_table_privilege(%s, 'public.cad_referencias', 'SELECT') as p", (r,)).fetchone()["p"], r
+    for t in ("ref_governo_uf", "ref_governador_excecao", "ref_prefeito_excecao", "ref_presidente_tse", "ref_cota_deputado", "ref_vereador_faixa", "ref_vereador_excecao"):
+        assert not su.execute("select has_table_privilege(%s, %s, 'SELECT') as p", (ROLE, f"public.{t}")).fetchone()["p"], t

@@ -7,8 +7,7 @@ import { Status, StatusDe } from "./status.tsx";
 
 // Blocos da VISÃO GERAL (spec §3.1), todos Server Components, na ordem fixa da tela:
 //   1. <AlertasDaVisao>   2. <EmAndamento>   3. <BlocoColeta> e <BlocoRevisao> lado a lado, NUNCA somados   (4. o mapa fica no PainelVivo)
-// Cada alerta é uma linha com link para a causa. Fontes degradadas, execuções bloqueadas pelo portão e referências vencidas ainda não têm dado (F2/F1/F3): a linha discreta
-// "Fontes e portões: disponível depois da F2" diz isso, sem inventar número.
+// Cada alerta é uma linha com link para a causa: fonte degradada, suspensa ou com SLA vencida (calculada na hora), execução bloqueada pelo portão, publicação retida e referência vencida (F5b).
 
 const LINK_ERRO = { tom: "erro", rotulo: "Tentar de novo" } as const;
 
@@ -48,7 +47,6 @@ export function AlertasDaVisao({ dados, processador }: { dados: DadosVisao; proc
           ))}
         </ul>
       )}
-      <p className="adm-ajuda adm-vg__nota">Fontes e portões: disponível depois da próxima etapa do coletor (fontes degradadas, execuções bloqueadas e referências vencidas ainda não têm dado).</p>
     </section>
   );
 }

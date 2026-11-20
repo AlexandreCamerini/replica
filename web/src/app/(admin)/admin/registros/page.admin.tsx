@@ -12,7 +12,7 @@ import { estadoDoTerritorio } from "@/lib/admin/estado-tela";
 import { exigirAdmin } from "@/lib/admin/guarda";
 import { nomesDeMunicipios } from "@/lib/admin/nomes-geo";
 import { nomeDaClasse, nomeDaUf, nomeDoTerritorio, UFS } from "@/lib/admin/rotulos";
-import { destinoDaFicha } from "@/lib/admin/revisao-url";
+import { destinoDaFicha, hrefDaFonte } from "@/lib/admin/revisao-url";
 import { lerCursor, lerFiltros } from "@/lib/admin/tabela-url";
 import { CLASSES, type FiltroRegistros, type RegistroLista } from "@/lib/admin/tipos";
 
@@ -161,7 +161,7 @@ export default async function PaginaRegistros({ searchParams }: { searchParams: 
                       {r.ficha.fontes.map((s, i) => (
                         <span key={`${s}-${i}`}>
                           {i > 0 ? ", " : ""}
-                          {SLUG.test(s) ? <Link href={`/admin/fontes?f_fonte=${encodeURIComponent(s)}`}>{s}</Link> : s}
+                          {SLUG.test(s) ? <Link href={hrefDaFonte(s) ?? "/admin/fontes"}>{s}</Link> : s}
                         </span>
                       ))}
                     </span>

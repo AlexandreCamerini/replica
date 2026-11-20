@@ -212,7 +212,7 @@ test("nada do grupo escreve fora do pedido: sem SQL no grupo (só lib/admin) e s
 
 test("toda página do grupo chama exigirAdmin() na primeira instrução, antes de qualquer await", () => {
   const paginas = doGrupo.filter((f) => /\/page\.admin\.tsx$/.test(f));
-  const esperadas = ["", "uf/[uf]", "fila", "ficha/[classe]/[chave]", "rodadas", "rodadas/[id]", "registros", "fontes", "execucoes", "dicionario", "revisao", "atividade"].map((p) => join(GRUPO, "admin", p, "page.admin.tsx"));
+  const esperadas = ["", "uf/[uf]", "fila", "ficha/[classe]/[chave]", "rodadas", "rodadas/[id]", "registros", "fontes", "fontes/[slug]", "execucoes", "execucoes/run/[id]", "dicionario", "revisao", "atividade"].map((p) => join(GRUPO, "admin", p, "page.admin.tsx"));
   const entrada = ["entrar", "entrar/fator"].map((p) => join(GRUPO, "admin", p, "page.admin.tsx"));
   assert.deepEqual(paginas, [...esperadas, ...entrada].sort());
   for (const f of entrada) {

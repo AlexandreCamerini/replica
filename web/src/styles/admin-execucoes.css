@@ -1,1 +1,50 @@
 /* Central de coleta · tela execucoes (D338.F5b). Tokens do admin.css (--adm-*, --ds-*). Sem recurso remoto: nada de @import url, fonte ou imagem externa. */
+
+/* abas e visões: links comuns, a atual marcada por aria-current (o .chip do admin.css já a destaca) */
+.admin-central .adm-exec__abas { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); margin: var(--ds-space-5) var(--ds-space-3); }
+
+/* alerta do run bloqueado: barra grossa em --danger, texto escrito (a cor só reforça) */
+.admin-central .adm-exec__bloqueio { margin: var(--ds-space-3); padding: var(--ds-space-6); background: var(--adm-sheet); border: var(--ds-border-control) solid var(--danger); border-left-width: var(--ds-border-rail); }
+.admin-central .adm-exec__bloqueio h2 { margin: var(--ds-space-3) 0; }
+.admin-central .adm-exec__bloqueio p { margin: 0 0 var(--ds-space-3); }
+
+/* lista de definição (cabeçalho do run, delta, bloqueio): rótulo em cima, valor embaixo, em colunas que quebram */
+.admin-central .adm-exec__def { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--ds-space-5) var(--ds-space-8); margin: var(--ds-space-4) 0; }
+.admin-central .adm-exec__def dt { color: var(--adm-muted); font-size: var(--ds-text-sm); }
+.admin-central .adm-exec__def dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* linha do tempo das etapas: trilho à esquerda, uma etapa por item */
+.admin-central .adm-exec__tempo { list-style: none; margin: var(--ds-space-5) 0; padding: 0 0 0 var(--ds-space-6); border-left: var(--ds-border-rail) solid var(--border); }
+.admin-central .adm-exec__etapa { margin: 0 0 var(--ds-space-5); padding-left: var(--ds-space-5); }
+.admin-central .adm-exec__etapa-nome { font-weight: 600; }
+.admin-central .adm-exec__etapa-cab { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3); }
+.admin-central .adm-exec__etapa-corpo { margin-top: var(--ds-space-3); }
+.admin-central .adm-exec__etapa-corpo p { margin: 0 0 var(--ds-space-3); }
+.admin-central .adm-exec__etapa[data-situacao="reprovada"] { border-left: var(--ds-border-rail) solid var(--danger); margin-left: calc(var(--ds-space-6) * -1 - var(--ds-border-rail)); padding-left: var(--ds-space-5); }
+.admin-central .adm-exec__etapa-det > summary { cursor: pointer; min-height: var(--ds-layout-tap-min); display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3); }
+.admin-central .adm-exec__sem-etapas { color: var(--adm-muted); }
+
+/* colunas curtas das listas: etapa, regra, medido contra esperado; linhas e situações em pilha */
+.admin-central .adm-exec__etapa-curta { display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.admin-central .adm-exec__regra-curta { font-size: var(--ds-text-xs); color: var(--adm-muted); white-space: normal; }
+.admin-central .adm-exec__linhas { display: flex; flex-direction: column; font-size: var(--ds-text-xs); font-variant-numeric: tabular-nums; }
+.admin-central .adm-exec__situacoes { display: flex; flex-direction: column; gap: var(--ds-space-2); }
+
+/* delta: um cartão por tabela e escopo */
+.admin-central .adm-exec__delta { margin: 0 0 var(--ds-space-6); padding: var(--ds-space-5); border: var(--ds-border-hairline) solid var(--border); background: var(--adm-sheet); }
+.admin-central .adm-exec__delta[data-bloqueado="true"] { border-color: var(--danger); border-left-width: var(--ds-border-rail); }
+.admin-central .adm-exec__delta h3 { margin: 0 0 var(--ds-space-3); }
+.admin-central .adm-exec__etiquetas { display: flex; flex-wrap: wrap; gap: var(--ds-space-4); margin: 0 0 var(--ds-space-3); }
+.admin-central .adm-exec__chaves ul { margin-top: var(--ds-space-3); }
+
+/* publicações próximas do run */
+.admin-central .adm-exec__publicacoes { padding-left: var(--ds-space-7); }
+.admin-central .adm-exec__publicacoes li { margin-bottom: var(--ds-space-3); }
+.admin-central .adm-exec__publicacoes li[data-publicacao-retida="true"] { border-left: var(--ds-border-rail) solid var(--warning); padding-left: var(--ds-space-4); margin-left: calc(var(--ds-space-4) * -1 - var(--ds-border-rail)); }
+.admin-central tr[data-estado="publicacao_retida"] > * { border-left-color: var(--warning); }
+.admin-central tr[data-estado="publicacao_retida"] > :first-child { border-left: var(--ds-border-rail) solid var(--warning); }
+.admin-central tr[data-estado="execucao_bloqueada"] > :first-child,
+.admin-central tr[data-estado="run_bloqueado"] > :first-child { border-left: var(--ds-border-rail) solid var(--danger); }
+
+.admin-central .adm-exec__acoes { margin: var(--ds-space-4) var(--ds-space-3); }
+.admin-central .adm-exec__resumo-curto { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-4); margin: var(--ds-space-3); }

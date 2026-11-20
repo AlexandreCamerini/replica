@@ -135,7 +135,7 @@ test.describe("estados de tela", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [url, colunas] of [
       ["/admin/revisao", ["", "Registro", "Tipo de revisão", "Campo", "Tipo de pendência", "Vence", "UF", "Fonte", "Situação"]],
-      ["/admin/execucoes", ["Coletor", "Modo", "Situação", "Iniciada", "Finalizada", "Tentativas"]],
+      ["/admin/execucoes", ["Coletor", "Escopo", "Situação", "Etapa atual ou de falha", "Linhas", "Delta", "Início", "Duração"]],
     ] as const) {
       await page.goto(url);
       const tabela = page.getByRole("table").first();
