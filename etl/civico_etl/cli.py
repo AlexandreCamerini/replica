@@ -31,7 +31,11 @@ Ficam para resposta a incidente. A rotina roda `identity.repairs` depois de tse.
   civico-etl revisar [chave] [--aprovar|--reprovar] --revisor "Nome"  # fila, leitura e publicação por pessoa
   civico-etl verificar [chave] [--limit N] [--force]                 # agentes conferem o rascunho; ensaio até VERIFICACAO_AGENTICA=on (D293)
   civico-etl check                                                   # invariantes; exit 1 se alguma quebrar
-  civico-etl run-due [--dry-run] [--only TAREFA --force]             # agenda (D250): roda o que venceu, check e alerta; exit 2 = alerta
+  civico-etl run-due [--dry-run] [--only TAREFA --force]             # agenda (D250): roda o que venceu, publica e alerta; exit 2 = alerta
+  civico-etl publicar                                                # D338.3b: invariantes e, só se passam, revalidate; exit 3 = retido
+  civico-etl <job> --forcar-delete "JUSTIFICATIVA"                   # D338.3a: passa a trava de proporção do delete, com registro
+
+Códigos de saída: 0 ok, 1 erro ou check quebrado, 2 alerta da agenda, 3 bloqueado por portão (D338.3: carga desfeita ou publicação retida).
   civico-etl admin inventario|vinculos|previa|rodada|relatorio|proposta|fila|pendencia|decidir|aplicar|identidade|parecer|candidata|executor|pedido [--json]  # administração de coleta: inventário de coletores e vínculos de fonte/URL
 """
 
@@ -43,14 +47,38 @@ import os
 import sys
 from datetime import date
 
-from . import db
+from . import db, portao
 
 logging.basicConfig(level=os.environ.get("ETL_LOG", "INFO"), format="%(asctime)s %(name)s %(levelname)s %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
 log = logging.getLogger("etl")
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
+    """Ponto de entrada. Tira o --forcar-delete (vale para todo despacho, inclusive os parsers próprios) e traduz o portão
+    reprovado em saída 3."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    antes = os.environ.pop(portao.ENV_FORCAR, None)  # o executor chama main em processo: a justificativa vale só para esta chamada
+    try:
+        if "--forcar-delete" in args:
+            i = args.index("--forcar-delete")
+            try:
+                os.environ[portao.ENV_FORCAR] = portao.validar_justificativa(args[i + 1] if i + 1 < len(args) else None)
+            except ValueError as e:
+                log.error("%s", e)
+                return 1
+            del args[i:i + 2]
+        try:
+            return _main(args)
+        except portao.PortaoReprovado as e:
+            log.error("BLOQUEADO pelo portão de carga: %s", e)
+            return 3
+    finally:
+        os.environ.pop(portao.ENV_FORCAR, None)
+        if antes is not None:
+            os.environ[portao.ENV_FORCAR] = antes
+
+
+def _main(args: list[str]) -> int:
     if args and args[0] == "purge-raw":  # D12: apaga o bruto vencido (90 dias dos diários); eleição do TSE é permanente
         from . import rawstore
         from .db import connect
@@ -89,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return sapl_main(args)
     p = argparse.ArgumentParser(prog="civico-etl", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("job", choices=["seed", "ibge.places", "ibge.populacao", "ibge.malhas", "tse.candidatos", "tse.votos", "tse.contas", "tse.fix019", "tse.fix032", "tse.fix035", "identity.fix038", "identity.fix041", "identity.fix033", "identity.fix033.devolver", "identity.repairs", "camara.diario", "camara.noturna", "camara.presenca", "camara.equipe", "senado.diario", "senado.noturna", "senado.secretas", "agenda.congresso", "parlamento.extras", "identity.dedupe", "derive.stats", "pauta", "rascunho", "revisar", "verificar", "check", "all", "governos.indicadores", "receita.arrecadacao"])
+    p.add_argument("job", choices=["publicar", "seed", "ibge.places", "ibge.populacao", "ibge.malhas", "tse.candidatos", "tse.votos", "tse.contas", "tse.fix019", "tse.fix032", "tse.fix035", "identity.fix038", "identity.fix041", "identity.fix033", "identity.fix033.devolver", "identity.repairs", "camara.diario", "camara.noturna", "camara.presenca", "camara.equipe", "senado.diario", "senado.noturna", "senado.secretas", "agenda.congresso", "parlamento.extras", "identity.dedupe", "derive.stats", "pauta", "rascunho", "revisar", "verificar", "check", "all", "governos.indicadores", "receita.arrecadacao"])
     p.add_argument("key", nargs="?", help="rascunho/revisar/verificar: chave da proposta, ex. camara-pl-79-2020")
     p.add_argument("--year", type=int, action="append", help="ano (repetível)")
     p.add_argument("--uf", action="append", help="só esta UF (repetível; TSE e Câmara)")
@@ -110,11 +138,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--conferido", metavar="CÓDIGO", help="revisar: código mostrado ao ler o rascunho; obrigatório para aprovar")
     p.add_argument("--frase", action="append", default=[], metavar='CAMPO="TEXTO"', help="revisar: reescreve a frase do campo; o trecho fica (repetível)")
     p.add_argument("--apply", action="store_true", help="tse.fix019/tse.fix032/tse.fix035/identity.fix033/identity.fix038/identity.fix041: gravar a correção (sem isto, dry-run)")
-    a = p.parse_args(argv)
+    a = p.parse_args(args)
 
     conn = db.connect()
     today = date.today()
     try:
+        if a.job == "publicar":
+            return portao.publicar(conn, "cli:publicar")
         if a.job in ("seed", "all"):
             from .jobs.seed import run_seed
 
@@ -224,6 +254,9 @@ def main(argv: list[str] | None = None) -> int:
             from .jobs.derive_stats import run_derive
 
             run_derive(conn)
+            if not portao.publicacao_adiada():  # D338.3b: o run-due publica uma vez, no fim; a CLI direta e o executor publicam aqui
+                # D338.9: carga boa sai 0 mesmo com a publicação retida (registrada em col_publicacoes e no log); quem sai 3 é `publicar`
+                portao.publicar(conn, f"cli:{a.job}")
         if a.job in ("pauta", "all"):
             from .jobs.pauta import run_pauta
 

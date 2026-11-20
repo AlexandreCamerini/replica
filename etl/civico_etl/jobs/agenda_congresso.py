@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 
+from .. import portao
 from ..db import SkipUnchanged, run, upsert
 from ..http import fetch_json, paginate_camara
 from ..util import nz
@@ -186,8 +187,9 @@ def _save(conn: psycopg.Connection, r, body: str, house_default: str, events: li
         keep = {(row[0], row[1]) for row in item_rows}
         old = conn.execute("select id, agenda_event_id, position from agenda_items where agenda_event_id = any(%s)", (refreshed,)).fetchall()
         gone = [o["id"] for o in old if (o["agenda_event_id"], o["position"]) not in keep]
-        if gone:
-            conn.execute("delete from agenda_items where id = any(%s)", (gone,))
+        if gone:  # D338.3a: pauta relida vazia (404) para eventos cheios bloqueia, não apaga
+            portao.apagar(conn, "agenda_items", escopo="agenda_event_id = any(%s)", escopo_params=[refreshed],
+                          alvo="id = any(%s)", alvo_params=[gone], chave="id", rotulo="eventos relidos")
     r.add(len(upsert(conn, "agenda_items", item_cols, item_rows, ["agenda_event_id", "position"], returning=["id"])))
 
 

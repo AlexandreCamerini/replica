@@ -312,7 +312,7 @@ def test_politica_de_ausentes_confere_com_os_deletes_do_codigo():
     }
     for cid, (arq, funcs) in deletes.items():
         assert POR_ID[cid].ausentes.politica != "nao_apaga"
-        assert all("delete from" in _funcao(arq, f).lower() for f in funcs), cid
+        assert all(("delete from" in _funcao(arq, f).lower() or "portao.apagar(" in _funcao(arq, f)) for f in funcs), cid  # D338.3a
     # sem delete: tse.votos (funções que ele chama), emendas e sapl.py inteiros
     for f in ("run_votes", "_apply", "_apply_ue", "_place_votes", "_mark_cassados", "aggregate_votes"):
         assert "delete from" not in _funcao("jobs/tse_votos_contas.py", f).lower()
@@ -324,7 +324,7 @@ def test_politica_de_ausentes_confere_com_os_deletes_do_codigo():
     cgu = _funcao("jobs/sancoes.py", "run_cgu")
     assert "state.truncated" in cgu and "elif not parsed" in cgu and "len(parsed) * 2 < have" in cgu
     assert "raise RuntimeError" in _funcao("jobs/tse_votos_contas.py", "_origin_entries")
-    assert "delete from proposal_authors" in _funcao("jobs/assembleias.py", "write_proposals")
+    assert 'portao.apagar(conn, "proposal_authors"' in _funcao("jobs/assembleias.py", "write_proposals")  # D338.3a
     assert "source_key = any" in _funcao("jobs/assembleias.py", "write_expenses")
 
 

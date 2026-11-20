@@ -132,8 +132,11 @@ class ConexaoFalsa:
 def grav(monkeypatch):
     # assembleias.py altera http.RATE no import (assembleias.py:39): o monkeypatch devolve o valor original no fim do teste
     monkeypatch.setattr(H, "RATE", H.RATE)
+    from civico_etl import portao  # D338.3b: o passo publicar roda checks no banco; aqui a conexão é falsa
+
+    monkeypatch.setattr(portao, "publicar", lambda conn, origem, **k: 0)
     g = Gravador()
-    descobertas = _importadas("cli.py", "main") | _importadas("jobs/ale_cli.py", "main")
+    descobertas = _importadas("cli.py", "_main") | _importadas("jobs/ale_cli.py", "main")
     chaves = {f"{m}.{f}" for m, f in descobertas}
     assert chaves == set(PASSOS), f"run_* do despacho sem passo mapeado: {sorted(chaves - set(PASSOS))}; mapeados que sumiram: {sorted(set(PASSOS) - chaves)}"
     for chave, passo in PASSOS.items():

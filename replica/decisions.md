@@ -935,3 +935,23 @@ Decisões tomadas sem o dono, sob a autorização prévia da execução. Andamen
     - `camara_equipe.py:52` apaga toda a equipe com CSV vazio.
     - O cadastro vive em listas sobrepostas.
   - **Status:** proposto; nada implementado. Migrações a partir de 0160, depois que a 0159 entrar no `main`.
+- **D338.9 · Na F1, a carga boa sai 0 mesmo com a publicação retida; só `civico-etl publicar` sai 3 (orquestradora, decisão autônoma em 20/11/2026, com a autorização do dono).**
+  - **Contexto:** com o `publicar` encadeado na CLI, todo job que deriva passava a sair 3 em banco com invariante quebrada. Isso inclui toda base de teste e possivelmente produção hoje. Os códigos de saída, o executor da central e 60+ testes de caracterização dependem de "carga boa = 0".
+  - **Decisão:**
+    - a retenção da publicação fica em `col_publicacoes` e no log, e o job sai 0;
+    - o `run-due` chama `publicar` no fim, que sai 3 e vira alerta;
+    - o `civico-etl publicar` avulso também sai 3.
+  - **O que pago:** pela CLI direta ou pelo executor, a retenção não aparece no código de saída. A tela da F5b mostra `col_publicacoes`.
+- **D338.10 · Trava de proporção com piso e regra de esvaziamento (F1).**
+  - **Regra:** bloqueia quando o delete esvaziaria um escopo não vazio (leitura vazia ou truncada). Também bloqueia quando passa de 5 linhas (`PISO_DELETE`) e de 10% do escopo.
+  - **Por quê:** a fração pura bloqueava remoção legítima em conjunto pequeno (1 de 3 = 33%).
+  - **Limite próprio:** CGU, 50%, que é a trava que já existia.
+  - **Substituição de escopo:** `assembleias.write_proposals`, `camara_presenca` e `parlamento_extras` só registram, sem limite. O encolhimento é cobrado pelo contrato de volume.
+  - **Testes HOJE:** `test_deletes.py` foi invertido para o lote vazio, que agora bloqueia.
+- **D338.11 · O tamanho do conjunto mora em `col_etapas.medido` (regra `volume`), não numa coluna nova de `ingest_runs` (F1).**
+  - **Por quê:** `test_admin_migracao::test_colunas_existentes_nao_mudam` protege as colunas de `ingest_runs`. A 0160 só troca o check de status, que ganha `bloqueado`, como fez a 0131.
+  - **RLS e leitura:** ligada nas `col_*`, com policy de leitura para o `admin_central`, no padrão da 0153.
+- **D338.12 · A F1 editou `catalogo/` (dono: F2) em três pontos (orquestradora).**
+  - **Pontos:** comando `publicar` em `comandos.py`; linhas citadas nas guardas de `coletores_a.py` e `coletores_b.py`; `cli.main` virou invólucro de `_main`.
+  - **Por quê:** os testes de paridade entre catálogo e código exigem isso no mesmo commit.
+  - **Conflito com a F2:** resolvido na integração. A sessão F2 foi avisada.

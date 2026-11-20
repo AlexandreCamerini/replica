@@ -58,6 +58,7 @@ COMANDOS: tuple[Comando, ...] = (
     Comando("revisar", C.FLUXO_DE_IA, "jobs/revisar.py", "cli", ("key", "--aprovar", "--reprovar", "--revisor", "--motivo", "--nao-diz", "--conferido", "--frase"), (), None),
     Comando("verificar", C.FLUXO_DE_IA, "jobs/verificar.py", "cli", ("key", "--limit", "--force"), (), None),
     Comando("check", C.CHECAGEM, "jobs/checks.py", "cli", (), (), None),
+    Comando("publicar", C.CHECAGEM, "jobs/checks.py", "cli", (), (), None),  # D338.3b: invariantes e, só se passam, revalidate (portao.publicar)
     # `all` é a sequência seed .. check (cli.py:113-253). As condições de cli.py:214 e :218 também valem para ele.
     Comando("all", C.DESPACHANTE, "cli.py", "cli", ("--year", "--uf", "--all", "--votes", "--limit", "--no-expenses", "--force"), _DEDUPE_DERIVE, None),
     Comando("governos.indicadores", C.COLETOR, "jobs/governos_indicadores.py", "cli", _FORCE, (), "governos.indicadores"),

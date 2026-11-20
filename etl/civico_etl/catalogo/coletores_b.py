@@ -191,7 +191,7 @@ COLETORES_B: tuple[Coletor, ...] = (
         ausentes=Ausentes(
             "apaga_com_guarda",
             guarda=(
-                "agenda_congresso.py:190 apaga os agenda_items de um evento que somem da pauta publicada agora, só de evento relido com sucesso "
+                "agenda_congresso.py:191 apaga (pelo portão de carga D338.3a: esvaziar a pauta dos eventos relidos bloqueia) os agenda_items de um evento que somem da pauta publicada agora, só de evento relido com sucesso "
                 "(items None = pauta com erro mantém a anterior, :176-177 e :206-208; a lista 'refreshed' vale só para eles, :184-189). A guarda não cobre o "
                 "404 da pauta da Câmara (:204-205): vira items=[] e apaga todos os itens do evento; nem sessão do Senado sem matérias (senado_items vazio). "
                 "agenda_events nunca é apagado"
@@ -278,7 +278,7 @@ COLETORES_B: tuple[Coletor, ...] = (
         ausentes=Ausentes(
             "apaga_com_guarda",
             guarda=(
-                "parlamento_extras.py:125 apaga os contatos (mandate_contacts) de fonte camara OU senado de todo mandato que teve ao menos um contato na rodada "
+                "parlamento_extras.py:126 apaga (pelo portão de carga D338.3a, só registro em col_deltas) os contatos (mandate_contacts) de fonte camara OU senado de todo mandato que teve ao menos um contato na rodada "
                 "(mids, :123-124): a guarda é 'mandato com contato novo', não a fonte do contato (contato do senado de um mandato com contato novo da câmara também sai). "
                 "Contato de outra fonte e de mandato sem contato na rodada sobrevive. O 404 de um parlamentar vira rejeição (:117-118), mas o try cobre o bloco inteiro: só o 404 do "
                 "detalhe do deputado (:62) acontece antes de qualquer contato e não apaga nada; 404 em órgãos, discursos ou comissões (:76, :82, :99, :108) vem depois de os contatos "
@@ -326,7 +326,7 @@ COLETORES_B: tuple[Coletor, ...] = (
         ausentes=Ausentes(
             "apaga_com_guarda",
             guarda=(
-                "camara_presenca.py:153-156 apaga TODA a presença (attendance) das sessões da Câmara do ano e regrava na mesma transação do run (:157): só chega ao delete "
+                "camara_presenca.py:153-157 apaga (pelo portão de carga D338.3a, só registro; o encolhimento é cobrado pelo contrato de volume) TODA a presença (attendance) das sessões da Câmara do ano e regrava na mesma transação do run (:157): só chega ao delete "
                 "quem tem os três CSV do ano (404 -> continue, :107-109) e entrada com checksum diferente do último run succeeded (:111-113). Sem guarda para lista vazia "
                 "(sem linhas, o ano fica sem presença) nem para deputado cujo /historico falhou (intervals None, :58-60 e :144-145): o registro anterior dele no ano sai e "
                 "não volta nesta rodada (com checksum igual, a seguinte pula; volta quando o checksum mudar e o /historico responder). :159-162 também zera is_deliberative das sessões do ano que não são deliberativas do Plenário"

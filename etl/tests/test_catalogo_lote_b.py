@@ -264,17 +264,18 @@ def test_delete_de_cada_coletor_esta_na_linha_citada_e_nao_ha_outros():
         return _fonte(arquivo).splitlines()[n - 1]
 
     assert "delete from attendance" in linha("jobs/senado_extras.py", 33)
-    assert "delete from agenda_items" in linha("jobs/agenda_congresso.py", 190)
-    assert "delete from attendance" in linha("jobs/camara_presenca.py", 154)
-    assert "delete from mandate_contacts" in linha("jobs/parlamento_extras.py", 125)
+    # D338.3a: os deletes de ausentes passam por portao.apagar (trava de proporção e col_deltas)
+    assert 'portao.apagar(conn, "agenda_items"' in linha("jobs/agenda_congresso.py", 191)
+    assert 'portao.apagar(conn, "attendance"' in linha("jobs/camara_presenca.py", 156)
+    assert 'portao.apagar(conn, "mandate_contacts"' in linha("jobs/parlamento_extras.py", 126)
     for arq, n in (("jobs/senado_extras.py", 1), ("jobs/agenda_congresso.py", 1), ("jobs/camara_presenca.py", 1), ("jobs/parlamento_extras.py", 1),
                    ("jobs/senado_diario.py", 0), ("jobs/pauta.py", 0)):
-        assert len(re.findall(r"delete from", _fonte(arq), flags=re.I)) == n, arq
+        assert len(re.findall(r"delete from|portao\.apagar\(", _fonte(arq), flags=re.I)) == n, arq
     politica = {c.id: c.ausentes.politica for c in COLETORES_B}
     assert politica == {"senado.diario": "apaga", "senado.noturna": "nao_apaga", "senado.secretas": "nao_apaga", "agenda.congresso": "apaga_com_guarda",
                         "pauta": "nao_apaga", "parlamento.extras": "apaga_com_guarda", "camara.presenca": "apaga_com_guarda"}
-    for cid, arq, n in (("senado.diario", "senado_extras.py", 33), ("agenda.congresso", "agenda_congresso.py", 190), ("camara.presenca", "camara_presenca.py", 154),
-                        ("parlamento.extras", "parlamento_extras.py", 125)):
+    for cid, arq, n in (("senado.diario", "senado_extras.py", 33), ("agenda.congresso", "agenda_congresso.py", 191), ("camara.presenca", "camara_presenca.py", 156),
+                        ("parlamento.extras", "parlamento_extras.py", 126)):
         citacoes = [(int(a), int(b or a)) for a, b in re.findall(rf"{re.escape(arq)}:(\d+)(?:-(\d+))?", POR_ID[cid].ausentes.guarda)]
         assert any(a <= n <= b for a, b in citacoes), (cid, citacoes)  # a linha do delete está numa das citações da guarda
 

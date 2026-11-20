@@ -17,6 +17,7 @@ from datetime import date
 
 import psycopg
 
+from .. import portao
 from ..db import SkipUnchanged, run, upsert
 from ..http import fetch
 from ..util import titlecase_pt
@@ -48,10 +49,12 @@ def run_equipe(conn: psycopg.Connection, *, force: bool = False) -> None:
                     role = f"Secretário parlamentar ({x['cargo']})" if x.get("cargo") else "Secretário parlamentar"
                     rows.append((pid, titlecase_pt(x["nome"]), role, None, "BRL", today, f"camara:{x['ponto']}"))
             persons = list({row[0] for row in rows})
-            # snapshot: quem saiu do gabinete sai da lista
-            conn.execute("delete from staff_members where source_key like 'camara:%%' and not (source_key = any(%s))", ([row[-1] for row in rows],))
+            # snapshot: quem saiu do gabinete sai da lista. D338.3a: arquivo vazio ou cabeçalho trocado (rows vazio) bloqueia, não apaga.
+            portao.apagar(conn, "staff_members", escopo="source_key like %s", escopo_params=["camara:%"],
+                          alvo="not (source_key = any(%s))", alvo_params=[[row[-1] for row in rows]], rotulo="camara:*")
             r.add(len(upsert(conn, "staff_members", ["person_id", "name", "role", "monthly_salary_cents", "currency", "as_of", "source_key"], rows,
                              ["source_key"], update=["person_id", "name", "role", "as_of"], returning=["id"])))
+            portao.medir(conn, "staff_members", escopo="source_key like %s", escopo_params=["camara:%"])
             if unknown:
                 r.notes.append(f"{len(unknown)} lotações de deputado fora do diretório")
             log.info("câmara equipe: %d secretários em %d gabinetes", len(rows), len(persons))

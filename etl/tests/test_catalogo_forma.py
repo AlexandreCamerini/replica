@@ -150,7 +150,7 @@ def test_classes_conhecidas_da_tabela_0_1():
 
 def test_comandos_sao_exatamente_os_da_cli():
     nomes = [c.nome for c in COMANDOS]
-    assert len(nomes) == len(set(nomes)) == 49
+    assert len(nomes) == len(set(nomes)) == 50
     assert set(nomes) == comandos_da_cli()
 
 

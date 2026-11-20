@@ -105,7 +105,7 @@ def agenda(monkeypatch, tmp_path):
     s = type("Ctx", (), {})()
     s.conn = _AgendaConn()
     s.due = []  # [(Task, motivo)] que o plan devolve
-    s.exits = {}  # nome da tarefa/"check" -> exit do subprocesso (padrão 0)
+    s.exits = {}  # nome da tarefa/"publicar" -> exit do subprocesso (padrão 0)
     s.stamps = {src: datetime.now(timezone.utc) for src in S.MAX_AGE_H}  # tudo em dia
     s.calls = []
     monkeypatch.delenv("ETL_ALERT_WEBHOOK", raising=False)
@@ -140,13 +140,14 @@ ARGV = ["run-due", "--only", "ibge.places"]  # --only: sem tarefa com janela, lo
 def test_run_due_sem_alerta_sai_0(agenda, capsys):
     agenda.due = [(next(t for t in S.TASKS if t.name == "ibge.places"), "nunca carregada")]
     assert cli.main(ARGV) == 0
-    assert agenda.calls == ["ibge.places", "derive.stats", "check"]
+    assert agenda.calls == ["ibge.places", "derive.stats", "publicar"]
     assert (agenda.state / "last-run.json").is_file()  # o alerta/relatório sai em tmp_path, não em etl/.state
 
 
 def test_run_due_com_check_quebrado_sai_2(agenda):
-    agenda.exits["check"] = 1
+    agenda.exits["publicar"] = 3  # D338.3b: a agenda publica no fim; invariante quebrada = publicação retida (saída 3)
     assert S.main(ARGV) == 2
+    assert "check" not in agenda.calls
 
 
 def test_run_due_com_tarefa_que_falha_sai_2(agenda):
@@ -181,6 +182,6 @@ def test_run_due_com_lock_travado_ha_mais_de_8h_sai_2(agenda):
 
 
 def test_run_due_dry_run_sai_0_mesmo_com_alerta_possivel(agenda, capsys):
-    agenda.exits["check"] = 1  # dry-run nem chama check
+    agenda.exits["publicar"] = 3  # dry-run nem chama publicar
     assert S.main(ARGV + ["--dry-run"]) == 0
     assert agenda.calls == []

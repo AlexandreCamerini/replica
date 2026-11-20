@@ -15,6 +15,7 @@ from datetime import date, datetime
 
 import psycopg
 
+from .. import portao
 from ..db import run, upsert
 from ..http import fetch_json, paginate_camara
 from ..util import midnight_br, nz, parse_date, parse_ts_br
@@ -121,8 +122,9 @@ def run_extras(conn: psycopg.Connection, *, since: date, force: bool = False) ->
 
         # contato: o que a fonte publica hoje substitui o anterior (mesma fonte)
         mids = list({c[0] for c in contacts})
-        if mids:
-            conn.execute("delete from mandate_contacts where mandate_id = any(%s::uuid[]) and source_id in (select id from sources where slug in ('camara','senado'))", (mids,))
+        if mids:  # D338.3a: substitui o escopo (só registro, com as chaves apagadas em col_deltas)
+            portao.apagar(conn, "mandate_contacts", escopo="mandate_id = any(%s::uuid[]) and source_id in (select id from sources where slug in ('camara','senado'))",
+                          escopo_params=[mids], alvo="true", chave="mandate_id::text || ':' || kind || ':' || value", limite=None, rotulo="contatos camara/senado")
         r.add(len(upsert(conn, "mandate_contacts", ["mandate_id", "kind", "value", "source_id"], contacts, ["mandate_id", "kind", "value"], update=[], returning=["id"])))
         cid = {}
         for row in upsert(conn, "committees", ["body_id", "acronym", "name", "source_key"], list(comm_rows.values()), ["body_id", "source_key"], update=["acronym", "name"], returning=["id", "body_id", "source_key"]):

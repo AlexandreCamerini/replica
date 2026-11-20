@@ -4,7 +4,8 @@ Contrato de todo job (architecture.md › Jobs):
   1. advisory lock por dataset  2. linha em ingest_runs  3. pula se o checksum não mudou
   4. staging + upsert pela chave natural  5. dataset_stamps  6. derive.stats + revalidate (feito pelo cli)
 Se a fonte falhar, o dado anterior fica no ar com o stamp antigo.
-Status do run: succeeded, partial (gravou, mas algo ficou retido: Run.partial), skipped_unchanged, failed.
+Status do run: succeeded, partial (gravou, mas algo ficou retido: Run.partial), skipped_unchanged, failed, bloqueado (D338.3a:
+o portão de carga reprovou; nada gravado, carimbo parado; ver portao.py).
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
 
-from . import rawstore
+from . import portao, rawstore
 
 log = logging.getLogger("etl.db")
 
@@ -57,6 +58,9 @@ class Run:
     rows_read: int | None = None  # None = o job não informou (zero é zero de verdade)
     rows_deleted: int | None = None
     partial_why: list[str] = field(default_factory=list)
+    tamanho_conjunto: int | None = None  # D338.3a: portao.medir; base do contrato de volume
+    etapas: list = field(default_factory=list)  # portao.Etapa
+    deltas: list = field(default_factory=list)  # portao.Delta
 
     def add(self, n: int) -> None:
         self.rows_upserted += n
@@ -127,6 +131,18 @@ def _fail(conn: psycopg.Connection, r: Run, t0: float, e: BaseException) -> None
     conn.rollback()
     _keep_partial(r)
     _close(conn, r, "failed", t0, error=f"{type(e).__name__}: {e}"[:2000], tb=traceback.format_exc()[-4000:])
+    portao.gravar(conn, r)
+    conn.commit()
+
+
+def _bloquear(conn: psycopg.Connection, r: Run, t0: float, e: portao.PortaoReprovado) -> None:
+    """D338.3a: portão de carga reprovou. Desfaz a carga e fecha como `bloqueado` (sem a 0160: `failed` com o motivo prefixado).
+    O carimbo não anda: a fonte aparece fora do prazo se continuar bloqueada."""
+    conn.rollback()
+    _keep_partial(r)
+    novo = portao.tem_portao(conn)
+    _close(conn, r, "bloqueado" if novo else "failed", t0, error=(f"bloqueado pelo portão: {e}" if not novo else str(e))[:2000])
+    portao.gravar(conn, r)
     conn.commit()
 
 
@@ -169,6 +185,7 @@ def run(conn: psycopg.Connection, dataset: str, source_slug: str, *, input_check
         conn.commit()
         t0 = time.monotonic()
         tag = f"{dataset} [{r.id[:8]}]"
+        token = portao.RUN_ATUAL.set(r)
         try:
             yield r
         except SkipUnchanged:
@@ -178,6 +195,10 @@ def run(conn: psycopg.Connection, dataset: str, source_slug: str, *, input_check
             _stamp(conn, dataset, src, r.id)
             conn.commit()
             raise
+        except portao.PortaoReprovado as e:
+            _bloquear(conn, r, t0, e)
+            log.error("%s BLOQUEADO pelo portão de carga após %.0fs: %s", tag, time.monotonic() - t0, e)
+            raise
         except (Exception, SystemExit, KeyboardInterrupt) as e:  # noqa: BLE001 - registra e propaga; SystemExit de dentro do job também é falha
             _fail(conn, r, t0, e)
             log.error("%s falhou após %.0fs: %s", tag, time.monotonic() - t0, e)  # o traceback fica em ingest_runs.traceback, não no log
@@ -185,8 +206,15 @@ def run(conn: psycopg.Connection, dataset: str, source_slug: str, *, input_check
         else:
             status = "partial" if r.partial_why else "succeeded"
             try:
+                portao.contrato_volume(conn, r)
+            except portao.PortaoReprovado as e:
+                _bloquear(conn, r, t0, e)
+                log.error("%s BLOQUEADO pelo contrato de volume após %.0fs: %s", tag, time.monotonic() - t0, e)
+                raise
+            try:
                 rawstore.finalize_run(conn, r)  # D12: cópia datada do bruto; nunca derruba a carga, só deixa nota em r.notes
                 _close(conn, r, status, t0, error=_text(r.partial_why, 2000))
+                portao.gravar(conn, r)
                 _stamp(conn, dataset, src, r.id)
                 conn.commit()
             except Exception as e:  # noqa: BLE001 - fechar falhou: a carga volta atrás e o run fica failed com o erro real, não `running` órfão
@@ -198,6 +226,7 @@ def run(conn: psycopg.Connection, dataset: str, source_slug: str, *, input_check
             else:
                 log.info("%s: ok em %.0fs, %d upserts, %d rejeitadas", tag, time.monotonic() - t0, r.rows_upserted, r.rows_rejected)
         finally:
+            portao.RUN_ATUAL.reset(token)
             rawstore.reset()
     finally:
         conn.rollback()  # nada pendente é confirmado pelo unlock; também tira a sessão de uma transação abortada

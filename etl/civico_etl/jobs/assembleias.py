@@ -28,6 +28,7 @@ from urllib.parse import urlparse
 import psycopg
 
 from .. import http as H
+from .. import portao
 from ..db import upsert
 from ..parties import RENAMES
 from ..util import fold, party_key
@@ -405,10 +406,10 @@ def write_proposals(conn: psycopg.Connection, a: Assembly, year: int, props: Ite
                       [(a.body_id, p.type, p.number, p.year, p.summary or "(sem ementa publicada)", p.type in LAW_TYPES, p.status, p.presented_on, p.url) for p in props],
                       ["body_id", "type", "number", "year"], returning=["id", "type", "number", "year"]):
         ids[(row["type"], int(row["number"]), int(row["year"]))] = str(row["id"])
-    conn.execute(
-        "delete from proposal_authors pa using proposals p where p.id = pa.proposal_id and p.body_id = %s and p.year = %s",
-        (a.body_id, year),
-    )
+    # D338.3a: substitui o escopo (só registro; o encolhimento é cobrado pelo contrato de volume)
+    escopo_au = "proposal_id in (select id from proposals where body_id = %s and year = %s)"
+    portao.apagar(conn, "proposal_authors", escopo=escopo_au, escopo_params=[a.body_id, year], alvo="true", chave="proposal_id",
+                  limite=None, rotulo=f"autorias {year}")
     au = []
     for p in props:
         pid = ids.get((p.type, p.number, p.year))
@@ -418,6 +419,7 @@ def write_proposals(conn: psycopg.Connection, a: Assembly, year: int, props: Ite
                 seen.add(person)
                 au.append((pid, person, role, i + 1))
     upsert(conn, "proposal_authors", ["proposal_id", "person_id", "role", "sign_order"], au, ["proposal_id", "person_id"], update=["role", "sign_order"])
+    portao.medir(conn, "proposal_authors", escopo=escopo_au, escopo_params=[a.body_id, year])
     return len(props), len(au)
 
 
@@ -425,12 +427,12 @@ def write_expenses(conn: psycopg.Connection, a: Assembly, year: int, rows: list[
     """rows: (person_id, occurred_on, category, supplier_name, supplier_doc, amount_cents, receipt_url, source_key).
     Substitui o ano: o que a fonte tirou sai (só desta Assembleia e deste ano)."""
     keys = [r[7] for r in rows]
-    conn.execute(
-        "delete from expenses where body_id = %s and occurred_on >= %s and occurred_on < %s and not (source_key = any(%s))",
-        (a.body_id, date(year, 1, 1), date(year + 1, 1, 1), keys),
-    )
+    escopo_ex, ano = "body_id = %s and occurred_on >= %s and occurred_on < %s", [a.body_id, date(year, 1, 1), date(year + 1, 1, 1)]
+    # D338.3a: ano vazio ou truncado na fonte bloqueia, não apaga o ano
+    portao.apagar(conn, "expenses", escopo=escopo_ex, escopo_params=ano, alvo="not (source_key = any(%s))", alvo_params=[keys], rotulo=f"despesas {year}")
     out = upsert(conn, "expenses", ["person_id", "body_id", "occurred_on", "category", "supplier_name", "supplier_doc", "amount_cents", "currency", "receipt_url", "source_key"],
                  [(r[0], a.body_id, r[1], r[2], r[3], r[4], r[5], "BRL", r[6], r[7]) for r in rows], ["body_id", "source_key"], returning=["id"])
+    portao.medir(conn, "expenses", escopo=escopo_ex, escopo_params=ano)
     return len(out)
 
 

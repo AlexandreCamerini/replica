@@ -248,7 +248,7 @@ class Report:
         if self.deferred:
             lines.append(f"adiadas por falta de tempo nesta chamada: {', '.join(self.deferred)}")
         if self.check_ok is False:
-            lines.append("CHECK: invariantes quebradas (ver log)")
+            lines.append("PUBLICAÇÃO RETIDA: invariantes quebradas, cache não invalidado (ver log; o dado gravado aparece no TTL)")
         if self.error:
             lines.append(f"ERRO DA AGENDA: {self.error}")
         return "\n".join(lines)
@@ -611,6 +611,7 @@ def run_due(*, only: list[str] | None = None, dry_run: bool = False, force: bool
             return 0
         people_ran = need_derive = False
         os.environ["ETL_INVOCATION"] = f"{now:%Y%m%dT%H%M%S}-{os.getpid()}"  # herdado pelos subprocessos das tarefas (db.invocation)
+        os.environ["ETL_PUBLICAR_ADIADO"] = "1"  # D338.3b: as tarefas não publicam; a agenda publica uma vez, no fim (portao.publicar)
         try:
             with _connect(url) as c:
                 mark_attempt(c, attempt_key, start=True)
@@ -650,7 +651,9 @@ def run_due(*, only: list[str] | None = None, dry_run: bool = False, force: bool
                 need_derive = True
             if need_derive:
                 rep.ran.append({"task": "derive.stats", **_run_cli(["derive.stats"], 2, log_dir)})
-            rep.check_ok = _run_cli(["check"], 1, log_dir)["exit"] == 0
+            os.environ.pop("ETL_PUBLICAR_ADIADO", None)
+            # D338.3b: invariantes globais e, só se passam, revalidate. Saída 3 = publicação retida (o dado gravado aparece no TTL).
+            rep.check_ok = _run_cli(["publicar"], 1, log_dir)["exit"] == 0
             with _connect(url) as c:
                 stamps, aw = source_stamps(c), awaiting_key_sources()
                 rep.overdue = overdue_sources(stamps, datetime.now(timezone.utc), aw, ignore_src, only_src)
@@ -661,6 +664,7 @@ def run_due(*, only: list[str] | None = None, dry_run: bool = False, force: bool
             log.exception("run-due quebrou")
             rep.error = f"{type(e).__name__}: {e}"[:500]
         finally:
+            os.environ.pop("ETL_PUBLICAR_ADIADO", None)
             rep.finished_at = datetime.now(timezone.utc).isoformat()
             notify(rep, state_dir)
     finally:

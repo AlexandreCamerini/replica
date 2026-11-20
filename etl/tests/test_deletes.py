@@ -8,7 +8,10 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from civico_etl.db import Run
+from civico_etl.portao import PortaoReprovado
 from civico_etl.jobs import assembleias as A
 from civico_etl.jobs import camara_diario as C
 from civico_etl.jobs import tse_candidatos as T
@@ -46,12 +49,14 @@ def test_cota_tira_o_que_saiu_do_arquivo_e_nao_toca_outro_prefixo(conn):
         assert valores == {2000}  # o que ficou foi atualizado, não duplicado
 
 
-def test_cota_HOJE_lote_vazio_apaga_o_ano_inteiro(conn):
+def test_cota_lote_vazio_nao_apaga_o_ano_bloqueia(conn):
+    # D338.3a: invertido. Antes (HOJE) o lote vazio apagava o ano inteiro; agora o portão de carga bloqueia e nada sai.
     with conn.transaction(force_rollback=True):
         body, pid = _camara(conn), _person(conn, "cota-vazio")
         C._write_year(conn, body, "cotazz1901", [_cota(pid, body, f"cotazz1901:1:{k}") for k in "abc"])
-        C._write_year(conn, body, "cotazz1901", [])
-        assert _keys(conn, body, "cotazz1901:%") == set()
+        with pytest.raises(PortaoReprovado):
+            C._write_year(conn, body, "cotazz1901", [])
+        assert _keys(conn, body, "cotazz1901:%") == {"cotazz1901:1:a", "cotazz1901:1:b", "cotazz1901:1:c"}
 
 
 # ---- assembleias.write_expenses / write_proposals: substituem o ano da Assembleia ----
@@ -76,12 +81,14 @@ def test_verba_substitui_o_ano_e_nao_toca_ano_vizinho_nem_outra_casa(conn):
         assert conn.execute("select 1 from expenses where source_key = 'zzale:senado'").fetchone()  # mesma data, outra casa
 
 
-def test_verba_HOJE_lote_vazio_apaga_o_ano_da_casa(conn):
+def test_verba_lote_vazio_nao_apaga_o_ano_bloqueia(conn):
+    # D338.3a: invertido. Antes (HOJE) o lote vazio apagava o ano da casa; agora o portão de carga bloqueia e nada sai.
     with conn.transaction(force_rollback=True):
         a, pid = _assembly(conn), _person(conn, "verba-vazio")
         A.write_expenses(conn, a, ANO, [_verba(pid, date(ANO, m, 1), f"zzale:1901:{m}") for m in (1, 2)])
-        A.write_expenses(conn, a, ANO, [])
-        assert _keys(conn, a.body_id, "zzale:1901:%") == set()
+        with pytest.raises(PortaoReprovado):
+            A.write_expenses(conn, a, ANO, [])
+        assert _keys(conn, a.body_id, "zzale:1901:%") == {"zzale:1901:1", "zzale:1901:2"}
 
 
 def _autores(conn, body: str, number: int) -> set[str]:
@@ -105,6 +112,7 @@ def test_autoria_que_a_fonte_tirou_sai_e_a_proposta_fica(conn):
 
 def test_autoria_HOJE_proposta_ausente_do_lote_perde_as_autorias(conn):
     # A leitura parcial da fonte (ALMG: proposições "não recuperadas") deixa a proposta no banco sem autor nenhum.
+    # D338.3a: continua assim (substitui escopo, só registro); o encolhimento é cobrado pelo contrato de volume do run.
     with conn.transaction(force_rollback=True):
         a, ana, bia = _assembly(conn), _person(conn, "ana2"), _person(conn, "bia2")
         A.write_proposals(conn, a, ANO, [_prop(990001, [ana]), _prop(990002, [bia])])

@@ -177,7 +177,7 @@ COLETORES_A: tuple[Coletor, ...] = (
         ausentes=Ausentes(
             "apaga_com_guarda",
             guarda=(
-                "o que sumiu da lista do TCU é apagado (sancoes.py:176), só se a leitura trouxe ao menos uma linha (`if keys`, :175). "
+                "o que sumiu da lista do TCU é apagado (sancoes.py:177, pelo portão de carga D338.3a, que bloqueia acima de 10%), só se a leitura trouxe ao menos uma linha (`if keys`, :176). "
                 "Sem trava contra leitura truncada ou parcial (sem comparação com o que estava gravado, ao contrário de sancoes.cgu)"
             ),
         ),
@@ -217,7 +217,7 @@ COLETORES_A: tuple[Coletor, ...] = (
         ausentes=Ausentes(
             "apaga_com_guarda",
             guarda=(
-                "apaga o que não veio na leitura (sancoes.py:281) só com leitura NÃO truncada (state.truncated, :274), com ao menos uma pessoa física lida "
+                "apaga o que não veio na leitura (sancoes.py:285, pelo portão de carga D338.3a com limite de 50%) só com leitura NÃO truncada (state.truncated, :277), com ao menos uma pessoa física lida "
                 "(:276) e com o lido (antes do filtro LGPD) pelo menos metade do que estava gravado (`len(parsed) * 2 < have`, :278); fora disso nada é apagado "
                 "e o run leva a nota. Também sai o que o filtro LGPD deixou de aceitar (pessoa física sem nome civil igual ao de alguém em people)"
             ),
@@ -309,7 +309,7 @@ COLETORES_A: tuple[Coletor, ...] = (
         ausentes=Ausentes(
             "apaga",
             guarda=(
-                "write_expenses apaga as despesas da casa e do ano que não vieram nesta leitura (assembleias.py:429) e write_proposals apaga todas as "
+                "write_expenses apaga as despesas da casa e do ano que não vieram nesta leitura (assembleias.py:432, pelo portão de carga D338.3a: esvaziar o ano bloqueia) e write_proposals apaga todas as "
                 "autorias da casa no ano antes de regravar (:409). Escopo: casa e ano. Sem guarda para leitura vazia: com lista vazia, o delete de "
                 "despesas leva o ano inteiro da casa (`not (source_key = any('{}'))`)"
             ),

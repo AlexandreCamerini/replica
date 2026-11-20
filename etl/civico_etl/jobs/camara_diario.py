@@ -24,6 +24,7 @@ from typing import Any
 import httpx
 import psycopg
 
+from .. import portao
 from ..db import Run, SkipUnchanged, run, upsert
 from ..http import fetch, fetch_json, paginate_camara
 from ..identity import PersonResolver
@@ -894,12 +895,12 @@ def _write_year(conn: psycopg.Connection, body: str, prefix: str, rows: list[tup
     for i in range(0, len(rows), 20000):
         n += len(upsert(conn, "expenses", EXP_COLS, rows[i:i + 20000], ["body_id", "source_key"], returning=["id"]))
     keys = [r[-1] for r in rows]
-    gone = conn.execute(
-        "delete from expenses where body_id = %s and source_key like %s and not (source_key = any(%s))",
-        (body, prefix + ":%", keys),
-    ).rowcount
+    # D338.3a: trava de proporção; arquivo do ano vazio ou truncado bloqueia o run em vez de apagar o ano
+    gone = portao.apagar(conn, "expenses", escopo="body_id = %s and source_key like %s", escopo_params=[body, prefix + ":%"],
+                         alvo="not (source_key = any(%s))", alvo_params=[keys], rotulo=f"{prefix}:*")
     if gone:
         log.info("%s: %d lançamentos que a fonte não traz mais apagados", prefix, gone)
+    portao.medir(conn, "expenses", escopo="body_id = %s and source_key like %s", escopo_params=[body, prefix + ":%"])
     return n
 
 

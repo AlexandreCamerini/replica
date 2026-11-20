@@ -32,6 +32,7 @@ import psycopg
 
 from .. import db
 from .. import http as H
+from .. import portao
 from ..db import SkipUnchanged, run, upsert
 from ..util import cents, fold, parse_date
 
@@ -172,10 +173,12 @@ def run_tcu(conn: psycopg.Connection, force: bool = False) -> dict[str, int]:
                                           x["decided_on"], x["final_on"], x["ends_on"], TCU_INABILITADOS) for x in rows], ["source", "source_key"])
         # some da lista = saiu da fonte (prazo vencido ou decisão revista): apaga, o dado é o que o TCU publica hoje
         keys = [x["source_key"] for x in rows]
-        if keys:
-            gone = conn.execute("delete from sanctions where source = 'tcu_inabilitados' and source_key <> all(%s)", (keys,)).rowcount
+        if keys:  # D338.3a: trava de proporção (lista encolhida demais bloqueia o run)
+            gone = portao.apagar(conn, "sanctions", escopo="source = %s", escopo_params=["tcu_inabilitados"],
+                                 alvo="source_key <> all(%s)", alvo_params=[keys], rotulo="tcu_inabilitados")
             if gone:
                 r.notes.append(f"{gone} saíram da lista do TCU")
+        portao.medir(conn, "sanctions", escopo="source = %s", escopo_params=["tcu_inabilitados"])
         r.add(len(rows))
         stats = match(conn, "tcu_inabilitados")
         stats["lista"] = len(rows)
@@ -278,7 +281,9 @@ def run_cgu(conn: psycopg.Connection, *, kinds: tuple[str, ...] = ("ceis", "cnep
                 elif len(parsed) * 2 < have:
                     r.notes.append(f"leitura ({len(parsed)} pessoas físicas) menor que metade da gravada ({have}): nada apagado; confira a fonte antes de forçar")
                 else:
-                    gone = conn.execute("delete from sanctions where source = %s and source_key <> all(%s)", (src, keys)).rowcount
+                    # D338.3a: mantém o limite de metade que já valia aqui (len*2 < have), agora com registro do delta
+                    gone = portao.apagar(conn, "sanctions", escopo="source = %s", escopo_params=[src], alvo="source_key <> all(%s)",
+                                         alvo_params=[keys], limite=0.5, rotulo=src)
                     if gone:
                         r.notes.append(f"{gone} saíram da lista da CGU ({kind}) ou não têm correspondente em `people`")
                 r.notes.append(f"{len(raw)} registros lidos; fora da carga: {skipped['pj']} pessoas jurídicas, {skipped['indefinido']} sem tipo identificável, "

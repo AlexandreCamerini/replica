@@ -40,6 +40,7 @@ ADM_SEM_ACESSO = {"adm_admins_log"}  # 0156: só o dono lê e acrescenta; nenhum
 DOMINIO = {
     "sapl_houses", "data_coverage", "mandate_contacts", "mandates", "places", "legislative_bodies", "offices",
     "identity_match_queue", "sources", "ingest_runs", "dataset_stamps", "etl_schedule_attempts",
+    "col_etapas", "col_deltas", "col_publicacoes",  # 0160 (D338.3): o console de coleta lê os portões
 }
 # EXPECTATIVA exata: tabela -> privilégios do admin_central. Toda tabela de `public` fora desta lista não tem nenhum.
 SELECT_EM = ADM | DOMINIO  # tabelas com policy de leitura para o admin_central

@@ -24,6 +24,7 @@ from datetime import date, datetime
 import httpx
 import psycopg
 
+from .. import portao
 from ..db import SkipUnchanged, run, upsert
 from ..http import fetch, fetch_json, paginate_camara
 from ..parties import PartyResolver
@@ -150,11 +151,12 @@ def run_presenca(conn: psycopg.Connection, *, years: list[int], force: bool) -> 
                         rows.append((sess_id[k], ext[d], "presente" if here else "ausente"))
                 # substitui a presença do ano (a derivada de voto e a de runs anteriores) numa transação só
                 y0, y1 = midnight_br(date(year, 1, 1)), midnight_br(date(year + 1, 1, 1))
-                conn.execute(
-                    "delete from attendance a using sessions s where s.id = a.session_id and s.body_id = %s and s.starts_at >= %s and s.starts_at < %s",
-                    (body, y0, y1),
-                )
+                escopo_at = "session_id in (select id from sessions where body_id = %s and starts_at >= %s and starts_at < %s)"
+                # D338.3a: substitui o escopo (só registro; o encolhimento é cobrado pelo contrato de volume)
+                portao.apagar(conn, "attendance", escopo=escopo_at, escopo_params=[body, y0, y1], alvo="true", chave="session_id",
+                              limite=None, rotulo=f"presença {year}")
                 r.add(len(upsert(conn, "attendance", ["session_id", "person_id", "status"], rows, ["session_id", "person_id"], update=["status"], returning=["id"])))
+                portao.medir(conn, "attendance", escopo=escopo_at, escopo_params=[body, y0, y1])
                 # sessões de votação que não são deliberativas do Plenário deixam de contar como sessão de presença
                 conn.execute(
                     "update sessions set is_deliberative = false where body_id = %s and starts_at >= %s and starts_at < %s and not (source_key = any(%s)) and is_deliberative",

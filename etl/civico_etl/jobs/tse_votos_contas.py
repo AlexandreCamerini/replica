@@ -24,6 +24,7 @@ import psycopg
 
 import re
 
+from .. import portao
 from ..db import SkipUnchanged, run, upsert
 from ..remotezip import checksum, open_remote, pick_members, rows
 from ..util import cents, chunked, fold
@@ -435,7 +436,10 @@ def _origin_entries(conn: psycopg.Connection, year: int, fa: FinanceAgg, r) -> i
     n += len(upsert(conn, "campaign_finance_donors", ["candidacy_id", "origin", "donor_kind", "donor_name", "donor_doc", "amount_cents", "source_key"], d_rows,
                     ["source_key"], returning=["id"]))
     for table, rows_ in (("campaign_finance_by_origin", o_rows), ("campaign_finance_donors", d_rows)):
-        gone = conn.execute(f"delete from {table} where source_key like %s and source_key <> all(%s)", (f"tse:{year}:%", [x[-1] for x in rows_])).rowcount
+        # D338.3a: arquivo do ano vazio ou truncado bloqueia, não apaga as origens do ano
+        gone = portao.apagar(conn, table, escopo="source_key like %s", escopo_params=[f"tse:{year}:%"],
+                             alvo="source_key <> all(%s)", alvo_params=[[x[-1] for x in rows_]], rotulo=f"tse:{year}:*")
+        portao.medir(conn, table, escopo="source_key like %s", escopo_params=[f"tse:{year}:%"])
         if gone:
             r.notes.append(f"{gone} linhas de {table} de {year} saíram (reclassificação na fonte)")
     return n
