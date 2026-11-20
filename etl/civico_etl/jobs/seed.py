@@ -15,20 +15,8 @@ from ..db import upsert
 
 log = logging.getLogger("etl.seed")
 
-SOURCES = [
-    ("tse", "TSE · Dados Abertos", "https://dadosabertos.tse.jus.br/", "ODbL / Lei 12.527"),
-    ("tse-titulo", "TSE · título de eleitor (chave interna de identidade)", "https://dadosabertos.tse.jus.br/", None),
-    ("camara", "Câmara dos Deputados · Dados Abertos", "https://dadosabertos.camara.leg.br/", "CC0"),
-    ("senado", "Senado Federal · Dados Abertos", "https://www12.senado.leg.br/dados-abertos", "Lei 12.527"),
-    ("ibge", "IBGE · API de Localidades", "https://servicodados.ibge.gov.br/api/docs/localidades", "CC BY 4.0"),
-    ("norma", "Norma publicada (DOU)", "https://www.in.gov.br/", None),
-    ("tcu", "TCU · Dados abertos (inabilitados para função pública)", "https://sites.tcu.gov.br/dados-abertos/inidoneos-irregulares/", None),
-    ("transparencia", "Portal da Transparência · API de dados (emendas parlamentares)", "https://portaldatransparencia.gov.br/api-de-dados", "Decreto 8.777/2016"),
-    ("cgu", "CGU · CEIS e CNEP (Portal da Transparência)", "https://portaldatransparencia.gov.br/sancoes", "Decreto 8.777/2016"),
-    ("sapl", "SAPL das Câmaras Municipais (Interlegis/Senado Federal)", "https://www12.senado.leg.br/interlegis/produtos/sapl", None),
-    ("constituicao", "Constituição Federal: art. 27 §2º (deputado estadual), art. 32 §3º (distrital), art. 29 VI (vereador)",
-     "https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm", None),
-]
+# Fontes e normas salariais vêm do cadastro (etl/cadastro/fontes.toml, D338.1): `python -m civico_etl.cadastro gerar`.
+from ..cadastro_gerado import SALARY_NORMS, SOURCES  # noqa: E402,F401
 
 OFFICES = [
     ("presidente", "Presidente da República", "Presidenta da República", "federal"),
@@ -71,14 +59,6 @@ TOPICS: list[tuple[str, str, list[str]]] = [
 #   DL 277/2014 (DOU 19/12/2014): Presidente, Vice e Ministros, R$ 30.934,70 a partir de 01/01/2015.
 #   DL 172/2022 (DOU 22/12/2022): os dois grupos, escalonado em 01/01/2023, 01/04/2023, 01/02/2024 e 01/02/2025.
 # Antes da W3-B o seed dizia "DL 7/2022" e datas 02/2023 e 04/2024: estava errado (D121).
-SALARY_NORMS = [
-    ("dl-276-2014", "Decreto Legislativo nº 276/2014 (subsídio dos membros do Congresso Nacional)",
-     "https://www2.camara.leg.br/legin/fed/decleg/2014/decretolegislativo-276-18-dezembro-2014-779806-publicacaooriginal-145682-pl.html", None),
-    ("dl-277-2014", "Decreto Legislativo nº 277/2014 (subsídio de Presidente, Vice-Presidente e Ministros)",
-     "https://www2.camara.leg.br/legin/fed/decleg/2014/decretolegislativo-277-18-dezembro-2014-779807-publicacaooriginal-145683-pl.html", None),
-    ("dl-172-2022", "Decreto Legislativo nº 172/2022 (subsídios federais escalonados 2023–2025)",
-     "https://www2.camara.leg.br/legin/fed/decleg/2022/decretolegislativo-172-21-dezembro-2022-793529-publicacaooriginal-166604-pl.html", None),
-]
 _DL172 = [(date(2023, 1, 1), 3_929_332), (date(2023, 4, 1), 4_165_092), (date(2024, 2, 1), 4_400_852), (date(2025, 2, 1), 4_636_619)]
 SALARIES: list[tuple[str, date, int, str]] = (
     [(o, date(2015, 2, 1), 3_376_300, "dl-276-2014") for o in ("deputado_federal", "senador")]
@@ -134,8 +114,20 @@ def _drop_stale_federal(conn: psycopg.Connection, offices: dict[str, object]) ->
         log.info("seed: %d subsídios federais e %d tetos derivados em datas fora da norma removidos", n1, cur.rowcount)
 
 
+def _projetar_cadastro(conn: psycopg.Connection) -> None:
+    """Projeta etl/cadastro em cad_* (D338.1). Sem as tabelas (migração 0165 pendente) pula com aviso: o seed não pode quebrar um banco meio migrado."""
+    from .. import cadastro
+
+    if not conn.execute("select to_regclass('public.cad_fontes') is not null as ok").fetchone()["ok"]:
+        log.warning("seed: cad_fontes não existe (migração 0165 pendente); cadastro não projetado")
+        return
+    r = cadastro.projetar(conn)
+    log.info("seed: cadastro projetado: inseridos=%s alterados=%s eventos=%d", r.inseridos, r.alterados, r.eventos)
+
+
 def run_seed(conn: psycopg.Connection) -> None:
     upsert(conn, "sources", ["slug", "name", "url", "license"], SOURCES + SALARY_NORMS, ["slug"])
+    _projetar_cadastro(conn)
     upsert(conn, "offices", ["slug", "name_m", "name_f", "level"], OFFICES, ["slug"])
     upsert(conn, "topics", ["slug", "name", "keywords", "rule_version"], [(s, n, k, 1) for s, n, k in TOPICS], ["slug"])
     offices = {r["slug"]: r["id"] for r in conn.execute("select slug, id from offices")}

@@ -1,0 +1,243 @@
+# Cadastro D338.1: fonte de verdade. Gerado a partir daqui: etl/civico_etl/cadastro_gerado.py, SOURCE_META em web/src/lib/sources.ts e web/src/lib/admin/catalogo.json (python -m civico_etl.cadastro gerar).
+# conjunto = `dataset` de ingest_runs (nome inalterado: carimbo, agenda e telas dependem dele). Campos de portão (politica_ausentes, denominador_delete, faixa_volume, tabela_destino) ficam vazios até a F1/F4 classificarem cada conjunto.
+
+[[conjunto]]
+dataset = "camara.equipe"
+fonte = "camara"
+territorio = "nenhuma"
+incremental = false
+
+[[conjunto]]
+dataset = "sapl.descoberta"
+fonte = "sapl"
+territorio = "municipio"
+incremental = true
+
+[[conjunto]]
+dataset = "sapl.{ibge}"
+fonte = "sapl"
+territorio = "municipio"
+incremental = true
+
+[[conjunto]]
+dataset = "camara.deputados"
+fonte = "camara"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "camara.votacoes.{ano}"
+fonte = "camara"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "camara.proposicoes.{ano}"
+fonte = "camara"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "camara.despesas.{ano}"
+fonte = "camara"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "camara.despesasapi.{ano}"
+fonte = "camara"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "camara.noturna.{ano}"
+fonte = "camara"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "tse.candidatos.{ano}"
+fonte = "tse"
+territorio = "municipio"
+incremental = false
+
+[[conjunto]]
+dataset = "tse.votos.{ano}"
+fonte = "tse"
+territorio = "municipio"
+incremental = false
+
+[[conjunto]]
+dataset = "tse.contas.{ano}"
+fonte = "tse"
+territorio = "nenhuma"
+incremental = false
+
+[[conjunto]]
+dataset = "sancoes.tcu_inabilitados"
+fonte = "tcu"
+territorio = "nenhuma"
+incremental = false
+
+[[conjunto]]
+dataset = "cgu.ceis"
+fonte = "cgu"
+territorio = "nenhuma"
+incremental = false
+
+[[conjunto]]
+dataset = "cgu.cnep"
+fonte = "cgu"
+territorio = "nenhuma"
+incremental = false
+
+[[conjunto]]
+dataset = "transparencia.emendas.{ano}"
+fonte = "transparencia"
+territorio = "municipio"
+incremental = false
+
+[[conjunto]]
+dataset = "alesp.despesas.{ano}"
+fonte = "alesp"
+territorio = "uf"
+incremental = false
+
+[[conjunto]]
+dataset = "alesp.proposicoes.{ano}"
+fonte = "alesp"
+territorio = "uf"
+incremental = false
+
+[[conjunto]]
+dataset = "alemg.despesas.{ano}"
+fonte = "alemg"
+territorio = "uf"
+incremental = false
+
+[[conjunto]]
+dataset = "alemg.proposicoes.{ano}"
+fonte = "alemg"
+territorio = "uf"
+incremental = false
+
+[[conjunto]]
+dataset = "sapl-ale.descoberta"
+fonte = "sapl-ale"
+territorio = "uf"
+incremental = true
+
+[[conjunto]]
+dataset = "sapl-ale.{uf}"
+fonte = "sapl-ale"
+territorio = "uf"
+incremental = true
+
+[[conjunto]]
+dataset = "senado.senadores"
+fonte = "senado"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "senado.votacoes.{ano}"
+fonte = "senado"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "senado.autorias"
+fonte = "senado"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "senado.despesas.{ano}"
+fonte = "senado"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "senado.noturna.{ano}"
+fonte = "senado"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "senado.secretas.{ano}"
+fonte = "senado"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "agenda.camara.{YYYYMMDD}-{YYYYMMDD}"
+fonte = "camara"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "agenda.senado.{YYYYMM}"
+fonte = "senado"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "pauta.camara"
+fonte = "camara"
+territorio = "pais"
+incremental = true
+
+[[conjunto]]
+dataset = "pauta.senado"
+fonte = "senado"
+territorio = "pais"
+incremental = true
+
+[[conjunto]]
+dataset = "parlamento.extras"
+fonte = "camara"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "camara.presenca.{ano}"
+fonte = "camara"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "ibge.places"
+fonte = "ibge"
+territorio = "municipio"
+incremental = false
+
+[[conjunto]]
+dataset = "ibge.populacao"
+fonte = "ibge"
+territorio = "municipio"
+incremental = false
+
+[[conjunto]]
+dataset = "ibge.malhas"
+fonte = "ibge"
+territorio = "nenhuma"
+incremental = false
+
+[[conjunto]]
+dataset = "governos.indicadores"
+fonte = "ibge-sidra"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "governos.bcb"
+fonte = "bcb-sgs"
+territorio = "pais"
+incremental = false
+
+[[conjunto]]
+dataset = "receita.arrecadacao"
+fonte = "receita-federal"
+territorio = "uf"
+incremental = false
+

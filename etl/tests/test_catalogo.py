@@ -175,7 +175,9 @@ def test_paridade_de_max_age_com_sources_ts_tem_teste_proprio():
 
 
 def _slugs_do_seed() -> set[str]:
-    arvore = ast.parse(_texto("jobs/seed.py"))
+    # D338.1: SOURCES e SALARY_NORMS são gerados do cadastro; jobs/seed.py os importa de cadastro_gerado.py (a AST lê o literal lá)
+    assert "from ..cadastro_gerado import" in _texto("jobs/seed.py")
+    arvore = ast.parse(_texto("cadastro_gerado.py"))
     achados: set[str] = set()
     for n in arvore.body:
         if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in ("SOURCES", "SALARY_NORMS") for t in n.targets):

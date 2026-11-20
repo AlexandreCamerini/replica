@@ -1,60 +1,97 @@
 // Metadados editoriais das fontes (S24): o que cada uma traz e a cadência esperada. Os carimbos vêm do banco;
 // aqui fica só o que o banco não sabe. Funções puras, testáveis sem servidor.
 
+// <cadastro-gerado>
+// GERADO por `python -m civico_etl.cadastro gerar` a partir de etl/cadastro/fontes.toml. NÃO EDITE aqui: edite o cadastro e gere de novo.
 // everyHours = de quanto em quanto tempo a agenda do ETL (etl/civico_etl/schedule.py, Task.every_h) lê a fonte; maxAgeHours = prazo do site.
-// test_schedule.py confere os dois contra schedule.py (mesma régua do `run-due`).
-export type SourceMeta = { brings: string; cadence: string; everyHours: number; maxAgeHours: number };
-
+// test_schedule.py confere os dois contra schedule.py (mesma régua do `run-due`) e test_cadastro*.py confere este bloco contra o cadastro.
 export const SOURCE_META: Record<string, SourceMeta> = {
-  camara: {
+  "camara": {
     brings: "deputados federais e seus mandatos, lista de presença das sessões, votações nominais e orientações, proposições com autoria e tema, cota parlamentar, comissões, discursos, equipe de gabinete (nome e nível)",
     cadence: "todo dia",
     everyHours: 20,
     maxAgeHours: 36,
   },
-  senado: { brings: "senadores (em exercício e afastados da legislatura) e votações nominais, abertas e secretas", cadence: "todo dia", everyHours: 20, maxAgeHours: 36 },
-  tse: {
+  "senado": {
+    brings: "senadores (em exercício e afastados da legislatura) e votações nominais, abertas e secretas",
+    cadence: "todo dia",
+    everyHours: 20,
+    maxAgeHours: 36,
+  },
+  "tse": {
     brings: "candidaturas e eleitos, bens declarados, votos por candidato e por município, receitas e despesas de campanha somadas por categoria e por tipo de fonte (partido, fundos públicos, pessoas físicas, recursos próprios...); só partidos e empresas aparecem com nome de doador, pessoa física nunca",
     cadence: "a cada divulgação do TSE; conferimos uma vez por mês",
-    everyHours: 7 * 24,
-    maxAgeHours: 60 * 24,
+    everyHours: 168,
+    maxAgeHours: 1440,
   },
-  ibge: { brings: "regiões, estados, municípios, códigos e contornos", cadence: "uma vez por ano", everyHours: 365 * 24, maxAgeHours: 400 * 24 },
-  // W3-A: Assembleias com adaptador. A casa atualiza todo dia; nossa leitura é semanal (etl/civico_etl/schedule.py, D250)
-  alesp: {
+  "ibge": {
+    brings: "regiões, estados, municípios, códigos e contornos",
+    cadence: "uma vez por ano",
+    everyHours: 8760,
+    maxAgeHours: 9600,
+  },
+  "alesp": {
     brings: "deputados estaduais de SP: verba de gabinete por mês e proposituras (projetos de lei, de lei complementar, de resolução, de decreto legislativo e PECs) com autoria. Presença e votos em plenário não são publicados em dado aberto",
     cadence: "uma vez por semana",
-    everyHours: 6 * 24,
-    maxAgeHours: 8 * 24,
+    everyHours: 144,
+    maxAgeHours: 192,
   },
-  // W3-B: cadência = agenda do ETL (schedule.py, D250). maxAgeHours aqui e MAX_AGE_H lá são a mesma régua (test_schedule.py)
-  sapl: { brings: "vereadores das câmaras municipais com SAPL já lidas: projetos com autoria, presença em sessão (sem porcentagem) e votos nominais", cadence: "toda câmara lida volta a ser conferida em até uma semana", everyHours: 20, maxAgeHours: 8 * 24 },
-  // D09: Assembleias que publicam no SAPL (RO, AC, AM, PI, PB). Fonte própria: a frescor de uma Assembleia não se esconde atrás das 900 câmaras
-  "sapl-ale": { brings: "deputados estaduais de RO, AC, AM, PI e PB: projetos com autoria, presença em sessão plenária (sem porcentagem) e votos nominais, como a Assembleia publica no SAPL", cadence: "toda Assembleia lida volta a ser conferida em até uma semana", everyHours: 20, maxAgeHours: 8 * 24 },
-  tcu: { brings: "lista de inabilitados para função pública (sem CPF no site)", cadence: "uma vez por mês", everyHours: 28 * 24, maxAgeHours: 35 * 24 },
-  alemg: {
+  "sapl": {
+    brings: "vereadores das câmaras municipais com SAPL já lidas: projetos com autoria, presença em sessão (sem porcentagem) e votos nominais",
+    cadence: "toda câmara lida volta a ser conferida em até uma semana",
+    everyHours: 20,
+    maxAgeHours: 192,
+  },
+  "sapl-ale": {
+    brings: "deputados estaduais de RO, AC, AM, PI e PB: projetos com autoria, presença em sessão plenária (sem porcentagem) e votos nominais, como a Assembleia publica no SAPL",
+    cadence: "toda Assembleia lida volta a ser conferida em até uma semana",
+    everyHours: 20,
+    maxAgeHours: 192,
+  },
+  "tcu": {
+    brings: "lista de inabilitados para função pública (sem CPF no site)",
+    cadence: "uma vez por mês",
+    everyHours: 672,
+    maxAgeHours: 840,
+  },
+  "alemg": {
     brings: "deputados estaduais de MG: verba indenizatória por mês (valor reembolsado) e proposições (projetos de lei, de lei complementar, de resolução e PECs) com autoria. Presença e votos em plenário não são publicados em dado aberto",
     cadence: "uma vez por semana",
-    everyHours: 6 * 24,
-    maxAgeHours: 8 * 24,
+    everyHours: 144,
+    maxAgeHours: 192,
   },
-  "ibge-sidra": { brings: "PIB, inflação (IPCA) e desemprego (PNAD Contínua), ano a ano, para /governos", cadence: "uma vez por trimestre", everyHours: 80 * 24, maxAgeHours: 120 * 24 },
-  "bcb-sgs": { brings: "meta da taxa Selic no fim de cada ano, para /governos", cadence: "uma vez por trimestre", everyHours: 80 * 24, maxAgeHours: 120 * 24 },
-  "receita-federal": { brings: "arrecadação federal por estado, mês e tributo, para /impostos", cadence: "uma vez por mês", everyHours: 28 * 24, maxAgeHours: 60 * 24 },
-  // catálogo D01–D03: API de dados do Portal da Transparência (CGU), com chave. Lidas toda semana (schedule.py: transparencia.emendas, sancoes.cgu)
-  transparencia: {
+  "ibge-sidra": {
+    brings: "PIB, inflação (IPCA) e desemprego (PNAD Contínua), ano a ano, para /governos",
+    cadence: "uma vez por trimestre",
+    everyHours: 1920,
+    maxAgeHours: 2880,
+  },
+  "bcb-sgs": {
+    brings: "meta da taxa Selic no fim de cada ano, para /governos",
+    cadence: "uma vez por trimestre",
+    everyHours: 1920,
+    maxAgeHours: 2880,
+  },
+  "receita-federal": {
+    brings: "arrecadação federal por estado, mês e tributo, para /impostos",
+    cadence: "uma vez por mês",
+    everyHours: 672,
+    maxAgeHours: 1440,
+  },
+  "transparencia": {
     brings: "emendas parlamentares por ano (2023 em diante): autor, tipo, função, localidade do gasto e os valores empenhado, liquidado e pago. A fonte não traz o objeto da emenda nem o código do município",
     cadence: "uma vez por semana",
-    everyHours: 7 * 24,
-    maxAgeHours: 14 * 24,
+    everyHours: 168,
+    maxAgeHours: 336,
   },
-  cgu: {
+  "cgu": {
     brings: "sanções de pessoas físicas no CEIS e no CNEP (Controladoria-Geral da União), sem CPF; só ligamos à pessoa quando o nome civil é completo, único e o órgão sancionador é estadual ou municipal",
     cadence: "uma vez por semana",
-    everyHours: 7 * 24,
-    maxAgeHours: 14 * 24,
+    everyHours: 168,
+    maxAgeHours: 336,
   },
 };
+// </cadastro-gerado>
 
 /** Fontes que o produto ainda não lê. Aparecem na tabela com “—” e o motivo, nunca como se existissem. */
 export const NOT_YET: { name: string; brings: string; why: string }[] = [

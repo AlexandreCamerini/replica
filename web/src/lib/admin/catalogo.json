@@ -14,7 +14,7 @@
         "descobrir": "arquivo único, não há o que descobrir"
       },
       "recortes": [],
-      "rotulo": "camara.equipe",
+      "rotulo": "Câmara · equipe de gabinete",
       "territorio": "nenhuma"
     },
     {
@@ -34,7 +34,7 @@
         "ibge",
         "escopo"
       ],
-      "rotulo": "sapl.camaras",
+      "rotulo": "Câmaras Municipais (SAPL)",
       "territorio": "municipio"
     },
     {
@@ -53,7 +53,7 @@
       "recortes": [
         "ano"
       ],
-      "rotulo": "camara.diario",
+      "rotulo": "Câmara · carga diária",
       "territorio": "pais"
     },
     {
@@ -70,7 +70,7 @@
         "descobrir": "fonte única"
       },
       "recortes": [],
-      "rotulo": "camara.noturna",
+      "rotulo": "Câmara · conferência noturna",
       "territorio": "pais"
     },
     {
@@ -91,7 +91,7 @@
         "ano",
         "uf"
       ],
-      "rotulo": "tse.candidatos",
+      "rotulo": "TSE · candidaturas e eleitos",
       "territorio": "municipio"
     },
     {
@@ -110,7 +110,7 @@
       "recortes": [
         "ano"
       ],
-      "rotulo": "tse.votos",
+      "rotulo": "TSE · votos por município",
       "territorio": "municipio"
     },
     {
@@ -129,7 +129,7 @@
       "recortes": [
         "ano"
       ],
-      "rotulo": "tse.contas",
+      "rotulo": "TSE · contas de campanha",
       "territorio": "nenhuma"
     },
     {
@@ -146,7 +146,7 @@
         "descobrir": "fonte única (um endpoint ORDS)"
       },
       "recortes": [],
-      "rotulo": "sancoes.tcu",
+      "rotulo": "TCU · inabilitados",
       "territorio": "nenhuma"
     },
     {
@@ -163,7 +163,7 @@
         "reprocessar": "http.api_json não tem cache em disco (a resposta depende da chave e a paginação muda entre chamadas): não há o que reler"
       },
       "recortes": [],
-      "rotulo": "sancoes.cgu",
+      "rotulo": "CGU · sanções (CEIS e CNEP)",
       "territorio": "nenhuma"
     },
     {
@@ -182,7 +182,7 @@
       "recortes": [
         "ano"
       ],
-      "rotulo": "transparencia.emendas",
+      "rotulo": "Portal da Transparência · emendas",
       "territorio": "municipio"
     },
     {
@@ -203,7 +203,7 @@
         "ano",
         "uf"
       ],
-      "rotulo": "ale.custom",
+      "rotulo": "Assembleias · SP e MG (adaptador próprio)",
       "territorio": "uf"
     },
     {
@@ -222,7 +222,7 @@
       "recortes": [
         "uf"
       ],
-      "rotulo": "sapl.assembleias",
+      "rotulo": "Assembleias (SAPL)",
       "territorio": "uf"
     },
     {
@@ -241,7 +241,7 @@
       "recortes": [
         "ano"
       ],
-      "rotulo": "senado.diario",
+      "rotulo": "Senado · carga diária",
       "territorio": "pais"
     },
     {
@@ -258,7 +258,7 @@
         "descobrir": "fonte única (/votacao); não há o que descobrir"
       },
       "recortes": [],
-      "rotulo": "senado.noturna",
+      "rotulo": "Senado · conferência noturna",
       "territorio": "pais"
     },
     {
@@ -277,7 +277,7 @@
       "recortes": [
         "ano"
       ],
-      "rotulo": "senado.secretas",
+      "rotulo": "Senado · votações secretas",
       "territorio": "pais"
     },
     {
@@ -297,7 +297,7 @@
       "recortes": [
         "ano"
       ],
-      "rotulo": "agenda.congresso",
+      "rotulo": "Congresso · agenda",
       "territorio": "pais"
     },
     {
@@ -315,7 +315,7 @@
         "reprocessar": "repetir o comando é uma leitura nova (insert em pauta_reads, :94-99, a cada rodada; run sem checksum, :132 e :179), nunca o reprocessamento de uma leitura anterior; a janela é hoje..hoje+14 sem argumento de data (a CLI não passa today a run_pauta) e o dado lido não fica reaproveitável"
       },
       "recortes": [],
-      "rotulo": "pauta",
+      "rotulo": "Congresso · pauta",
       "territorio": "pais"
     },
     {
@@ -335,7 +335,7 @@
       "recortes": [
         "ano"
       ],
-      "rotulo": "parlamento.extras",
+      "rotulo": "Parlamento · contatos, comissões e discursos",
       "territorio": "pais"
     },
     {
@@ -354,7 +354,7 @@
       "recortes": [
         "ano"
       ],
-      "rotulo": "camara.presenca",
+      "rotulo": "Câmara · presença em sessão",
       "territorio": "pais"
     },
     {
@@ -371,7 +371,7 @@
         "descobrir": "fonte única, não há o que descobrir"
       },
       "recortes": [],
-      "rotulo": "ibge.places",
+      "rotulo": "IBGE · territórios",
       "territorio": "municipio"
     },
     {
@@ -388,7 +388,7 @@
         "descobrir": "fonte única, não há o que descobrir"
       },
       "recortes": [],
-      "rotulo": "ibge.populacao",
+      "rotulo": "IBGE · população",
       "territorio": "municipio"
     },
     {
@@ -405,7 +405,7 @@
         "descobrir": "fonte única, não há o que descobrir"
       },
       "recortes": [],
-      "rotulo": "ibge.malhas",
+      "rotulo": "IBGE · malhas",
       "territorio": "nenhuma"
     },
     {
@@ -423,7 +423,7 @@
         "descobrir": "fonte única, não há o que descobrir"
       },
       "recortes": [],
-      "rotulo": "governos.indicadores",
+      "rotulo": "Indicadores de governo (SIDRA e BCB)",
       "territorio": "pais"
     },
     {
@@ -440,9 +440,9 @@
         "descobrir": "fonte única, não há o que descobrir"
       },
       "recortes": [],
-      "rotulo": "receita.arrecadacao",
+      "rotulo": "Receita Federal · arrecadação",
       "territorio": "uf"
     }
   ],
-  "fonte": "etl/civico_etl/catalogo (COLETORES)"
+  "fonte": "etl/cadastro + etl/civico_etl/catalogo (COLETORES)"
 }
