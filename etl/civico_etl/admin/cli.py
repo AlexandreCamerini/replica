@@ -526,6 +526,13 @@ def _cfg_pedido(p: argparse.ArgumentParser) -> None:
     s.add_argument("--justificativa", required=True, metavar="TEXTO")
     s.add_argument("--valor", metavar="JSON")
     s.add_argument("--aplicar", action="store_true")
+    s = sub.add_parser("fonte", help="pede a mudança de estado ou de metadado operacional de uma fonte (suspender, reativar, aposentar, responsavel, sla, anotacao)")
+    s.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
+    s.add_argument("slug", metavar="SLUG", help="cad_fontes.slug")
+    s.add_argument("--acao", required=True, choices=list(exe.ACOES_FONTE))
+    s.add_argument("--valor", metavar="JSON", help="responsavel e anotacao: texto JSON; sla: inteiro de horas; omita (ou null) nas ações de estado e para limpar")
+    s.add_argument("--por", required=True, metavar="NOME")
+    s.add_argument("--justificativa", required=True, metavar="TEXTO")
     s = sub.add_parser("estado", help="contagens por estado, pedidos ativos e se o executor está parado")
     s.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
 
@@ -544,7 +551,7 @@ def _texto_estado(d: dict[str, Any]) -> str:
 def _run_pedido(conn: Any, a: argparse.Namespace) -> Resultado:
     ac = a.pedido_acao
     if not ac:
-        raise _Uso("pedido: informe a ação (rodada, recoleta, parecer, decidir ou estado)")
+        raise _Uso("pedido: informe a ação (rodada, recoleta, parecer, decidir, fonte ou estado)")
     if ac == "estado":
         d = exe.estado_dos_pedidos(conn)
         conn.rollback()
@@ -572,7 +579,10 @@ def _run_pedido(conn: Any, a: argparse.Namespace) -> Resultado:
                 valor = json.loads(a.valor)
             except ValueError as e:
                 raise _Uso(f"--valor não é JSON válido: {e}") from None
-        tipo, par_ = "decisao", {"pendencia_id": a.id, "acao": a.acao, "por_nome": a.por, "justificativa": a.justificativa, "valor": valor, "aplicar": a.aplicar}
+        if ac == "fonte":
+            tipo, par_ = "fonte", {"fonte_slug": a.slug, "acao": a.acao, "valor": valor, "por_nome": a.por, "justificativa": a.justificativa}
+        else:
+            tipo, par_ = "decisao", {"pendencia_id": a.id, "acao": a.acao, "por_nome": a.por, "justificativa": a.justificativa, "valor": valor, "aplicar": a.aplicar}
     pedido, novo = exe.pedir(conn, tipo, par_)
     doc = {"pedido_id": str(pedido["id"]), "tabela": pedido["tabela"], "tipo": tipo, "novo": novo, "status": pedido["status"], "chave_idem": pedido["chave_idem"]}
     txt = f"{pedido['id']}  {'novo' if novo else 'já existia (pedido igual em curso)'}  {tipo}  {pedido['status']}"
@@ -597,8 +607,8 @@ SUBCOMANDOS: dict[str, Subcomando] = {s.nome: s for s in (
     Subcomando("parecer", "parecer de IA em modo ENSAIO de uma pendência (--pendencia) ou de uma rodada (--rodada): proposta por campo com o trecho usado, ou \"falta confirmar\"; não aplica nada", _cfg_parecer, _run_parecer),
     Subcomando("candidata", "edição candidata: diferenças em relação à base vigente por registro e campo, com evidência, as já aplicadas e as pendências restantes (só leitura)", _cfg_candidata, _run_candidata),
     Subcomando("aplicar", "aplica às tabelas de domínio as decisões aprovadas e ainda não aplicadas (agentes só com as duas chaves ligadas)", _cfg_aplicar, _run_aplicar),
-    Subcomando("executor", "executa os pedidos gravados pela central (rodada, recoleta, parecer, decisão): --uma-vez processa um e sai; sem ele roda em laço", _cfg_executor, _run_executor),
-    Subcomando("pedido", "grava um pedido na fila do executor (rodada, recoleta, parecer, decidir) ou mostra o `estado` da fila; pedido igual em curso não abre outro", _cfg_pedido, _run_pedido),
+    Subcomando("executor", "executa os pedidos gravados pela central (rodada, recoleta, parecer, decisão, fonte): --uma-vez processa um e sai; sem ele roda em laço", _cfg_executor, _run_executor),
+    Subcomando("pedido", "grava um pedido na fila do executor (rodada, recoleta, parecer, decidir, fonte) ou mostra o `estado` da fila; pedido igual em curso não abre outro", _cfg_pedido, _run_pedido),
 )}
 
 

@@ -50,6 +50,7 @@ TABELAS_ADM = (
     "adm_admins",  # 0156 (F3-T1)
     "adm_admins_log",  # 0156: só acréscimo
     "adm_alertas_referencia",  # 0172 (D338.5/F3a)
+    "adm_pedidos_fonte",  # 0186 (D338 F4)
 )
 ROLES_SEM_ACESSO = ("web_reader", "web_writer", "anon", "authenticated")
 SHA = "a" * 64

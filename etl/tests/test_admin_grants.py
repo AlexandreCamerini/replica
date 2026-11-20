@@ -36,6 +36,7 @@ ADM = {
     "adm_pendencia_propostas", "adm_decisoes", "adm_overrides", "adm_pareceres", "adm_pedidos", "adm_pedidos_decisao",
     "adm_admins",  # 0156: o admin_central só lê
     "adm_alertas_referencia",  # 0172 (D338.5/F3a): alerta de referência vencida, só leitura
+    "adm_pedidos_fonte",  # 0186 (D338 F4): pedido de estado de fonte; select e insert como as outras duas tabelas de pedido
 }
 ADM_SEM_ACESSO = {"adm_admins_log"}  # 0156: só o dono lê e acrescenta; nenhum grant, nenhuma policy
 DOMINIO = {
@@ -48,7 +49,7 @@ CAD = {"cad_orgaos", "cad_fontes", "cad_conjuntos", "cad_fonte_estado", "cad_fon
 SELECT_EM = ADM | DOMINIO | CAD  # tabelas com policy de leitura para o admin_central
 COLUNAS_SEM_SELECT = {("identity_match_queue", "raw")}  # 0156: `select` por coluna em identity_match_queue, sem `raw`
 SELECT_POR_COLUNA = {"identity_match_queue"}  # sem `select` de tabela inteira (has_table_privilege falso); o privilégio vive nas colunas
-INSERT_EM = {"adm_pedidos", "adm_pedidos_decisao"}
+INSERT_EM = {"adm_pedidos", "adm_pedidos_decisao", "adm_pedidos_fonte"}
 PRIVS = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 ROLES_SEM_ACESSO = ("web_reader", "web_writer", "anon", "authenticated")
 
@@ -194,6 +195,8 @@ def test_matriz_de_tabelas_exata(su):
     outras = su.execute("select relname, relkind from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and relkind in ('v','m','f','p','S')").fetchall()
     for o in outras:
         for priv in PRIVS:
+            if o["relname"] == "cad_fonte_metricas" and priv == "SELECT":
+                continue  # 0185 (D338.6): a única view do admin_central, só leitura (security_invoker)
             if o["relkind"] != "S":
                 assert not su.execute("select has_table_privilege(%s, %s, %s) as p", (ROLE, f"public.{o['relname']}", priv)).fetchone()["p"], (o, priv)
 
@@ -480,17 +483,19 @@ def test_cad_so_leitura_para_a_central(central, su):
                     assert not su.execute("select has_table_privilege(%s, %s, %s) as p", (r, f"public.{t}", priv)).fetchone()["p"], (r, t, priv)
 
 
-def test_gatilhos_das_duas_tabelas_de_pedido_nao_disparam_em_insert(su):
-    """O role só insere nelas: nenhum gatilho de insert (que poderia ler outra tabela) existe nessas duas."""
+def test_gatilhos_das_tabelas_de_pedido_nao_disparam_em_insert(su):
+    """O role só insere nelas: o único gatilho de insert que existe é o de identidade (0156, 0186)."""
     rows = su.execute(
-        "select c.relname t, t.tgname, t.tgtype from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relname in ('adm_pedidos', 'adm_pedidos_decisao') and not t.tgisinternal"
+        "select c.relname t, t.tgname, t.tgtype from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relname in ('adm_pedidos', 'adm_pedidos_decisao', 'adm_pedidos_fonte') and not t.tgisinternal"
     ).fetchall()
     # 0156 (F3-T1): o gatilho `adm_pedido_identidade` (before insert, só age para o admin_central) entra nas duas; os de transição continuam sem disparar em insert.
     assert {(r["t"], r["tgname"]) for r in rows} == {("adm_pedidos", "adm_pedidos_guard"), ("adm_pedidos_decisao", "adm_pedidos_decisao_guard"),
-                                                     ("adm_pedidos", "adm_pedido_identidade"), ("adm_pedidos_decisao", "adm_pedido_identidade")}
+                                                     ("adm_pedidos", "adm_pedido_identidade"), ("adm_pedidos_decisao", "adm_pedido_identidade"),
+                                                     # 0186 (D338 F4): a tabela de pedido de fonte tem os mesmos dois, com a função de identidade própria
+                                                     ("adm_pedidos_fonte", "adm_pedidos_fonte_guard"), ("adm_pedidos_fonte", "adm_pedido_fonte_identidade")}
     for r in rows:
-        if r["tgname"] == "adm_pedido_identidade":
-            assert r["tgtype"] & 4 and r["tgtype"] & 2 and r["tgtype"] & 1, "adm_pedido_identidade tem de ser `before insert for each row`"  # bits: 1 = row, 2 = before, 4 = insert
+        if r["tgname"] in ("adm_pedido_identidade", "adm_pedido_fonte_identidade"):
+            assert r["tgtype"] & 4 and r["tgtype"] & 2 and r["tgtype"] & 1, f"{r['tgname']} tem de ser `before insert for each row`"  # bits: 1 = row, 2 = before, 4 = insert
         else:
             assert r["tgtype"] & 4 == 0, f"{r['tgname']} dispara em insert"  # bit 4 = INSERT
 
