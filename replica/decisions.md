@@ -920,3 +920,42 @@ Decisões tomadas sem o dono, sob a autorização prévia da execução. Andamen
 
 - **D336 · Dívidas de login fechadas antes do go-live: código do site amarrado ao navegador, consumo atômico, teto global de envio, "sair" e desativação que revogam na central (segurança, 19/11/2026; completa a D332 e a D335).** Plano de go-live, Fase 7, itens 7.3 e 7.4. **Site (provedor `pg`):** migração `0144` (`login.codes.nonce_hash`); o código de e-mail só confere no navegador que o pediu (cookie `__Host-codigo`), e tentativa de outro navegador não conta, como a central já fazia; consumo do código condicional (duas verificações simultâneas com o código certo: só uma entra); teto de 300 envios por hora no site inteiro (`MAX_SENDS_GLOBAL_PER_HOUR`), além dos 3 por e-mail. Fecha os pontos (b), (c) e (d) do `runbook-railway.md` §8. **Central:** migração `0158`; rota `/admin/api/sair` e botão "Sair" que revogam as sessões de nível 2 da pessoa em todos os aparelhos (o gatilho do fator passa a deixar a central adiantar `sessoes_desde` até o relógio do banco, nunca atrasar nem pôr no futuro); `ativo = false` em `adm_admins` grava `sessoes_desde` e passa a revogar, não só suspender. **Ordem:** a `0144` vai ao Supabase com a 0142 e a 0143 antes do corte (`MIGRATE_ATE=0144`), porque o provedor `pg` lê a coluna nova quando `AUTH_PROVIDER=pg` entra; a `0158` vai ao Railway com a 0150 a 0157. **O que se paga:** o código pendente na hora da 0144 deixa de valer (vale 10 min); quem pede o código num aparelho e abre o e-mail em outro não entra pelo segundo (decisão consciente: é o mesmo desenho da central). **Revisão independente (subagente Opus, 19/11/2026):** sem crítico nem alto. Corrigidos antes do primeiro push: o teto global agora avisa no log e responde "indisponível" (não "muitos códigos para este e-mail"); o gatilho de revogação cobre apagar o admin e trocar o e-mail, e usa o relógio; o cookie do nonce dura o mesmo que o do e-mail (código vencido aparece como vencido); a limpeza de LGPD roda antes do insert; o botão "Sair" só aparece no modo produção; as provas passaram a provar o que dizem (o gatilho, o SQL do `pgStore`). **Riscos aceitos, registrados:** (1) um terceiro com 3 captchas por hora ainda anula o código pendente de alguém e trava os envios daquele e-mail por 1 h (o nonce protege as tentativas, não a emissão; mesmo limite da central); (2) o teto global vira negação de serviço do login do site para quem resolver 300 captchas por hora: o firewall da Vercel com limite por IP em `/entrar` é obrigatório antes do corte; (3) quem tiver a credencial do `admin_central` derruba as sessões de qualquer admin; (4) `iat` vem do relógio da aplicação e `sessoes_desde` do banco; (5) o teto global não é atômico (freio de custo, não cota exata). **Ainda aberto:** (a) checagem pontual de escritores e (g) guarda de roles, do §8. **Provas:** `pg-auth.test.ts` (nonce, troca de nonce, consumo, teto global), `e2e-admin/login-site-banco.mjs` (o SQL do `pgStore` contra Postgres real: nonce, linha antiga, concorrência, teto global), `e2e-admin/login-banco.mjs` e `e2e-admin/login-http.mjs` (sair revoga nos dois aparelhos, sem Origin dá 403, desativar e reativar derruba a sessão).
 
+- **D337 · O segundo fator da central passa de TOTP para passkey (WebAuthn); a passkey sozinha ainda não basta para entrar (segurança, decisão do dono em 20/11/2026; substitui o TOTP da D335).** O dono não quer TOTP. **O que mudou:**
+  - migração `0159`:
+    - tabelas novas: `login.central_passkeys` (uma por admin, `unique (email)`), `login.central_passkey_desafios` e `login.central_sessoes`;
+    - coluna `adm_admins.passkey_reaberta_em`;
+    - gatilhos que deixam a central só subir o contador, sem trocar chave, credencial, e-mail ou data, com `criado_em` perto de agora e `sessoes_desde` só para a frente;
+    - `adm_admins_revoga` grava também em `central_sessoes`;
+    - o `admin_central` perde INSERT e UPDATE em `central_fatores` e escreve nas tabelas novas só pelas colunas concedidas;
+  - `web/src/lib/admin/passkey-core.ts` (módulo puro) e `passkeyStore` em `login-store.ts`;
+  - rotas `/admin/api/entrar/fator/opcoes` (no lugar de `fator/iniciar`) e `/fator/confirmar`;
+  - tela com um botão só ("Cadastrar passkey" ou "Entrar com a passkey");
+  - `totp.ts` e a cifra do segredo saíram;
+  - `central-ensaio.sh` ganhou a etapa `reabrir`.
+- **Biblioteca:** `@simplewebauthn/server` 14.0.3 e `@simplewebauthn/browser` 14.0.0, versões fixas, publicadas há mais de 2 meses. É a implementação de referência mais usada em Node. Verificar atestação e assinatura COSE à mão seria código criptográfico nosso sem ganho.
+- **Regras:**
+  - RP ID `admin.segueovoto.com.br`, origem exata `https://admin.segueovoto.com.br`, `userVerification: required`;
+  - desafio gerado pelo servidor, guardado com o hash do nonce de um cookie da etapa (`adm_passkey_nonce`: httpOnly, Strict, `/admin`, 5 min), válido por 5 min;
+  - o desafio é consumido por um `update` condicional ANTES de verificar, então a falha também o queima;
+  - `response.id` tem de ser a credencial gravada;
+  - contador: novo > gravado, ou 0 = 0 (passkeys sincronizadas não contam). Conferido no código, na biblioteca e no gatilho, e gravado de forma condicional ao valor lido;
+  - o nível 2 vale só com passkey cadastrada e sessão emitida depois do cadastro, do último "sair" e da última reabertura. Cookie de nível 2 do TOTP antigo deixa de valer.
+- **Passkey sozinha, sem código por e-mail (avaliado, não adotado agora):**
+  - A favor: uma passkey com UV já é dois fatores (posse do aparelho e biometria ou PIN) e resiste a phishing; o e-mail sai do caminho crítico.
+  - Contra, hoje:
+    - abriria uma rota sem sessão que gera desafios para qualquer visitante, o que muda o desenho de "tudo é 404 para quem não provou nada";
+    - exige credencial descoberta (`residentKey: required`) e um fluxo sem e-mail;
+    - o e-mail continua sendo a âncora da recuperação.
+  - Recomendação: manter código por e-mail + passkey (o mínimo pedido). Rever quando houver mais de um admin ou o e-mail virar gargalo. A troca é local (`opcoes` sem sessão com `allowCredentials` vazio).
+- **Recuperação:** não há "pular o fator". `central-ensaio.sh reabrir`, como `civico_etl` (dono das tabelas; menos privilégio que superusuário, e basta), apaga a passkey e grava `passkey_reaberta_em` numa transação. Isso cai em `adm_admins_log`, e as sessões caem.
+- **O que se paga:**
+  - uma passkey por admin (trocar = reabrir);
+  - a passkey não funciona fora de `admin.segueovoto.com.br` (nem no alias `*.vercel.app` nem em `localhost`);
+  - 25 pacotes novos de dependência no build da central (o site não os carrega);
+  - o primeiro cadastro continua sendo confiança no primeiro uso: quem tiver a caixa de e-mail do admin enquanto não há passkey cadastra a dele.
+- **Provas:**
+  - `admin-passkey.test.ts`: 9 testes com autenticador de software P-256 contra a verificação real da biblioteca (desafio reutilizado, de outro navegador, vencido ou inventado; origem, RP ID, chave ou credencial erradas; sem UV; contador que não sobe ou desce; concorrência; não admin; resposta malformada);
+  - `e2e-admin/login-banco.mjs`: o SQL e os gatilhos como `admin_central` num Postgres real;
+  - `e2e-admin/login-http.mjs`: o fluxo inteiro por HTTP no build de produção, com o banco atrás de TLS. Tudo passou.
+- **Não provado:** um autenticador físico de verdade (Touch ID, Face ID, chave), que depende do navegador do dono em `admin.segueovoto.com.br`.
+

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # F4: prepara o database do ensaio (civico_ensaio, Railway) para a central de administração (replica/runbook-central.md). Interativo, idempotente, nada de segredo em argv.
-#   migrar    -> 0150..0158 como civico_etl (URI de ~/.config/segueovoto/railway-roles.env). Aceita como pendentes EXATAMENTE essas nove, ou a 0144 + as nove
-#                (com confirmação separada para a 0144); qualquer outro conjunto é recusado.
+#   migrar    -> 0150..0159 como civico_etl (URI de ~/.config/segueovoto/railway-roles.env). Aceita como pendentes EXATAMENTE: a 0159 sozinha (banco já na 0158),
+#                as dez (0150..0159), ou a 0144 + as dez (com confirmação separada para a 0144); qualquer outro conjunto é recusado.
 #   role      -> admin_central LOGIN + senha gerada + connection limit 5 + timeouts no database (precisa da URI de superusuário, lida do `railway variables`).
 #   admin     -> primeiro admin em adm_admins, como civico_etl (o dono da tabela; o admin_central só lê).
+#   reabrir   -> (D337) o admin perdeu o aparelho: apaga a passkey dele e grava adm_admins.passkey_reaberta_em, numa transação, como civico_etl (dono das tabelas;
+#                menos privilégio que superusuário). Fica em adm_admins_log; as sessões de nível 2 caem; o próximo login cadastra outra passkey.
 #   verificar -> só leitura: migrações, donos, tabelas, privilégios do admin_central, admins.
 # Toda etapa confere current_database() = civico_ensaio e o current_user esperado ANTES de escrever, imprime os dois e grava o horário em $LOG (sem segredo).
-# Uso: bash db/railway/central-ensaio.sh migrar|role|admin|verificar|tudo
-#      bash db/railway/central-ensaio.sh --db civico migrar|role|admin|verificar   (SÓ no corte, runbook-central.md §7; pede o nome digitado)
+# Uso: bash db/railway/central-ensaio.sh migrar|role|admin|reabrir|verificar|tudo
+#      bash db/railway/central-ensaio.sh --db civico migrar|role|admin|reabrir|verificar   (SÓ no corte, runbook-central.md §7; pede o nome digitado)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source "$ROOT/db/railway/lib-uri.sh"
@@ -21,7 +23,8 @@ esac
 ETAPA="${1:-}"
 ROLES="${ROLES:-$HOME/.config/segueovoto/railway-roles.env}"
 LOG="${LOG:-$HOME/.config/segueovoto/central-ensaio.log}"
-ESPERADAS="0150_admin_coleta.sql 0151_admin_coleta_colisoes.sql 0152_admin_coleta_endurece.sql 0153_admin_central.sql 0154_admin_central_criado_em.sql 0155_admin_central_criado_relogio.sql 0156_admin_admins.sql 0157_login_central.sql 0158_login_endurece.sql"
+ESPERADAS="0150_admin_coleta.sql 0151_admin_coleta_colisoes.sql 0152_admin_coleta_endurece.sql 0153_admin_central.sql 0154_admin_central_criado_em.sql 0155_admin_central_criado_relogio.sql 0156_admin_admins.sql 0157_login_central.sql 0158_login_endurece.sql 0159_login_passkey.sql"
+SO_PASSKEY="0159_login_passkey.sql"
 
 [[ -t 0 ]] || { echo "Rode num terminal interativo." >&2; exit 1; }
 command -v psql >/dev/null && command -v openssl >/dev/null || { echo "faltam psql ou openssl" >&2; exit 1; }
@@ -67,7 +70,7 @@ url_super() {
 }
 
 etapa_migrar() {
-  echo "== migrar: 0150..0158 no $DB como civico_etl"
+  echo "== migrar: 0150..0159 no $DB como civico_etl"
   local url; url="$(url_etl)"; confere "$url" civico_etl
   # pré-condições: role admin_central já existe (bootstrap) e é do Segue o Voto; login (0143) e 0144 aplicadas
   [[ "$(psql "$url" -X -At -c "select coalesce(shobj_description(oid,'pg_authid'),'') || '|' || rolsuper::text from pg_roles where rolname = 'admin_central'")" == "segueovoto|false" ]] \
@@ -75,22 +78,24 @@ etapa_migrar() {
   local pend; pend="$(comm -23 <(ls "$ROOT/db/migrations" | sort) <(psql "$url" -X -At -c "select filename from schema_migrations" | sort) | tr '\n' ' ' | sed 's/ $//')"
   echo "   pendentes: ${pend:-nenhuma}"
   if [[ -z "$pend" ]]; then echo "   nada a aplicar"; return; fi
-  local com0144=0
-  if [[ "$pend" == "0144_login_codes_nonce.sql $ESPERADAS" ]]; then
+  local com0144=0 desde=0150 rotulo="as dez (0150..0159)"
+  if [[ "$pend" == "$SO_PASSKEY" ]]; then
+    desde=0159; rotulo="a 0159 (passkey, D337)"
+  elif [[ "$pend" == "0144_login_codes_nonce.sql $ESPERADAS" ]]; then
     com0144=1
   elif [[ "$pend" != "$ESPERADAS" ]]; then
-    echo "   as pendentes não são exatamente 0150..0158 (nem 0144 + 0150..0158): pare e decida (runbook-central.md §2). Nada aplicado." >&2; exit 1
+    echo "   as pendentes não são exatamente a 0159, nem 0150..0159, nem 0144 + 0150..0159: pare e decida (runbook-central.md §2). Nada aplicado." >&2; exit 1
   fi
   echo "   Antes: confirme que nenhum railway-copy.sh --refazer está rodando ou previsto no $DB (ele apaga tudo isto)."
   if [[ $com0144 == 1 ]]; then
     echo "   A 0144 (login.codes.nonce_hash, D336) também está pendente: a cópia veio de um Supabase sem ela. É aditiva e é do SITE:"
     echo "   ela também precisa ir ao Supabase antes do corte (MIGRATE_ATE=0144 bash etl/deploy/prod-migrate.sh; runbook-migracoes-producao.md, pré-voo item 1 do runbook-railway.md)."
-    ask_yes "Aplicar a 0144 no $DB (junto com as nove, na mesma execução)?" || { echo "   nada aplicado"; [[ "$ETAPA" == tudo ]] && exit 1; return; }
+    ask_yes "Aplicar a 0144 no $DB (junto com as dez, na mesma execução)?" || { echo "   nada aplicado"; [[ "$ETAPA" == tudo ]] && exit 1; return; }
   fi
-  ask_yes "Aplicar as nove (0150..0158) agora?" || { echo "   nada aplicado"; [[ "$ETAPA" == tudo ]] && exit 1; return; }
+  ask_yes "Aplicar $rotulo agora?" || { echo "   nada aplicado"; [[ "$ETAPA" == tudo ]] && exit 1; return; }
   registra "migrar: início ($DB, civico_etl$([[ $com0144 == 1 ]] && echo ', com a 0144'))"
-  PGOPTIONS="${PGOPTIONS:-} -c role=civico_etl" DATABASE_URL="$url" MIGRATE_ATE=0158 "$ROOT/db/migrate.sh"
-  registra "migrar: fim; $(psql "$url" -X -At -c "select string_agg(filename || '@' || to_char(applied_at at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), ' ' order by filename) from schema_migrations where filename >= '$([[ $com0144 == 1 ]] && echo 0144 || echo 0150)'")"
+  PGOPTIONS="${PGOPTIONS:-} -c role=civico_etl" DATABASE_URL="$url" MIGRATE_ATE=0159 "$ROOT/db/migrate.sh"
+  registra "migrar: fim; $(psql "$url" -X -At -c "select string_agg(filename || '@' || to_char(applied_at at time zone 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), ' ' order by filename) from schema_migrations where filename >= '$([[ $com0144 == 1 ]] && echo 0144 || echo "$desde")'")"
 }
 
 etapa_role() {
@@ -156,8 +161,8 @@ etapa_verificar() {
   echo "== verificar (só leitura, como civico_etl)"
   local url; url="$(url_etl)"; confere "$url" civico_etl
   psql "$url" -X -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
-\echo '-- migrações da central (esperado 9)'
-select filename, applied_at from schema_migrations where filename between '0150' and '0159' order by 1;
+\echo '-- migrações da central (esperado 10: 0150..0159)'
+select filename, applied_at from schema_migrations where filename >= '0150' and filename < '0160' order by 1;
 \echo '-- objetos de public, login e auth com dono diferente de civico_etl (esperado total 0)'
 with objs as (
 select 'rel' as tipo, n.nspname || '.' || c.relname as objeto, pg_get_userbyid(c.relowner) as dono
@@ -171,16 +176,16 @@ select 'func', n.nspname || '.' || p.proname, pg_get_userbyid(p.proowner)
 union all
 select 'schema', nspname, pg_get_userbyid(nspowner) from pg_namespace where nspname in ('public','login','auth') and pg_get_userbyid(nspowner) <> 'civico_etl')
 select (select count(*) from objs) as total, tipo, objeto, dono from objs union all select 0, null, null, null where not exists (select 1 from objs) order by objeto nulls first limit 30;
-\echo '-- tabelas da central (esperado 16)'
+\echo '-- tabelas da central (esperado 19)'
 select count(*) as tabelas from pg_tables
  where (schemaname = 'public' and tablename in ('adm_admins','adm_admins_log','adm_decisoes','adm_evidencias','adm_overrides','adm_pareceres','adm_pedidos','adm_pedidos_decisao',
         'adm_pendencia_propostas','adm_pendencias','adm_propostas','adm_rodadas','adm_tentativas','adm_vinculos'))
-    or (schemaname = 'login' and tablename in ('central_codigos','central_fatores'));
+    or (schemaname = 'login' and tablename in ('central_codigos','central_fatores','central_passkeys','central_passkey_desafios','central_sessoes'));
 \echo '-- admin_central: atributos'
 select rolname, rolcanlogin, rolconnlimit, rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, shobj_description(oid,'pg_authid') as marca from pg_roles where rolname = 'admin_central';
 \echo '-- admin_central: membro de outro role (esperado 0)'
 select count(*) as membro_de from pg_auth_members where member = 'admin_central'::regrole;
-\echo '-- admin_central: escrita efetiva, inclusive por PUBLIC e por coluna (esperado só adm_pedidos e adm_pedidos_decisao INSERT; login.central_* INSERT,UPDATE)'
+\echo '-- admin_central: escrita efetiva, inclusive por PUBLIC e por coluna (esperado: adm_pedidos e adm_pedidos_decisao INSERT; login.central_codigos, central_passkeys, central_passkey_desafios e central_sessoes INSERT,UPDATE, os três últimos só por coluna; central_fatores nada, TOTP aposentado)'
 select n.nspname || '.' || c.relname as tabela,
        concat_ws(',', case when has_table_privilege('admin_central', c.oid, 'INSERT') or has_any_column_privilege('admin_central', c.oid, 'INSERT') then 'INSERT' end,
                       case when has_table_privilege('admin_central', c.oid, 'UPDATE') or has_any_column_privilege('admin_central', c.oid, 'UPDATE') then 'UPDATE' end,
@@ -193,13 +198,39 @@ select n.nspname || '.' || c.relname as tabela,
 \echo '-- funções SECURITY DEFINER que admin_central executa em public/login/auth (conferir uma a uma)'
 select n.nspname || '.' || p.proname as funcao from pg_proc p join pg_namespace n on n.oid = p.pronamespace
  where p.prosecdef and n.nspname in ('public','login','auth') and has_function_privilege('admin_central', p.oid, 'EXECUTE') order by 1;
-\echo '-- admins'
-select email, nome, ativo, criado_em from adm_admins order by criado_em;
+\echo '-- admins e passkeys'
+select a.email, a.nome, a.ativo, a.passkey_reaberta_em, p.criado_em as passkey_desde, p.ultimo_uso, p.counter
+  from adm_admins a left join login.central_passkeys p on p.email = a.email order by a.criado_em;
+SQL
+}
+
+etapa_reabrir() {
+  echo "== reabrir: apaga a passkey de um admin para ele cadastrar outra (D337), como civico_etl"
+  local url email; url="$(url_etl)"; confere "$url" civico_etl
+  read -r -p "   E-mail do admin: " email
+  email="$(tr '[:upper:]' '[:lower:]' <<<"$email" | xargs)"
+  [[ "$email" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || { echo "   e-mail inválido" >&2; exit 1; }
+  psql "$url" -X -At -v email="$email" <<'SQL'
+select 'admin: ' || coalesce((select email || ' ativo=' || ativo from adm_admins where email = :'email'), 'NÃO EXISTE')
+    || ' | passkey: ' || coalesce((select 'desde ' || criado_em || ', último uso ' || coalesce(ultimo_uso::text, 'nunca') from login.central_passkeys where email = :'email'), 'nenhuma');
+SQL
+  ask_yes "   Reabrir o cadastro de $email (a passkey atual deixa de valer e as sessões caem)?" || { echo "   nada alterado"; return; }
+  psql "$url" -X -v ON_ERROR_STOP=1 -q -v email="$email" <<'SQL'
+begin;
+select 1 / (count(*))::int from adm_admins where email = :'email';  -- aborta (divisão por zero) se o admin não existe
+delete from login.central_passkeys where email = :'email';
+delete from login.central_passkey_desafios where email = :'email';
+update adm_admins set passkey_reaberta_em = clock_timestamp() where email = :'email';
+commit;
+SQL
+  registra "reabrir: passkey de $email apagada; adm_admins.passkey_reaberta_em gravado (adm_admins_log)"
+  psql "$url" -X -At -v email="$email" <<'SQL' || true
+select 'log: ' || em || ' ' || operacao || ' por ' || por_role from adm_admins_log where depois->>'email' = :'email' order by em desc limit 1;
 SQL
 }
 
 case "$ETAPA" in
-  migrar) etapa_migrar ;; role) etapa_role ;; admin) etapa_admin ;; verificar) etapa_verificar ;;
+  migrar) etapa_migrar ;; role) etapa_role ;; admin) etapa_admin ;; reabrir) etapa_reabrir ;; verificar) etapa_verificar ;;
   tudo) etapa_migrar; etapa_role; etapa_admin; etapa_verificar ;;
-  *) echo "uso: bash $0 migrar|role|admin|verificar|tudo" >&2; exit 2 ;;
+  *) echo "uso: bash $0 migrar|role|admin|reabrir|verificar|tudo" >&2; exit 2 ;;
 esac

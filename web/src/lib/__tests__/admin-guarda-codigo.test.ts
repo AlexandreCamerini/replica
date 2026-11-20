@@ -37,7 +37,7 @@ test("o grupo (admin) existe: layout e as sete rotas de API", () => {
   const esperadas = ["estado", "relatorio/[rodada]", "fila", "ficha/[classe]/[chave]", "pedidos", "decisoes", "sair"].map((p) => join(GRUPO, "admin/api", p, "route.admin.ts"));
   assert.deepEqual(rotas, [...esperadas].sort());
   // F3-C1: mais as quatro rotas de API da entrada (as server actions de entrada.ts deixaram de existir)
-  assert.deepEqual(rotasDeEntrada, ["codigo", "fator/confirmar", "fator/iniciar", "verificar"].map((p) => join(GRUPO, "admin/api/entrar", p, "route.admin.ts")).sort());
+  assert.deepEqual(rotasDeEntrada, ["codigo", "fator/confirmar", "fator/opcoes", "verificar"].map((p) => join(GRUPO, "admin/api/entrar", p, "route.admin.ts")).sort());
 });
 
 test("F3-C1: as rotas da entrada só exportam POST real (via rotaDeEntrada, guarda na primeira instrução) e 404 nos outros métodos; nenhuma server action na central", () => {
@@ -124,7 +124,7 @@ test("sqlAdmin() recusa com a central fechada e só cria o pool dentro da funç�
 
 test("guarda, db e consultas são server-only; sql e as regras puras não importam Next", () => {
   for (const n of ["guarda.ts", "db.ts", "consultas.ts", "sessao.ts", "login.ts", "provedores.ts", "entrada.ts"]) assert.match(ler(join(LIB, n)), /^import "server-only";/, n);
-  for (const n of ["sql.ts", "guarda-regra.ts", "tipos.ts", "agregacao.ts", "cabecalhos.ts", "tempo-minimo.ts", "totp.ts", "sessao-cookie.ts", "login-core.ts", "login-store.ts"]) {
+  for (const n of ["sql.ts", "guarda-regra.ts", "tipos.ts", "agregacao.ts", "cabecalhos.ts", "tempo-minimo.ts", "passkey-core.ts", "sessao-cookie.ts", "login-core.ts", "login-store.ts"]) {
     const src = semComentarios(ler(join(LIB, n)));
     assert.ok(!/server-only|from "next|from "react|from "@\//.test(src), `${n} é puro: não importa server-only, Next, React nem alias`);
   }

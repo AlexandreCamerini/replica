@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // SIMULADO. Prova de ponta a ponta do login próprio da central (D335) pelo HTTP de um `next start` em modo produção: código de e-mail -> sessão de nível 1 ->
-// cadastro e verificação do TOTP -> sessão de nível 2 -> central aberta; e o que fecha a sessão (cookie forjado, admin desativado, fator apagado, sessão anterior ao fator).
+// cadastro e uso da passkey (D337, autenticador de software contra a verificação real) -> sessão de nível 2 -> central aberta; e o que fecha a sessão (cookie forjado,
+// admin desativado, cadastro reaberto pelo dono, sessão anterior à passkey, cookie de nível 2 sem passkey, como o do TOTP antigo).
 //
 //   cd web && node e2e-admin/login-http.mjs [--sem-build]
 //
@@ -17,7 +18,7 @@ import postgres from "postgres";
 import * as C from "./comum.mjs";
 import { NOME_COOKIE_SESSAO } from "../src/lib/admin/cabecalhos.ts";
 import { assinarSessao, hashDoCodigo, hashDoNonce } from "../src/lib/admin/sessao-cookie.ts";
-import { deBase32, hotp, passoDe } from "../src/lib/admin/totp.ts";
+import { autenticador } from "../src/lib/__tests__/apoio-passkey.ts";
 
 const R = C.criarRelato();
 const T0 = Date.now();
@@ -180,47 +181,75 @@ async function prova(pg) {
       R.checa(r.status === 404, `${m} ${u} com nível 1: 404 (API nunca redireciona nem responde)`, `${r.status}`);
     }
     const pag = await pedir("/admin/entrar/fator", { cookie: n1 });
-    R.checa(pag.status === 200 && /Cadastre o autenticador/.test(pag.texto), "/admin/entrar/fator com nível 1 e sem fator: 200, tela de cadastro", `${pag.status}`);
+    R.checa(pag.status === 200 && /Cadastre uma passkey/.test(pag.texto), "/admin/entrar/fator com nível 1 e sem passkey: 200, tela de cadastro", `${pag.status}`);
 
-    R.cabecalho("5. cadastro do TOTP e subida para o nível 2");
-    const ini = await postar("/admin/api/entrar/fator/iniciar", {}, n1);
-    const segredo = deBase32(ini.json?.segredo ?? "");
-    R.checa(ini.status === 200 && segredo?.length === 20 && String(ini.json?.uri).startsWith("otpauth://totp/"), "fator/iniciar: 200 com o segredo (20 bytes em base32) e o link otpauth", `${ini.status} ${ini.texto.slice(0, 80)}`);
-    const [f0] = await dono`select segredo_cifrado, verificado_em from login.central_fatores where email = ${ADMIN}`;
-    R.checa(f0 && f0.verificado_em === null && !f0.segredo_cifrado.includes(ini.json.segredo), "no banco: fator pendente, segredo cifrado (o base32 não aparece)");
-    const totp = (d = 0) => hotp(segredo, passoDe(Date.now()) + d);
-    const ruim = await postar("/admin/api/entrar/fator/confirmar", { code: totp(40) }, n1);
-    R.checa(ruim.status === 400 && !ruim.cookies[NOME_COOKIE_SESSAO], "TOTP errado: 400, sem subir de nível", `${ruim.status}`);
-    const semSessao = await postar("/admin/api/entrar/fator/confirmar", { code: totp() });
+    // passkey: pede opções (grava o cookie do nonce da etapa), o autenticador responde, confirma com sessão + nonce
+    const COOKIE_PK = "adm_passkey_nonce";
+    const opcoes = async (cookie) => {
+      const o = await postar("/admin/api/entrar/fator/opcoes", {}, cookie);
+      const ck = o.cookies[COOKIE_PK] ?? "";
+      return { ...o, nonce: ck ? `${COOKIE_PK}=${valorDe(ck)}` : "", ck };
+    };
+    const confirmar = (cookie, nonce, tipo, resposta) => postar("/admin/api/entrar/fator/confirmar", { tipo, resposta }, nonce ? `${cookie}; ${nonce}` : cookie);
+
+    R.cabecalho("5. cadastro da passkey e subida para o nível 2");
+    const aut = autenticador({ contador: 3 });
+    const oc = await opcoes(n1);
+    R.checa(oc.status === 200 && oc.json?.tipo === "cadastro" && oc.json?.opcoes?.rp?.id === HP && oc.json?.opcoes?.authenticatorSelection?.userVerification === "required", "fator/opcoes sem passkey: 200, cadastro, RP ID da central, UV obrigatório", `${oc.status} ${oc.texto.slice(0, 120)}`);
+    R.checa(/; HttpOnly/i.test(oc.ck) && /; Secure/i.test(oc.ck) && /; SameSite=strict/i.test(oc.ck) && /; Path=\/admin(;|$)/i.test(oc.ck) && /; Max-Age=300(;|$)/i.test(oc.ck), `cookie ${COOKIE_PK}: HttpOnly, Secure, Strict, Path=/admin, 5 min`, oc.ck.replace(/=[^;]+/, "=…"));
+    const [d0] = await dono`select tipo, desafio, nonce_hash <> '' as tem_nonce, expira_em > now() as vale from login.central_passkey_desafios where email = ${ADMIN}`;
+    R.checa(d0?.tipo === "cadastro" && d0.desafio === oc.json.opcoes.challenge && d0.tem_nonce && d0.vale && !d0.desafio.includes(valorDe(oc.ck)), "no banco: desafio de cadastro pendente, amarrado ao hash do nonce (o nonce não aparece)");
+    const respCad = aut.cadastrar(oc.json.opcoes.challenge);
+    const semNonce = await confirmar(n1, "", "cadastro", respCad);
+    R.checa(semNonce.status === 400 && !semNonce.cookies[NOME_COOKIE_SESSAO], "fator/confirmar sem o cookie do nonce: 400, sem subir de nível", `${semNonce.status}`);
+    const semSessao = await confirmar("", oc.nonce, "cadastro", respCad);
     R.checa(semSessao.status === 404, "fator/confirmar sem sessão: 404", `${semSessao.status}`);
-    const usado = totp();
-    const ok = await postar("/admin/api/entrar/fator/confirmar", { code: usado }, n1);
+    const oc2 = await opcoes(n1);
+    const ok = await confirmar(n1, oc2.nonce, "cadastro", aut.cadastrar(oc2.json.opcoes.challenge));
     const sc2 = ok.cookies[NOME_COOKIE_SESSAO] ?? "";
-    R.checa(ok.status === 200 && ok.json?.proximo === "/admin" && /; Max-Age=43200(;|$)/i.test(sc2) && /; HttpOnly/i.test(sc2) && /; SameSite=strict/i.test(sc2) && /; Path=\/admin(;|$)/i.test(sc2), "TOTP certo: 200, segue para /admin, cookie de nível 2 (Max-Age=43200, mesmas proteções)", `${ok.status} ${sc2.replace(/=[^;]+/, "=…")}`);
+    R.checa(ok.status === 200 && ok.json?.proximo === "/admin" && /; Max-Age=43200(;|$)/i.test(sc2) && /; HttpOnly/i.test(sc2) && /; SameSite=strict/i.test(sc2) && /; Path=\/admin(;|$)/i.test(sc2), "passkey cadastrada: 200, segue para /admin, cookie de nível 2 (Max-Age=43200, mesmas proteções)", `${ok.status} ${ok.texto.slice(0, 80)} ${sc2.replace(/=[^;]+/, "=…")}`);
     const n2 = sess(valorDe(sc2));
+    const [pk] = await dono`select credential_id, counter, transports, ultimo_uso from login.central_passkeys where email = ${ADMIN}`;
+    R.checa(pk?.credential_id === aut.credId && Number(pk.counter) === 3 && pk.ultimo_uso === null, "no banco: a passkey do autenticador, contador 3, sem uso ainda", JSON.stringify(pk));
+    const reCad = await confirmar(n1, oc2.nonce, "cadastro", aut.cadastrar(oc2.json.opcoes.challenge));
+    R.checa(reCad.status === 400, "a mesma conclusão de cadastro de novo: 400 (desafio de uso único)", `${reCad.status}`);
 
-    R.cabecalho("6. sessão de nível 2: a central abre, e o pedido leva o admin da sessão");
+    R.cabecalho("6. sessão de nível 2: a central abre");
     for (const u of ["/admin", "/admin/fila", "/admin/rodadas"]) {
       const r = await pedir(u, { cookie: n2 });
       R.checa(r.status === 200, `GET ${u} com nível 2: 200`, `${r.status}`);
     }
     const est = await pedir("/admin/api/estado", { cookie: n2 });
     R.checa(est.status === 200, "GET /admin/api/estado com nível 2: 200", `${est.status}`);
-    const deNovo = await postar("/admin/api/entrar/fator/iniciar", {}, n2);
-    R.checa(deNovo.status === 200 && deNovo.json?.proximo === "/admin" && !deNovo.json?.segredo, "fator/iniciar com nível 2: não entrega segredo novo (manda para /admin)", `${deNovo.status} ${deNovo.texto.slice(0, 80)}`);
+    const deNovo = await opcoes(n2);
+    R.checa(deNovo.status === 200 && deNovo.json?.proximo === "/admin" && !deNovo.json?.opcoes, "fator/opcoes com nível 2: manda para /admin, sem desafio novo", `${deNovo.status} ${deNovo.texto.slice(0, 80)}`);
 
-    R.cabecalho("7. nova entrada com fator já cadastrado: pede o código do autenticador; reuso e recadastro recusados");
+    R.cabecalho("7. nova entrada com passkey: opções de entrada; origem errada, reuso e contador que não sobe recusados");
     const pag2 = await pedir("/admin/entrar/fator", { cookie: n1 });
-    R.checa(pag2.status === 200 && /Confirme com o autenticador/.test(pag2.texto), "/admin/entrar/fator com nível 1 e fator cadastrado: tela de verificação (não de cadastro)", `${pag2.status}`);
-    const recad = await postar("/admin/api/entrar/fator/iniciar", {}, n1);
-    R.checa(recad.status === 409 && !recad.json?.segredo, "fator/iniciar com fator verificado: 409, nenhum segredo novo", `${recad.status}`);
-    const rep = await postar("/admin/api/entrar/fator/confirmar", { code: usado }, n1);
-    R.checa(rep.status === 400 && !rep.cookies[NOME_COOKIE_SESSAO], "o mesmo código TOTP de novo: 400 (o passo já foi aceito)", `${rep.status}`);
-    const passoDoProx = passoDe(Date.now()) + 1;
-    const prox = await postar("/admin/api/entrar/fator/confirmar", { code: totp(1) }, n1);
-    R.checa(prox.status === 200 && Boolean(prox.cookies[NOME_COOKIE_SESSAO]), "o código do passo seguinte: 200, nível 2", `${prox.status}`);
+    R.checa(pag2.status === 200 && /Confirme com a passkey/.test(pag2.texto), "/admin/entrar/fator com nível 1 e passkey cadastrada: tela de entrada (não de cadastro)", `${pag2.status}`);
+    const entrar = async (cookie, o = {}) => {
+      const op = await opcoes(cookie);
+      if (op.json?.tipo !== "entrada") return { status: -1, op };
+      return { ...(await confirmar(cookie, op.nonce, "entrada", aut.entrar(op.json.opcoes.challenge, o))), op };
+    };
+    const igual = await entrar(n1);
+    R.checa(igual.op.json?.opcoes?.allowCredentials?.[0]?.id === aut.credId && igual.op.json?.opcoes?.userVerification === "required", "fator/opcoes com passkey: entrada, só a credencial gravada, UV obrigatório");
+    R.checa(igual.status === 400 && !igual.cookies[NOME_COOKIE_SESSAO], "contador que não sobe (3 -> 3): 400", `${igual.status}`);
+    const origem = await entrar(n1, { origin: "https://www.segueovoto.com.br", avancar: 1 });
+    R.checa(origem.status === 400, "origem errada (www): 400", `${origem.status}`);
+    const op3 = await opcoes(n1);
+    const resp3 = aut.entrar(op3.json.opcoes.challenge, { avancar: 1 });
+    const entrou = await confirmar(n1, op3.nonce, "entrada", resp3);
+    R.checa(entrou.status === 200 && Boolean(entrou.cookies[NOME_COOKIE_SESSAO]), "assinatura certa, contador subiu: 200, nível 2", `${entrou.status} ${entrou.texto.slice(0, 80)}`);
+    const rep = await confirmar(n1, op3.nonce, "entrada", resp3);
+    R.checa(rep.status === 400 && !rep.cookies[NOME_COOKIE_SESSAO], "a mesma resposta de novo: 400 (desafio de uso único)", `${rep.status}`);
+    const [pk2] = await dono`select counter, ultimo_uso is not null as usou from login.central_passkeys where email = ${ADMIN}`;
+    R.checa(Number(pk2.counter) === 5 && pk2.usou, "no banco: contador 5 e último uso gravado", JSON.stringify(pk2));
+    const outroNav = await opcoes(n1);
+    const deOutro = await confirmar(n1, `${COOKIE_PK}=${"e".repeat(32)}`, "entrada", aut.entrar(outroNav.json.opcoes.challenge, { avancar: 1 }));
+    R.checa(deOutro.status === 400, "resposta certa com o nonce de outro navegador: 400", `${deOutro.status}`);
 
-    R.cabecalho("8. o que fecha: cookie forjado, sessão de quem não é admin, sessão anterior ao fator, admin desativado, fator apagado");
+    R.cabecalho("8. o que fecha: cookie forjado, sessão de quem não é admin, sessão anterior à passkey, admin desativado, cadastro reaberto, nível 2 sem passkey");
     const agora = Date.now();
     const fecha = async (rotulo, cookie) => {
       const rs = await Promise.all(["/admin", "/admin/fila", "/admin/api/estado"].map((u) => pedir(u, { cookie })));
@@ -229,68 +258,71 @@ async function prova(pg) {
     };
     await fecha("nível 2 assinado com outro segredo", sess(assinarSessao({ SESSION_SECRET: "outro-segredo-".repeat(4) }, ADMIN, 2, agora).valor));
     await fecha("nível 2 bem assinado de quem não é admin", sess(assinarSessao(ENV_CHAVE, NAO_ADMIN, 2, agora).valor));
-    await fecha("nível 2 bem assinado, emitido 1 h antes de o fator ser verificado", sess(assinarSessao(ENV_CHAVE, ADMIN, 2, agora - 3600_000).valor));
+    await fecha("nível 2 bem assinado, emitido 1 h antes do cadastro da passkey", sess(assinarSessao(ENV_CHAVE, ADMIN, 2, agora - 3600_000).valor));
     await fecha("cookie válido com o nome do cookie do site", `__Host-sessao=${valorDe(sc2)}; sessao=${valorDe(sc2)}`);
     await dono`update adm_admins set ativo = false where email = ${ADMIN}`;
     await fecha("admin desativado, com a sessão de nível 2 ainda no prazo", n2);
     const n1off = await pedir("/admin/entrar/fator", { cookie: n1 });
     R.checa(n1off.status === 404, "admin desativado, sessão de nível 1: /admin/entrar/fator = 404", `${n1off.status}`);
+    const opOff = await opcoes(n1);
+    R.checa(opOff.status === 404, "admin desativado: fator/opcoes = 404", `${opOff.status}`);
     await dono`update adm_admins set ativo = true where email = ${ADMIN}`;
-    R.checa((await pedir("/admin", { cookie: n2 })).status === 404, "admin reativado: a sessão de antes da desativação NÃO volta a abrir (0158: desativar revoga)");
-    await dono`update login.central_fatores set sessoes_desde = now() where email = ${ADMIN}`;
+    R.checa((await pedir("/admin", { cookie: n2 })).status === 404, "admin reativado: a sessão de antes da desativação NÃO volta a abrir (desativar revoga, agora em login.central_sessoes)");
     await new Promise((r) => setTimeout(r, 1100));
-    await fecha("sessões revogadas pelo dono (sessoes_desde = now()), com a sessão de nível 2 ainda no prazo", n2);
-    // um código TOTP ainda não usado só existe num passo depois do último aceito: espera o relógio chegar lá (até ~30 s)
-    while (passoDe(Date.now()) < passoDoProx) await new Promise((r) => setTimeout(r, 500));
-    const nova = await postar("/admin/api/entrar/fator/confirmar", { code: totp(1) }, n1);
-    R.checa(nova.status === 200 && (await pedir("/admin", { cookie: sess(valorDe(nova.cookies[NOME_COOKIE_SESSAO] ?? "")) })).status === 200, "depois da revogação, uma entrada nova (TOTP de novo) abre a central", `${nova.status}`);
-    await dono`delete from login.central_fatores where email = ${ADMIN}`;
-    await fecha("fator apagado pelo dono do banco, com a sessão de nível 2 ainda no prazo", n2);
+    const nova = await entrar(n1, { avancar: 1 });
+    const n2b = sess(valorDe(nova.cookies?.[NOME_COOKIE_SESSAO] ?? ""));
+    R.checa(nova.status === 200 && (await pedir("/admin", { cookie: n2b })).status === 200, "depois da revogação, uma entrada nova (passkey de novo) abre a central", `${nova.status}`);
+    // reabrir o cadastro pelo dono (o que `central-ensaio.sh reabrir` faz): apaga a passkey e marca adm_admins (fica no log)
+    await dono.begin(async (t) => {
+      await t`delete from login.central_passkeys where email = ${ADMIN}`;
+      await t`update adm_admins set passkey_reaberta_em = clock_timestamp() where email = ${ADMIN}`;
+    });
+    await fecha("cadastro reaberto pelo dono, com a sessão de nível 2 ainda no prazo", n2b);
+    const [log] = await dono`select depois->>'passkey_reaberta_em' as quando, por_role from adm_admins_log where operacao = 'UPDATE' order by em desc limit 1`;
+    R.checa(Boolean(log?.quando), "a reabertura ficou em adm_admins_log", JSON.stringify(log));
+    await fecha("nível 2 bem assinado AGORA, sem passkey (como um cookie do TOTP antigo)", sess(assinarSessao(ENV_CHAVE, ADMIN, 2, Date.now()).valor));
+    const reab = await opcoes(n1);
+    R.checa(reab.json?.tipo === "cadastro", "com o cadastro reaberto, as opções voltam a ser de cadastro", `${reab.texto.slice(0, 80)}`);
 
-    R.cabecalho("8b. sair (0158): revoga as sessões de nível 2 da pessoa em todos os aparelhos");
+    R.cabecalho("8b. sair: revoga as sessões de nível 2 da pessoa em todos os aparelhos");
     {
+      const aut2 = autenticador();
       const n1b = sess(assinarSessao(ENV_CHAVE, ADMIN, 1, Date.now()).valor);
-      // dois aparelhos com nível 2 ainda no prazo: o fator é recadastrado acima, então emite duas sessões novas pelo próprio fluxo
-      await dono`delete from login.central_fatores where email = ${ADMIN}`;
-      const cad = await postar("/admin/api/entrar/fator/iniciar", {}, n1b);
-      const segS = deBase32(cad.json?.segredo ?? "");
-      const a1 = await postar("/admin/api/entrar/fator/confirmar", { code: hotp(segS, passoDe(Date.now())) }, n1b);
+      const cad = await opcoes(n1b);
+      const a1 = await confirmar(n1b, cad.nonce, "cadastro", aut2.cadastrar(cad.json.opcoes.challenge));
       const aparelhoA = sess(valorDe(a1.cookies[NOME_COOKIE_SESSAO] ?? ""));
       await new Promise((r) => setTimeout(r, 1100));
-      const aparelhoB = sess(assinarSessao(ENV_CHAVE, ADMIN, 2, Date.now()).valor);
-      R.checa((await pedir("/admin", { cookie: aparelhoA })).status === 200 && (await pedir("/admin", { cookie: aparelhoB })).status === 200, "controle: os dois aparelhos abrem a central antes de sair");
+      const opB = await opcoes(n1b);
+      const b1 = await confirmar(n1b, opB.nonce, "entrada", aut2.entrar(opB.json.opcoes.challenge));
+      const aparelhoB = sess(valorDe(b1.cookies[NOME_COOKIE_SESSAO] ?? ""));
+      R.checa((await pedir("/admin", { cookie: aparelhoA })).status === 200 && (await pedir("/admin", { cookie: aparelhoB })).status === 200, "controle: os dois aparelhos abrem a central antes de sair (passkey sincronizada: 0 -> 0 aceito)");
       const semOrigem = await C.crua(srv.base, "/admin/api/sair", { metodo: "POST", cabecalhos: { host: HP, cookie: aparelhoA, "content-type": "application/json", "sec-fetch-site": "same-origin" }, corpo: "{}" });
-      R.checa(semOrigem.status === 403, "sair sem Origin: 403 (mesma checagem de origem das outras APIs; nada revogado)", `${semOrigem.status}`);
+      R.checa(semOrigem.status === 403, "sair sem Origin: 403 (nada revogado)", `${semOrigem.status}`);
       R.checa((await pedir("/admin", { cookie: aparelhoA })).status === 200, "o POST recusado não revogou nada");
       const saiu = await postar("/admin/api/sair", {}, aparelhoA);
       const ck = saiu.cookies[NOME_COOKIE_SESSAO] ?? "";
-      R.checa(saiu.status === 200 && saiu.json?.proximo === "/admin/entrar" && /Max-Age=0/i.test(ck) && /Path=\/admin/i.test(ck), "POST /admin/api/sair: 200, manda para a entrada e apaga o cookie com as opções da central", `${saiu.status} ${ck.replace(/=[^;]+/, "=…")}`);
+      R.checa(saiu.status === 200 && saiu.json?.proximo === "/admin/entrar" && /Max-Age=0/i.test(ck) && /Path=\/admin/i.test(ck), "POST /admin/api/sair: 200, manda para a entrada e apaga o cookie", `${saiu.status} ${ck.replace(/=[^;]+/, "=…")}`);
       await fecha("depois de sair, o aparelho que saiu", aparelhoA);
       await fecha("depois de sair, o OUTRO aparelho (revogação em todos)", aparelhoB);
-      const semSessao = await postar("/admin/api/sair", {});
-      R.checa(semSessao.status === 404, "sair sem sessão: 404", `${semSessao.status}`);
+      const semSessaoSair = await postar("/admin/api/sair", {});
+      R.checa(semSessaoSair.status === 404, "sair sem sessão: 404", `${semSessaoSair.status}`);
       await new Promise((r) => setTimeout(r, 1100));
-      const volta = await postar("/admin/api/entrar/fator/confirmar", { code: hotp(segS, passoDe(Date.now()) + 1) }, n1b);
+      const opV = await opcoes(n1b);
+      const volta = await confirmar(n1b, opV.nonce, "entrada", aut2.entrar(opV.json.opcoes.challenge));
       R.checa(volta.status === 200 && (await pedir("/admin", { cookie: sess(valorDe(volta.cookies[NOME_COOKIE_SESSAO] ?? "")) })).status === 200, "entrar de novo depois de sair abre a central");
-      await dono`update adm_admins set ativo = false where email = ${ADMIN}`;
-      await dono`update adm_admins set ativo = true where email = ${ADMIN}`;
-      await fecha("0158: desativar e reativar o admin derruba a sessão anterior (antes só suspendia)", sess(valorDe(volta.cookies[NOME_COOKIE_SESSAO] ?? "")));
-      await dono`delete from login.central_fatores where email = ${ADMIN}`;
     }
 
-    R.cabecalho("9. limite do TOTP: a sexta tentativa em 15 min é recusada mesmo com o código certo");
-    const ini2 = await postar("/admin/api/entrar/fator/iniciar", {}, n1);
-    const seg2 = deBase32(ini2.json?.segredo ?? "");
-    R.checa(ini2.status === 200 && seg2 && ini2.json.segredo !== ini.json.segredo, "depois de o dono apagar o fator, o cadastro recomeça com outro segredo", `${ini2.status}`);
-    const sts = [];
-    for (let i = 0; i < 5; i++) sts.push((await postar("/admin/api/entrar/fator/confirmar", { code: "000000" }, n1)).status);
-    const sexta = await postar("/admin/api/entrar/fator/confirmar", { code: hotp(seg2, passoDe(Date.now())) }, n1);
-    R.checa(sts.every((s) => s === 400) && sexta.status === 429 && !sexta.cookies[NOME_COOKIE_SESSAO], `cinco erradas (${sts.join(",")}) e a sexta, certa: 429, sem sessão`, `${sexta.status}`);
-    R.checa((await pedir("/admin", { cookie: n2 })).status === 404, "a sessão antiga de nível 2 continua fechada com o fator novo ainda pendente");
+    R.cabecalho("9. TOTP aposentado: as rotas antigas não existem e o admin_central não grava mais o fator antigo");
+    for (const u of ["/admin/api/entrar/fator/iniciar"]) {
+      const r = await postar(u, {}, n1);
+      R.checa(r.status === 404, `POST ${u}: 404`, `${r.status}`);
+    }
+    const velho = await postar("/admin/api/entrar/fator/confirmar", { code: "123456" }, n1);
+    R.checa(velho.status === 400 && !velho.cookies[NOME_COOKIE_SESSAO], "fator/confirmar com corpo do TOTP (code): 400, sem sessão", `${velho.status}`);
 
     R.checa(pg.proxy.apertos() >= 1 && pg.proxy.semTls() === 0, `a central falou com o banco SÓ por TLS: ${pg.proxy.apertos()} conexões com aperto de mão TLS, ${pg.proxy.semTls()} tentativas sem TLS`);
     R.checa(!/unhandled|uncaught|TypeError|ReferenceError/i.test(srv.log()), "o log do servidor não tem exceção solta", srv.log().slice(-400));
-    R.checa(!new RegExp(`${C.SEGREDO_DE_PROVA}|246813|${ini.json.segredo}`).test(srv.log()), "o log do servidor não tem segredo de sessão, código de e-mail nem segredo TOTP");
+    R.checa(!new RegExp(`${C.SEGREDO_DE_PROVA}|246813|${oc.json.opcoes.challenge}`).test(srv.log()), "o log do servidor não tem segredo de sessão, código de e-mail nem desafio da passkey");
   } finally {
     await srv.parar();
     await dono.end({ timeout: 2 });
@@ -300,7 +332,7 @@ async function prova(pg) {
 (async () => {
   let pg;
   try {
-    R.info("SIMULADO: login próprio da central (D335) de ponta a ponta. Banco de prova descartável atrás de um intermediário TLS, só 127.0.0.1; nenhum e-mail sai.");
+    R.info("SIMULADO: login próprio da central (D335, passkey D337) de ponta a ponta. Banco de prova descartável atrás de um intermediário TLS, só 127.0.0.1; nenhum e-mail sai.");
     const buildId = path.join(C.WEB, C.DIST_ADMIN_PROD, "BUILD_ID");
     if (!C.temFlag("--sem-build")) {
       const b = C.construirCentral("producao");

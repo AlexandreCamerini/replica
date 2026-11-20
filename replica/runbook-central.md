@@ -9,7 +9,8 @@ Decisão do dono: publicar a central já contra o `civico_ensaio`, para usá-la 
 | Peça | Onde | Faz |
 |---|---|---|
 | Ajuste de host provisório | `web/src/lib/admin/guarda-regra.ts` (`hostProvisorio`, `hostsDaCentralProducao`), `provedores.ts` | Variável opcional `ADMIN_HOST_PROVISORIO`. Ausente, o comportamento é o de antes. Detalhes em §4 |
-| Banco do ensaio | `db/railway/central-ensaio.sh migrar\|role\|admin\|verificar` | Migrações 0150–0158, login do `admin_central`, primeiro admin, conferência |
+| Banco do ensaio | `db/railway/central-ensaio.sh migrar\|role\|admin\|reabrir\|verificar` | Migrações 0150–0159, login do `admin_central`, primeiro admin, reabertura da passkey, conferência |
+| Segundo fator: passkey (D337) | migração `0159`, `web/src/lib/admin/passkey-core.ts`, rotas `/admin/api/entrar/fator/opcoes` e `/fator/confirmar` | WebAuthn com `@simplewebauthn/server` 14.0.3 e `@simplewebauthn/browser` 14.0.0, versões fixas. O TOTP saiu |
 | Projeto Vercel | `web/scripts/central-vercel.sh projeto\|variaveis\|deploy\|alias\|dominio\|fumaca` | Projeto `segueovoto-admin`: variáveis só de Production, deploy por CLI a partir de uma cópia isolada de `web/`, domínio e teste de fumaça |
 
 O projeto `segueovoto-admin` está no time **`sementedev`** da Vercel (criado assim em 19/11/2026; os comandos usam `--scope sementedev`, e o script aceita `VERCEL_SCOPE`). O site `replica` fica no escopo dele, que não é tocado.
@@ -29,10 +30,10 @@ Pré-requisitos:
 - `~/.config/segueovoto/railway-roles.env` tem `civico_etl_URL` (`configurar-dono.sh --etapa roles`);
 - `railway login && railway link` estão feitos.
 
-**Antes de começar, confirme que nenhum `railway-copy.sh --refazer` (nem a cópia sem `--refazer`) está rodando ou previsto no `civico_ensaio`.** Os dois apagam `public` e `login`, e com eles as tabelas da central, o admin e o TOTP. Se isso acontecer, rode o §2 inteiro de novo e recadastre o TOTP.
+**Antes de começar, confirme que nenhum `railway-copy.sh --refazer` (nem a cópia sem `--refazer`) está rodando ou previsto no `civico_ensaio`.** Os dois apagam `public` e `login`, e com eles as tabelas da central, o admin e a passkey. Se isso acontecer, rode o §2 inteiro de novo e cadastre a passkey outra vez.
 
 ```bash
-bash db/railway/central-ensaio.sh migrar      # como civico_etl; recusa se as pendentes não forem exatamente 0150..0158
+bash db/railway/central-ensaio.sh migrar      # como civico_etl; aceita só: a 0159 sozinha (ensaio já na 0158), 0150..0159, ou 0144 + 0150..0159
 ```
 
 ```bash
@@ -48,18 +49,20 @@ bash db/railway/central-ensaio.sh verificar   # só leitura
 ```
 
 Aceite do §2 (saída do `verificar`):
-- 9 linhas de migração, de `0150` a `0158`, com `applied_at` (mais a `0144`, se ela estava pendente);
+- 10 linhas de migração, de `0150` a `0159`, com `applied_at` (mais a `0144`, se ela estava pendente);
 - **total 0** em "dono diferente de `civico_etl`";
-- 16 tabelas da central;
+- 19 tabelas da central;
 - `admin_central` com `rolcanlogin=t`, `rolconnlimit=5`, nenhum atributo especial e marca `segueovoto`;
 - `admin_central` membro de nenhum role;
 - nenhuma função SECURITY DEFINER executável, ou só as que você conferir uma a uma;
 - escrita efetiva do `admin_central` (inclusive por PUBLIC e por coluna) só nestes pontos:
   - `INSERT` em `adm_pedidos` e `adm_pedidos_decisao`;
-  - `INSERT,UPDATE` em `login.central_codigos` e `login.central_fatores`;
+  - `INSERT,UPDATE` em `login.central_codigos`;
+  - `INSERT,UPDATE`, só nas colunas concedidas, em `login.central_passkeys`, `login.central_passkey_desafios` e `login.central_sessoes`;
+  - nada em `login.central_fatores` (o TOTP foi aposentado pela 0159);
 - o seu e-mail ativo em `adm_admins`.
 
-O script aceita dois conjuntos de pendentes: exatamente as nove, ou a `0144` mais as nove. Qualquer outro conjunto o faz parar sem aplicar nada. A `0144` aparece quando a cópia do ensaio veio de um Supabase sem ela (D336, `login.codes.nonce_hash`). Nesse caso o script pede uma confirmação separada só para ela, e as dez entram na mesma execução. Decisão do orquestrador, em 19/11/2026: aplicar a `0144` no `civico_ensaio`. Ela é aditiva, o provedor `pg` da `main` já lê a coluna, e sem ela o login do site no ensaio não reflete o pós-corte. Ela é migração do **site**: continua obrigatória no Supabase antes do corte (`MIGRATE_ATE=0144 bash etl/deploy/prod-migrate.sh`, item 1 do pré-voo do runbook-railway.md).
+O script aceita três conjuntos de pendentes: só a `0159` (o ensaio que já estava na `0158`), as dez de `0150` a `0159`, ou a `0144` mais as dez. Qualquer outro conjunto o faz parar sem aplicar nada. A `0144` aparece quando a cópia do ensaio veio de um Supabase sem ela (D336, `login.codes.nonce_hash`). Nesse caso o script pede uma confirmação separada só para ela, e as onze entram na mesma execução. Decisão do orquestrador, em 19/11/2026: aplicar a `0144` no `civico_ensaio`. Ela é aditiva, o provedor `pg` da `main` já lê a coluna, e sem ela o login do site no ensaio não reflete o pós-corte. Ela é migração do **site**: continua obrigatória no Supabase antes do corte (`MIGRATE_ATE=0144 bash etl/deploy/prod-migrate.sh`, item 1 do pré-voo do runbook-railway.md).
 
 `admin_central` é role **do cluster**. Com LOGIN, a mesma senha também abre o `civico`, assim que esse database existir com o bootstrap. Lá ela só tem CONNECT e os grants que as migrações derem. É por isso que, no corte, basta trocar o database da URL (§7). Nos outros databases do cluster (`postgres`, `railway`, `mydata`, `casacheia`), ele conecta se eles mantêm o CONNECT e o TEMP padrão de PUBLIC: o `bootstrap.sql` só revoga esses privilégios no database do Segue o Voto. Lá ele pode criar tabela temporária. Se um database veio de um dump anterior ao PG 15 com CREATE de PUBLIC em `public`, ele pode até criar objetos. Não lê nada que não esteja concedido a PUBLIC. É a mesma situação de `web_reader`, `web_writer` e `civico_etl` hoje. A etapa `role` lista esses databases e pede confirmação antes do LOGIN. O certo é o dono do cluster rodar, em cada um, `revoke connect, temporary on database <db> from public` e conceder aos roles daquela app.
 
@@ -124,7 +127,9 @@ A etapa `dominio` do script (`bash web/scripts/central-vercel.sh dominio`) só s
 
 1. Abra `https://admin.segueovoto.com.br/admin/entrar`, informe o e-mail cadastrado e resolva o Turnstile.
 2. Digite o código que chega por e-mail. Com `onboarding@resend.dev`, o Resend **só entrega ao e-mail dono da conta Resend**. Isso não serve para produção. Para outro admin, verifique o domínio no Resend e troque `AUTH_EMAIL_FROM`.
-3. Cadastre o TOTP: a central mostra o segredo em texto e um link `otpauth:` (não há QR, porque a CSP não permite `data:`). Adicione-o ao app autenticador e confirme com um código do app. A sessão passa ao nível 2 e a central abre.
+3. Cadastre a passkey: a página `/admin/entrar/fator` mostra "Cadastrar passkey". O navegador abre o autenticador do aparelho (Touch ID, Face ID, PIN do Windows, chave de segurança ou celular por QR). A verificação do usuário é obrigatória. A sessão passa ao nível 2 e a central abre.
+   Nas entradas seguintes: código por e-mail, depois "Entrar com a passkey".
+   A passkey é amarrada ao domínio `admin.segueovoto.com.br`: não funciona em `*.vercel.app` nem em `localhost`. Use um navegador atual; se o aparelho sincroniza passkeys (iCloud, Google, 1Password), ela vale nos outros aparelhos da mesma conta.
 4. Confira:
    - home com o mapa e as contagens do `civico_ensaio`;
    - `/admin/fila`;
@@ -146,17 +151,25 @@ Esperado:
 - `/api/cron/vigia` e `/robots.txt` dão 404;
 - todas as respostas trazem `x-frame-options` e `content-security-policy`.
 
-Perdeu o celular do TOTP? O dono do banco apaga o fator, e o próximo login cadastra outro:
+### Recuperação: perdeu o aparelho da passkey
 
-```sql
-delete from login.central_fatores where email = '…';
+Não há "pular o fator". O dono do banco reabre o cadastro:
+
+```bash
+bash db/railway/central-ensaio.sh reabrir
 ```
+
+A etapa roda como `civico_etl`, o dono das tabelas. É menos privilégio que um superusuário e basta para isto. Ela faz, numa transação:
+- apaga a passkey e o desafio pendente do admin;
+- grava `adm_admins.passkey_reaberta_em`, que fica em `adm_admins_log` pelo gatilho da 0156.
+
+As sessões de nível 2 da pessoa caem. No próximo login (código por e-mail), a página volta a oferecer "Cadastrar passkey". Quem tiver a caixa de e-mail do admin nesse intervalo também cadastra: reabra só quando a pessoa estiver pronta para entrar.
 
 ## 7. Corte: apontar a central para o `civico`
 
 Depois do corte (runbook-railway.md §7), com o `civico` já restaurado e o site no ar:
 
-1. `0150`–`0158` no `civico`: `bash db/railway/central-ensaio.sh --db civico migrar`. Pede o nome digitado, usa a URI do `civico_etl` com o caminho trocado para `/civico`, confere `current_database()` e a marca, e recusa pendentes diferentes das nove. Não use o `prod-migrate.sh`: ele põe a senha em argv e não confere o database.
+1. `0150`–`0159` no `civico`: `bash db/railway/central-ensaio.sh --db civico migrar`. Pede o nome digitado, usa a URI do `civico_etl` com o caminho trocado para `/civico`, confere `current_database()` e a marca, e recusa pendentes diferentes das dez (ou da `0144` + as dez). Não use o `prod-migrate.sh`: ele põe a senha em argv e não confere o database.
 2. Primeiro admin no `civico`: `bash db/railway/central-ensaio.sh --db civico admin`, depois `--db civico verificar`.
 3. Timeouts do role no database novo: `bash db/railway/central-ensaio.sh --db civico role` (responda "não" para gerar senha nova: o LOGIN e o limite são reaplicados). Equivale, como superusuário, a:
 
@@ -172,14 +185,14 @@ Depois do corte (runbook-railway.md §7), com o `civico` já restaurado e o site
    ```
 
    Depois, `bash web/scripts/central-vercel.sh deploy`. O `variaveis` recusa URI fora do `civico_ensaio`, de propósito. No corte, use o comando acima.
-5. **O TOTP e as sessões não migram.** `login.central_fatores` é do `civico_ensaio`. No `civico` o dono entra de novo e recadastra o TOTP. O `SESSION_SECRET` pode continuar o mesmo.
+5. **A passkey e as sessões não migram.** `login.central_passkeys` é do `civico_ensaio`. No `civico` o dono entra de novo e cadastra a passkey; o autenticador oferece criar outra para o mesmo site (a antiga pode ser apagada no gerenciador de senhas do aparelho). O `SESSION_SECRET` pode continuar o mesmo.
 
 Volta (rollback): reponha `ADMIN_DATABASE_URL` com `/civico_ensaio` e rode `deploy`. As migrações são aditivas e não se desfazem no corte.
 
 ## 8. Reverter a F4 inteira
 
 - **Central fora do ar já:** `vercel env rm SESSION_SECRET production --project segueovoto-admin --scope sementedev` e `deploy`. Sem o segredo, `decidirAcesso` fecha a central e tudo responde 404. **Não** remova `ADMIN_CENTRAL`: sem ela o build vira o do site, e uma cópia do site público subiria no host da central. Definitivo: apague o projeto no painel (Settings, Delete). O projeto `replica` não é tocado em nenhum dos casos.
-- **Banco:** `alter role admin_central nologin;` como superusuário, o que derruba o acesso em todos os databases. As tabelas ficam, porque são aditivas. Para removê-las, use o "Para desfazer" de cada migração, de `0158` até `0150`, em ordem inversa, e apague as linhas de `schema_migrations`.
+- **Banco:** `alter role admin_central nologin;` como superusuário, o que derruba o acesso em todos os databases. As tabelas ficam, porque são aditivas. Para removê-las, use o "Para desfazer" de cada migração, de `0159` até `0150`, em ordem inversa, e apague as linhas de `schema_migrations`.
 - **Código:** o ajuste de host é opt-in. Sem a variável, nada muda. Reverter o commit desfaz tudo.
 
 ## 9. O que fica de fora e por quê
@@ -190,4 +203,5 @@ Volta (rollback): reponha `ADMIN_DATABASE_URL` com `/civico_ensaio` e rode `depl
 | Código do host provisório | O domínio próprio resolveu em 20/11/2026; a variável nunca foi cadastrada | Retirar `ADMIN_HOST_PROVISORIO` do código num PR futuro (opcional) |
 | Remetente próprio | `onboarding@resend.dev` só entrega ao dono da conta Resend | Domínio verificado no Resend; `AUTH_EMAIL_FROM=central@segueovoto.com.br` |
 | Projeto ligado ao Git | Evita publicar a central a cada push e dispensa o merge do ajuste de host | Após o merge do PR, decidir se liga (Root Directory `web`) |
-| Ensaio refeito | `railway-copy.sh` apaga a central no `civico_ensaio` | Repetir o §2 e recadastrar o TOTP |
+| Ensaio refeito | `railway-copy.sh` apaga a central no `civico_ensaio` | Repetir o §2 e cadastrar a passkey de novo |
+| Login só com passkey, sem código por e-mail | Avaliado na D337: viável, mas fica para depois | Ver D337 em `replica/decisions.md` |
