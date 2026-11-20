@@ -936,9 +936,9 @@ Decisões tomadas sem o dono, sob a autorização prévia da execução. Andamen
     - O cadastro vive em listas sobrepostas.
   - **Status:** proposto; nada implementado. Migrações a partir de 0160, depois que a 0159 entrar no `main`.
 
-- **D338.5 / F3a · Referência do `check` em tabelas `ref_*` com evidência e validade (20/11/2026).** Migrações 0170–0172; `etl/civico_etl/jobs/checks.py`; `etl/tests/test_referencia.py`; evidências em `replica/prompts/evidencias/coletor-v2/f3a.md`.
+- **D338.5 / F3a · Referência do `check` em tabelas `ref_*` com evidência e validade (20/11/2026).** Migrações 0170–0173; `etl/civico_etl/jobs/checks.py`; `etl/tests/test_referencia.py`; evidências em `replica/prompts/evidencias/coletor-v2/f3a.md`.
   - **Decisão:** `GOVERNO_POR_UF`, `PRESIDENTE_TSE`, `PREFEITO_EXCECOES`, `GOVERNADOR_EXCECOES`, `COTA_REFERENCIA`, `VEREADOR_FAIXAS` e `VEREADOR_EXCECOES` viram `ref_*` (`url_evidencia`, `conferido_em`, `valido_ate`); o SQL dos checks as lê. Referência vencida (padrão `conferido_em + 90`) abre linha em `adm_alertas_referencia` (`select` para `admin_central`), sem reprovar o `check`.
   - **Por quê:** o dado conferido em fonte externa não pode ficar sem data nem evidência dentro de um arquivo de código; o `check` dá o mesmo resultado antes e depois no mesmo banco (diff vazio).
   - **Premissas (conservadoras, reversíveis):** `conferido_em` herdado do comentário do código; `valido_ate` = +90 dias; URL de evidência de exceção de prefeito/vereador aponta para o arquivo do TSE; as constantes antigas continuam importáveis por `__getattr__` (lê o banco).
-  - **Pendência de integração:** acrescentar `adm_alertas_referencia` às expectativas de `test_admin_grants.py` e `test_admin_migracao.py` (6 testes falham até lá).
+  - **Pendência de integração:** acrescentar `adm_alertas_referencia` às expectativas de `test_admin_grants.py` e `test_admin_migracao.py` (7 testes falham até lá: 5 + 2).
   - **Status:** implementado no branch; sem push; produção é passo do dono (runbook de migrações).
