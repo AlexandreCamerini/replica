@@ -33,3 +33,16 @@ Exceções pontuais declaradas:
 ## Integração
 
 A sessão orquestradora faz o merge na ordem F1 → F3a → F2 → F5a. Depois de cada merge, roda a suíte do ETL, `tsc`, `eslint`, os testes web e o `fluxo_confere`. Em seguida, um agente Opus tenta refutar o aceite. Push e PR são do dono.
+
+## Onda 2 (aberta em 20/11/2026, na base `2ea2d62`, com F1, F3a e F2 integradas)
+
+| Frente | Arquivos que só ela edita | Migrações |
+|---|---|---|
+| F3b · Dicionário | `etl/cadastro/dicionario/**`, `etl/civico_etl/dicionario.py` (novo), `etl/tests/test_dicionario*.py`, `web/src/lib/admin/dicionario-gerado.ts` (novo, gerado) | 0180–0184 |
+| F4 · Avaliação | `etl/civico_etl/avaliacao.py` (novo); em `etl/civico_etl/portao.py` e `db.py`, só o gancho de transição de estado; `etl/civico_etl/admin/executor.py`, `admin/cli.py` (pedido `fonte`), `etl/tests/test_avaliacao*.py`, `etl/tests/test_admin_pedidos_fonte*.py` | 0185–0189 |
+| F5b · Telas Fontes, Execuções e Dicionário | depois da integração da F5a, da F3b e da F4 | 0190–0194 |
+| F6 · Normalização | depois da F3b | 0195–0199 |
+
+Regras da onda 2:
+- **Lado TS do pedido de fonte:** a normalização e o vetor de ouro do pedido em `adm_pedidos_fonte` (`web/src/lib/admin/sql.ts`) ficam para a F5b, porque `web/src/lib/admin/**` está com a F5a. A F4 entrega o vetor de ouro no Python e o documenta.
+- **Matriz de grants:** a F4 e a F3b podem acrescentar linhas a `test_admin_grants.py` e `test_admin_migracao.py`. O conflito se resolve na integração.
