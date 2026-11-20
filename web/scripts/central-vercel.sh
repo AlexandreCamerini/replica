@@ -124,6 +124,6 @@ etapa_fumaca() {
 
 case "$ETAPA" in
   projeto) etapa_projeto ;; variaveis) etapa_variaveis ;; deploy) etapa_deploy ;; alias) etapa_alias ;; dominio) etapa_dominio ;; fumaca) etapa_fumaca ;;
-  tudo) etapa_projeto; etapa_variaveis; etapa_deploy; etapa_alias; etapa_deploy; etapa_dominio; etapa_fumaca ;;
+  tudo) etapa_projeto; etapa_variaveis; etapa_deploy; etapa_dominio; etapa_fumaca ;;   # sem `alias`: admin.segueovoto.com.br resolve desde 20/11/2026
   *) echo "uso: bash $0 projeto|variaveis|deploy|alias|dominio|fumaca|tudo" >&2; exit 2 ;;
 esac

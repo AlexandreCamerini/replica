@@ -89,42 +89,40 @@ Variáveis do projeto da central (**só Production**; nenhuma variável do site,
 | `AUTH_EMAIL_FROM` | config | `onboarding@resend.dev` (§6) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | config | site key do widget **novo** da central (entra no build) |
 | `TURNSTILE_SECRET_KEY` | secret | secret do widget novo |
-| `ADMIN_HOST_PROVISORIO` | config | só com a sua confirmação (§4) |
+| `ADMIN_HOST_PROVISORIO` | — | **não cadastrar**: o domínio próprio já resolve (§4) |
 
 Fora da lista, de propósito: `DATABASE_URL`, `DATABASE_WRITE_URL`, `DATA_SOURCE`, `NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_SERVICE_ROLE_KEY`, `REVALIDATE_SECRET`, `CRON_SECRET`, `SITE_URL`. A central não importa nada do site (só `@/lib/admin/*` e `@/components/admin*`).
 
-Turnstile: crie no painel da Cloudflare um widget novo para a central, com os hostnames `admin.segueovoto.com.br` e, se ele for usado, o alias EXATO do projeto (ex.: `segueovoto-admin.vercel.app`). O Turnstile não aceita curinga, e cadastrar `vercel.app` abriria o widget para qualquer subdomínio. A conferência no servidor só aceita o token resolvido num dos hosts da central (`captchaOk`). O widget do site não serve, e a chave secreta dele é variável de Production do site. Sem `TURNSTILE_SECRET_KEY`, a central falha fechada: nenhum código é enviado, nem para admin.
+Turnstile: crie no painel da Cloudflare um widget novo para a central, com o hostname **`admin.segueovoto.com.br`**. Não cadastre o alias `*.vercel.app` nem `vercel.app`: a central não usa o host provisório, e o Turnstile não aceita curinga. A conferência no servidor só aceita o token resolvido num dos hosts da central (`captchaOk`). O widget do site não serve, e a chave secreta dele é variável de Production do site. Sem `TURNSTILE_SECRET_KEY`, a central falha fechada: nenhum código é enviado, nem para admin.
 
 Deployment Protection: deixe em Standard. Ela protege as URLs por deploy, não o alias de produção. Confirme com a etapa `fumaca`, sem deduzir.
 
-## 4. Host: `admin.segueovoto.com.br` e o alias provisório
+## 4. Host: `admin.segueovoto.com.br` (o host provisório não é usado)
 
-A trava (`hostDeRequisicaoPermitido`), a origem do CSRF (`origemRecusada`) e o hostname do Turnstile (`captchaOk`) leem a mesma lista, `hostsDaCentralProducao(env)`:
-- sem variável, a lista é `[admin.segueovoto.com.br]`, exatamente como antes;
-- com `ADMIN_HOST_PROVISORIO=<nome>.vercel.app` (um rótulo só, minúsculo, sem porta), entra também esse host exato;
-- qualquer outro valor é ignorado;
-- só vale no modo produção, e a Origin tem de ser a mesma do Host da requisição;
-- as URLs por deploy (`<proj>-<hash>-<time>.vercel.app`) não passam.
+Atualização de 20/11/2026: `admin.segueovoto.com.br` já está no ar no `segueovoto-admin`, então a variável `ADMIN_HOST_PROVISORIO` e a etapa `alias` do script são **desnecessárias**. A variável nunca foi cadastrada no projeto, e o código opt-in fica desligado. Sem ela, a trava aceita só o host oficial, exatamente como antes da F4.
 
-**Risco aceito ao ligar:** o alias é público e adivinhável. A barreira passa a ser só o login: e-mail ativo em `adm_admins`, código de 6 dígitos com Turnstile e TOTP. Quem não for admin continua recebendo 404 em tudo. O cookie de sessão é `__Secure-adm-sessao` (Secure, `path=/admin`, sem `Domain`, portanto host-only), então a sessão de um host não vale no outro.
+Como funciona o código, para o caso de algum dia ser preciso:
+- a trava (`hostDeRequisicaoPermitido`), a origem do CSRF (`origemRecusada`) e o hostname do Turnstile (`captchaOk`) leem a mesma lista, `hostsDaCentralProducao(env)`;
+- sem a variável, a lista é `[admin.segueovoto.com.br]`;
+- com `ADMIN_HOST_PROVISORIO=<nome>.vercel.app` (um host exato), ele entra também, só em produção;
+- qualquer outro valor é ignorado.
 
-```bash
-bash web/scripts/central-vercel.sh alias      # pede o alias e a sua confirmação; depois rode deploy de novo
-```
+Ligar a variável expõe a central num alias público e adivinhável, e a barreira passa a ser só o login. Não ligue enquanto o domínio resolver. O código pode ser retirado num PR futuro.
 
-Retirar quando o domínio resolver: `vercel env rm ADMIN_HOST_PROVISORIO production --project segueovoto-admin --scope sementedev`, seguido de `deploy`. A partir daí o alias volta a dar 404.
+O cookie de sessão é `__Secure-adm-sessao` (Secure, `path=/admin`, sem `Domain`, portanto host-only).
 
 ## 5. Domínio
 
-```bash
-bash web/scripts/central-vercel.sh dominio    # adiciona o domínio ao projeto e mostra o registro pedido e o DNS de hoje
-```
+Estado em 20/11/2026:
+- os NS de `segueovoto.com.br` já são `ns1.vercel-dns.com` e `ns2.vercel-dns.com`, ou seja, o DNS está na Vercel e não no registro.br;
+- `admin.segueovoto.com.br` foi adicionado ao `segueovoto-admin` pela API e verificado na hora, com o registro criado automaticamente;
+- conferência por curl: `/admin/entrar` dá 200; `/`, `/admin`, `/admin/api/estado` e `/sobre` dão 404.
 
-O DNS de `segueovoto.com.br` está no registro.br, que hoje não está editável. O registro esperado é o `CNAME admin` que a Vercel indicar (em geral `cname.vercel-dns.com`), e é o dono quem o cria. Enquanto não resolver, use o alias (§4) ou espere.
+A etapa `dominio` do script (`bash web/scripts/central-vercel.sh dominio`) só serve para conferir. Ela mostra o domínio no projeto e o DNS atual.
 
 ## 6. Primeiro acesso (dono)
 
-1. Abra `https://<alias ou admin.segueovoto.com.br>/admin/entrar`, informe o e-mail cadastrado e resolva o Turnstile.
+1. Abra `https://admin.segueovoto.com.br/admin/entrar`, informe o e-mail cadastrado e resolva o Turnstile.
 2. Digite o código que chega por e-mail. Com `onboarding@resend.dev`, o Resend **só entrega ao e-mail dono da conta Resend**. Isso não serve para produção. Para outro admin, verifique o domínio no Resend e troque `AUTH_EMAIL_FROM`.
 3. Cadastre o TOTP: a central mostra o segredo em texto e um link `otpauth:` (não há QR, porque a CSP não permite `data:`). Adicione-o ao app autenticador e confirme com um código do app. A sessão passa ao nível 2 e a central abre.
 4. Confira:
@@ -189,7 +187,7 @@ Volta (rollback): reponha `ADMIN_DATABASE_URL` com `/civico_ensaio` e rode `depl
 | Item | Por quê | Próximo passo |
 |---|---|---|
 | Executor de pedidos (F5) | Fora do escopo da F4. Sem ele, os pedidos ficam na fila | Worker em container (reavaliação §2.4) |
-| DNS de `admin.segueovoto.com.br` | registro.br não editável | CNAME no registro.br; depois, retirar `ADMIN_HOST_PROVISORIO` |
+| Código do host provisório | O domínio próprio resolveu em 20/11/2026; a variável nunca foi cadastrada | Retirar `ADMIN_HOST_PROVISORIO` do código num PR futuro (opcional) |
 | Remetente próprio | `onboarding@resend.dev` só entrega ao dono da conta Resend | Domínio verificado no Resend; `AUTH_EMAIL_FROM=central@segueovoto.com.br` |
 | Projeto ligado ao Git | Evita publicar a central a cada push e dispensa o merge do ajuste de host | Após o merge do PR, decidir se liga (Root Directory `web`) |
 | Ensaio refeito | `railway-copy.sh` apaga a central no `civico_ensaio` | Repetir o §2 e recadastrar o TOTP |

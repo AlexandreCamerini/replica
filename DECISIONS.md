@@ -114,3 +114,5 @@ Revisão independente da F4 (subagente Opus): nenhum achado alto. Os médios e b
   - chave do Resend própria.
 
 Fica em aberto só a L12: se a Deployment Protection Standard deixa o alias de produção aberto. A etapa `fumaca` confere isso.
+
+Atualização de 20/11/2026: `admin.segueovoto.com.br` está no ar no `segueovoto-admin`. O DNS está na Vercel (NS `vercel-dns.com`), e o domínio foi verificado na hora. A D-F4-1 fica sem uso: `ADMIN_HOST_PROVISORIO` nunca foi cadastrada, o código opt-in fica desligado e a etapa `alias` saiu do `tudo`. O widget Turnstile da central tem de ter `admin.segueovoto.com.br` como hostname, e só ele.
