@@ -310,10 +310,32 @@ if (( SIMULAR )); then
 fi
 
 # ── 3. Backup e portão das migrações ──────────────────────────────────────
+# acha_pg_bin MAJOR: pasta bin de um PostgreSQL cliente com versão >= MAJOR (o pg_dump não lê servidor mais novo que ele).
+# Procura no PATH e nas instalações do Homebrew (postgresql@N). Imprime a pasta, ou nada.
+acha_pg_bin() {
+  local major="$1" d v
+  for d in "$(dirname "$(command -v pg_dump)")" /opt/homebrew/opt/postgresql@*/bin /usr/local/opt/postgresql@*/bin /opt/homebrew/opt/postgresql/bin /usr/local/opt/postgresql/bin; do
+    [[ -x "$d/pg_dump" ]] || continue
+    v="$("$d/pg_dump" --version | sed -E 's/[^0-9]*([0-9]+).*/\1/')"
+    (( v >= major )) && { printf '%s' "$d"; return 0; }
+  done
+  return 1
+}
+
 run_backup() {
   stage "Backup lógico antes de migrar"
   say "pg_dump -Fc, conferido com pg_restore --list, em $BACKUP_DIR"
-  BACKUP_DATABASE_URL="$FULL" BACKUP_DIR="$BACKUP_DIR" bash db/railway/backup-launchd.sh run || die "o backup falhou. Nada foi migrado."
+  local srv_major bindir
+  srv_major=$(( $(q "select current_setting('server_version_num')::int") / 10000 ))
+  bindir="$(acha_pg_bin "$srv_major" || true)"
+  [[ -n "$bindir" ]] || die "nenhum pg_dump >= $srv_major encontrado. Instale: brew install postgresql@$srv_major"
+  export PATH="$bindir:$PATH"
+  say "pg_dump $(pg_dump --version | sed -E 's/[^0-9]*([0-9]+(\.[0-9]+)?).*/\1/') (servidor $srv_major)"
+  if ! BACKUP_DATABASE_URL="$FULL" BACKUP_DIR="$BACKUP_DIR" bash db/railway/backup-launchd.sh run; then
+    say "últimas linhas do log do backup:"
+    tail -n 4 "${BACKUP_LOG:-$HOME/Library/Logs/civico-backup.log}" 2>/dev/null | sed 's/^/      /'
+    die "o backup falhou. Nada foi migrado."
+  fi
   local novo; novo="$(ls -t "$BACKUP_DIR"/*.dump 2>/dev/null | head -1 || true)"
   [[ -n "$novo" && -s "$novo" ]] || die "não achei o dump novo em $BACKUP_DIR."
   BACKUP_FILE="$BACKUP_DIR/pre-d338-$(date +%Y%m%d-%H%M%S).dump"
