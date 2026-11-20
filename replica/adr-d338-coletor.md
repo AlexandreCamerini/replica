@@ -1,6 +1,6 @@
 # ADR D338: coletor com cadastro de fontes, etapas explícitas, dicionário e portões de consistência
 
-**Status:** Proposto. A revisão adversarial de 20/11/2026 foi incorporada (seção "Revisão").
+**Status:** Aceito pelo dono em 20/11/2026. A revisão adversarial foi incorporada (seção "Revisão").
 **Data:** 2026-11-20
 **Quem decide:** o dono. A verificação agêntica substitui a revisão humana do texto (D293).
 
@@ -188,6 +188,10 @@ Transições de estado:
    A chave de idempotência segue a mesma forma canônica, com vetor de ouro novo.
 3. **Ordem da fila (restrição 7)** continua: classe, tipo, vencimento, cobertura, id. A UX acrescenta **filtros**, não ordenação nova. Filtro por UF e por fonte só depois de existirem colunas `uf` e `fonte_slug` em `adm_pendencias`. Isso é migração aditiva na F5, preenchida pelo `proponentes.py`.
 4. **Busca e ⌘K no console.** A decisão "Shell v1 sem busca global" vale para o site público, que é outro build (AC-29).
+
+### D338.8: execução começa antes da 0159 (decisão do dono: rapidez)
+
+A F1 a F5a não tocam o login. As migrações começam em 0160, sem colisão com a 0159 da passkey. A ordem de aplicação em produção continua 0159 antes de 0160: quem aplica é o dono, depois de mergear o branch da passkey. Plano paralelo, modelos por frente e dono de cada arquivo: `replica/coletor-execucao.md`.
 
 ## Análise dos trade-offs
 

@@ -15,7 +15,8 @@ Explore o código sob demanda (grep e leitura pontual). Investigação larga vai
 <pre_condicao>
 ANTES de qualquer edição:
 - Rode `git cat-file -e main:db/migrations/0159_login_passkey.sql`.
-- Se falhar, PARE e registre a pendência "F4 da central (passkey, 0159) precisa entrar no main antes do D338". Não renumere, não faça rebase por conta própria, não toque em web/src/app/(admin)/admin/entrar/.
+- Se falhar, siga (D338.8): use só a faixa de migrações da sua frente em replica/coletor-execucao.md e não toque em web/src/app/(admin)/admin/entrar/.
+- Leia replica/coletor-execucao.md: execute SÓ a sua frente e edite SÓ os arquivos dela.
 - Antes da F1, capture a linha de base: `python3 -I replica/tools/fluxo_confere.py > replica/prompts/evidencias/coletor-v2/fluxo-base.txt` e a saída da suíte do ETL.
 - Migrações novas começam no próximo número livre a partir de 0160. Migração publicada NUNCA é editada (db/migrate.sh falha por checksum).
 </pre_condicao>
