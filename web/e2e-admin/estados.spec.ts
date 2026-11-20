@@ -20,7 +20,7 @@ test.describe("estados de tela", () => {
     const estado = (await bloco.getAttribute("data-estado")) as (typeof ESTADOS_RODADA)[number];
     expect(ESTADOS_RODADA).toContain(estado);
     await expect(bloco).toContainText(TEXTO_RODADA[estado]);
-    await expect(bloco.getByRole("button", { name: "Repetir rodada" })).toBeVisible();
+    await expect(bloco.getByRole("button", { name: "Coletar agora (mesmo escopo)" })).toBeVisible();
     conferir();
   });
 
@@ -30,29 +30,29 @@ test.describe("estados de tela", () => {
     await expect(bloco).toHaveCount(1);
     const estado = await bloco.getAttribute("data-estado");
     expect(["executor_ok", "executor_parado"]).toContain(estado);
-    await expect(bloco).toContainText(estado === "executor_parado" ? "Executor parado." : "Sem pedido atrasado.");
+    await expect(bloco).toContainText(estado === "executor_parado" ? "Processador parado." : "Sem ação atrasada.");
     // F3-T3: estado operacional (visto há X, ou sem sinal registrado) e a promessa real; nada de "suba o executor local"
-    await expect(bloco).toContainText(/Executor visto|Sem sinal registrado/);
-    if (estado === "executor_ok") await expect(bloco).toContainText("um pedido começa em até ~5 s");
-    await expect(bloco).not.toContainText(/Suba o executor/i);
+    await expect(bloco).toContainText(/Processador visto|Sem sinal registrado/);
+    if (estado === "executor_ok") await expect(bloco).toContainText("uma ação começa em até ~5 s");
+    await expect(bloco).not.toContainText(/Suba o processador/i);
   });
 
   test("executor_parado: resposta da consulta periódica com executor parado mostra o aviso com o tempo de espera (resposta simulada no navegador)", async ({ page }) => {
     await page.route("**/admin/api/estado", async (route) => {
       const resp = await route.fetch();
       const j = await resp.json();
-      j.executor = { ...j.executor, parado: true, motivoParado: "pedido na fila há mais de 60 s sem batimento", filaMaisAntigaS: 125, batimentoMaisAntigoS: null };
+      j.executor = { ...j.executor, parado: true, motivoParado: "ação na fila há mais de 60 s sem batimento", filaMaisAntigaS: 125, batimentoMaisAntigoS: null };
       await route.fulfill({ response: resp, json: j });
     });
     await abrirMapaPais(page);
     const bloco = page.locator('section[data-estado="executor_parado"]');
     await expect(bloco).toBeVisible();
-    await expect(bloco).toContainText("Executor parado.");
+    await expect(bloco).toContainText("Processador parado.");
     await expect(bloco).toContainText(/Tempo de espera: 2 min 5 s/);
     await expect(bloco).toContainText("horário de Brasília"); // há quanto tempo e desde quando
-    await expect(bloco).toContainText(/Executor visto|Sem sinal registrado/);
+    await expect(bloco).toContainText(/Processador visto|Sem sinal registrado/);
     await expect(bloco.locator(".adm-selo")).toHaveText("Parado");
-    await expect(bloco).not.toContainText(/Suba o executor/i);
+    await expect(bloco).not.toContainText(/Suba o processador/i);
     expect(await bloco.evaluate((el) => getComputedStyle(el).borderLeftWidth), "barra grossa do estado crítico").toBe("4px");
   });
 
@@ -134,12 +134,12 @@ test.describe("estados de tela", () => {
   test("tabelas: fila, rodadas e registros são <table> com cabeçalho; em 390 px a tabela rola na horizontal sem rolar a página", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [url, colunas] of [
-      ["/admin/fila", ["Ficha", "Classe", "Campo", "Tipo", "Vence", "Cobertura"]],
-      ["/admin/rodadas", ["Coletor", "Modo", "Situação", "Iniciada", "Finalizada", "Tentativas"]],
+      ["/admin/revisao", ["", "Registro", "Tipo de revisão", "Campo", "Tipo de pendência", "Vence", "UF", "Fonte", "Situação"]],
+      ["/admin/execucoes", ["Coletor", "Modo", "Situação", "Iniciada", "Finalizada", "Tentativas"]],
     ] as const) {
       await page.goto(url);
       const tabela = page.getByRole("table").first();
-      await expect(tabela.getByRole("columnheader")).toHaveText([...colunas]);
+      await expect(tabela.getByRole("columnheader")).toHaveText([...colunas]); // a 1ª coluna da Revisão é a caixa de seleção: o <th> não tem texto, só o checkbox com nome acessível
       const rolagem = tabela.locator("xpath=ancestor::div[contains(@class,'adm-rolagem')]");
       const { rolaNaTabela, rolaNaPagina } = await rolagem.evaluate((el) => ({
         rolaNaTabela: el.scrollWidth > el.clientWidth,
@@ -150,12 +150,12 @@ test.describe("estados de tela", () => {
     }
   });
 
-  test("territorio_sem_ficha: UF com 0 fichas mostra o bloco e o botão de recoleta continua disponível", async ({ page }) => {
+  test("territorio_sem_ficha: UF com 0 registros mostra o bloco e o botão de recoleta continua disponível", async ({ page }) => {
     const mapa = await abrirMapaPais(page);
     const links = mapa.getByRole("link");
     let vazia: string | null = null;
     for (let i = 0; i < (await links.count()); i++) {
-      if (/: 0 fichas/.test((await links.nth(i).getAttribute("aria-label")) ?? "")) {
+      if (/: 0 registros/.test((await links.nth(i).getAttribute("aria-label")) ?? "")) {
         vazia = (await links.nth(i).getAttribute("href")) ?? null;
         break;
       }
@@ -163,11 +163,11 @@ test.describe("estados de tela", () => {
     test.skip(vazia === null, "todas as UFs têm ficha neste banco: não há território vazio para observar");
     await page.goto(vazia!.replace("/admin/uf/", "/admin/registros?uf=").replace(/\?visao=.*$/, ""));
     await expect(page.locator('section[data-estado="territorio_sem_ficha"]')).toBeVisible();
-    await expect(page.getByText(/0 fichas neste território/)).toBeVisible();
+    await expect(page.getByText(/0 registros neste território/)).toBeVisible();
   });
 
   test("ficha_sem_evidencia: nas primeiras fichas da fila, o bloco aparece só quando falta URL, trecho e hash", async ({ page }) => {
-    await page.goto("/admin/fila");
+    await page.goto("/admin/revisao");
     const hrefs = await page.locator("[data-pendencia] a").evaluateAll((as) => as.slice(0, 5).map((a) => (a as HTMLAnchorElement).getAttribute("href")));
     expect(hrefs.length, "fila vazia: banco não preparado pela primeira rodada").toBeGreaterThan(0);
     let vistas = 0;

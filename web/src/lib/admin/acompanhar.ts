@@ -34,9 +34,9 @@ export function acompanharPedido(id: string, recentes: readonly PedidoRecenteApi
   const p = recentes?.find((x) => x.id === id);
   if (!p) {
     if (tentativasSemVer >= TENTATIVAS_SEM_VER) {
-      return { fase: "perdido", texto: `Não achei o pedido ${abreviarId(id)} entre os 20 mais recentes. Confira em Rodadas ou na ficha.`, terminal: true, erro: null, problema: true };
+      return { fase: "perdido", texto: `Não achei a ação ${abreviarId(id)} entre os 20 mais recentes. Confira em Execuções ou no registro.`, terminal: true, erro: null, problema: true };
     }
-    return { fase: "aguardando", texto: "Aguardando a fila confirmar o pedido…", terminal: false, erro: null, problema: false };
+    return { fase: "aguardando", texto: "Aguardando a fila confirmar a ação…", terminal: false, erro: null, problema: false };
   }
   const erro = typeof p.erro === "string" && p.erro.trim() !== "" ? p.erro.trim() : null;
   switch (p.status) {
@@ -47,13 +47,13 @@ export function acompanharPedido(id: string, recentes: readonly PedidoRecenteApi
       return { fase: "em_execucao", texto: m ? `Em execução: ${m}` : "Em execução.", terminal: false, erro: null, problema: false };
     }
     case "concluido":
-      return { fase: "concluido", texto: "Concluído pelo executor.", terminal: true, erro: null, problema: false };
+      return { fase: "concluido", texto: "Concluído pelo processador.", terminal: true, erro: null, problema: false };
     case "falhou":
       return { fase: "falhou", texto: `Falhou${erro ? `: ${erro}` : "."}`, terminal: true, erro, problema: true };
     case "interrompido":
       return { fase: "interrompido", texto: `Interrompido${erro ? `: ${erro}` : "."}`, terminal: true, erro, problema: true };
     default:
-      return { fase: "aguardando", texto: `Situação do pedido: ${statusDoPedido(p.status)}.`, terminal: false, erro, problema: false };
+      return { fase: "aguardando", texto: `Situação da ação: ${statusDoPedido(p.status)}.`, terminal: false, erro, problema: false };
   }
 }
 
@@ -69,11 +69,11 @@ export function resumoVivo(e: { executor: { parado: boolean; naFila: number }; r
 /** Mensagem a anunciar a leitor de tela entre duas consultas, ou null (a maioria das vezes). Sem consulta anterior: null (a primeira leitura não é mudança). */
 export function anunciarMudanca(antes: ResumoVivo | null, agora: ResumoVivo): string | null {
   if (!antes) return null;
-  if (!antes.parado && agora.parado) return "Executor parado: há pedido esperando além do limite.";
-  if (antes.parado && !agora.parado) return "Executor voltou a consumir a fila.";
+  if (!antes.parado && agora.parado) return "Processador parado: há ação esperando além do limite.";
+  if (antes.parado && !agora.parado) return "Processador voltou a consumir a fila.";
   const entrou = agora.emCurso.filter((x) => !antes.emCurso.includes(x));
   const saiu = antes.emCurso.filter((x) => !agora.emCurso.includes(x));
-  if (entrou.length > 0) return entrou.length === 1 ? "Uma rodada entrou em andamento." : `${entrou.length} rodadas entraram em andamento.`;
-  if (saiu.length > 0) return saiu.length === 1 ? "Uma rodada saiu de andamento. Atualize a página para ver o resultado." : `${saiu.length} rodadas saíram de andamento.`;
+  if (entrou.length > 0) return entrou.length === 1 ? "Uma execução entrou em andamento." : `${entrou.length} execuções entraram em andamento.`;
+  if (saiu.length > 0) return saiu.length === 1 ? "Uma execução saiu de andamento. Atualize a página para ver o resultado." : `${saiu.length} execuções saíram de andamento.`;
   return null;
 }

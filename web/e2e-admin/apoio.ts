@@ -21,19 +21,19 @@ export async function primeiraUfComFichas(page: Page): Promise<{ nome: string; t
   const n = await links.count();
   for (let i = 0; i < n; i++) {
     const nome = (await links.nth(i).getAttribute("aria-label")) ?? "";
-    const m = /: (\d+) fichas?/.exec(nome);
+    const m = /: (\d+) registros?/.exec(nome);
     const href = (await links.nth(i).getAttribute("href")) ?? "";
-    const ibge = /\/admin\/uf\/(\d{2})/.exec(href)?.[1];
+    const ibge = /\/admin\/(?:uf\/|registros\?uf=)(\d{2})/.exec(href)?.[1]; // o mapa do país abre Registros filtrado (spec §3.1); a página de mapa por UF segue em /admin/uf/NN
     if (m && Number(m[1]) > 0 && ibge) return { nome, total: Number(m[1]), href, ibge };
   }
   throw new Error("Nenhuma UF com ficha no mapa: o banco não foi preparado pelo roteiro da primeira rodada (replica/prompts/evidencias/primeira-rodada.sh)?");
 }
 
-/** Primeira pendência da fila: devolve o href da ficha. */
+/** Primeira pendência da lista de Revisão: devolve o href que abre o painel do registro (?pendencia=...). */
 export async function primeiraFichaDaFila(page: Page): Promise<string> {
-  await page.goto("/admin/fila");
+  await page.goto("/admin/revisao");
   const link = page.locator("[data-pendencia]").first().getByRole("link").first();
-  await expect(link, "a fila não tem pendência: banco não preparado pela primeira rodada").toBeVisible();
+  await expect(link, "a lista de Revisão não tem pendência: banco não preparado pela primeira rodada").toBeVisible();
   return (await link.getAttribute("href")) ?? "";
 }
 

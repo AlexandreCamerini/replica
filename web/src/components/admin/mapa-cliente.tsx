@@ -19,6 +19,11 @@ export type MapaClienteProps = {
   hrefVoltar: string;
 };
 
+/** Href da UF no mapa do país. Base com "?" (ex.: "/admin/registros?uf=") é filtro territorial: `base+ibge`, sem `visao` (a lista de registros não a usa). Base de caminho (ex.: "/admin/uf/"): `base+ibge?visao=`. */
+export function hrefDaUf(base: string, ibge: string, visao: string): string {
+  return base.includes("?") ? `${base}${ibge}` : `${base}${ibge}?visao=${visao}`;
+}
+
 export function MapaCliente(p: MapaClienteProps) {
   const contagens = useMemo(() => new Map<string, ContagemTerritorio>(p.contagens.map(([k, total, estado]) => [k, { total, estado: estado as EstadoTerritorio }])), [p.contagens]);
   const ufDoPais = p.nivel.tipo === "uf" ? p.nivel.uf : "";
@@ -30,7 +35,7 @@ export function MapaCliente(p: MapaClienteProps) {
       semTerritorio={p.semTerritorio}
       hrefRegistros={p.hrefRegistros}
       visao={p.visao}
-      hrefTerritorio={(ibge) => (p.nivel.tipo === "pais" ? `${p.hrefBaseUf}${ibge}?visao=${p.visao}` : `${p.hrefBaseMunicipio}${ufDoPais}&municipio=${ibge}&visao=${p.visao}`)}
+      hrefTerritorio={(ibge) => (p.nivel.tipo === "pais" ? hrefDaUf(p.hrefBaseUf, ibge, p.visao) : `${p.hrefBaseMunicipio}${ufDoPais}&municipio=${ibge}&visao=${p.visao}`)}
       hrefVoltar={p.hrefVoltar}
     />
   );

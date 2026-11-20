@@ -72,12 +72,12 @@ test("pendência reaberta é destaque; os demais não", () => {
 test("legenda: número escrito nas faixas, palavra+padrão nos estados, própria por visão", () => {
   const c = legenda("coleta", 12);
   const r = legenda("revisao", 12);
-  assert.deepEqual(c.faixas.map((f) => f.rotulo), ["0 fichas", "1 ficha", "2 a 4 fichas", "5 a 9 fichas", "10 ou mais fichas"]);
+  assert.deepEqual(c.faixas.map((f) => f.rotulo), ["0 registros", "1 registro", "2 a 4 registros", "5 a 9 registros", "10 ou mais registros"]);
   for (const f of c.faixas) assert.match(f.rotulo, /\d/);
   assert.notDeepEqual(c.estados.map((e) => e.palavra), r.estados.map((e) => e.palavra));
   assert.notEqual(c.explicacao, r.explicacao);
   for (const e of [...c.estados, ...r.estados]) assert.ok(e.palavra && e.padrao);
-  assert.equal(rotuloDaFaixa(0), "0 fichas");
+  assert.equal(rotuloDaFaixa(0), "0 registros");
 });
 
 test("legenda: faixas acima do máximo não aparecem; a faixa 0 sempre aparece", () => {

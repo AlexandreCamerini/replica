@@ -523,8 +523,8 @@ export async function estadoDoExecutor() {
       )
     )[0];
     const motivos: string[] = [];
-    if (e.fila_mais_antiga_s !== null && e.fila_mais_antiga_s > LIMITE_FILA_S) motivos.push(`pedido na fila há mais de ${LIMITE_FILA_S} s`);
-    if (e.batimento_mais_antigo_s !== null && e.batimento_mais_antigo_s > LIMITE_BATIMENTO_S) motivos.push(`pedido em execução sem batimento há mais de ${LIMITE_BATIMENTO_S} s`);
+    if (e.fila_mais_antiga_s !== null && e.fila_mais_antiga_s > LIMITE_FILA_S) motivos.push(`ação na fila há mais de ${LIMITE_FILA_S} s`);
+    if (e.batimento_mais_antigo_s !== null && e.batimento_mais_antigo_s > LIMITE_BATIMENTO_S) motivos.push(`ação em execução sem batimento há mais de ${LIMITE_BATIMENTO_S} s`);
     const porClasse: Record<string, number> = Object.fromEntries(CLASSES.map((c) => [c, 0]));
     for (const r of await q<{ classe: string; total: number }>(SQL_PENDENCIAS_ABERTAS_POR_CLASSE)) porClasse[r.classe] = r.total;
     return {

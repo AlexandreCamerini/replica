@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BlocoErro, Navegacao } from "@/components/admin/blocos";
+import { CascaConsole } from "@/components/admin/casca-console";
+import { BlocoErro } from "@/components/admin/blocos";
 import { PainelVivo, type EstadoApi, type RelatorioSerial, type RodadaSerial } from "@/components/admin/painel-vivo";
 import { agregarPais } from "@/lib/admin/agregacao";
 import { ErroInvariante, ErroLeituraBanco, ErroNaoEncontrado, estadoDoExecutor, fichas, relatorioDaRodada, rodada } from "@/lib/admin/consultas";
 import { contagensDeAgregado, mostrarValor, serializavel } from "@/lib/admin/estado-tela";
 import { exigirAdmin } from "@/lib/admin/guarda";
+import { nomeDoColetor } from "@/lib/admin/coletar-agora";
 import { abreviarId, descreverRecorte, modoDaRodada, statusDoPedido, tipoDoPedido } from "@/lib/admin/rotulos";
 import { dataComRelativo } from "@/lib/admin/tempo";
 
@@ -28,29 +30,28 @@ export default async function PaginaRodada({ params }: { params: Promise<{ id: s
     const cabecalho: RodadaSerial = serializavel({ id: r.id, coletor: r.coletor, modo: r.modo, status: r.status, iniciada_em: r.iniciada_em as string | null, finalizada_em: r.finalizada_em as string | null, repete_id: r.repete_id });
     const inicial = serializavel({ ...executor, mapa: contagensDeAgregado(agregarPais(todas)) }) as unknown as EstadoApi;
     return (
-      <main className="adm-pagina">
-        <Navegacao atual="/admin/rodadas" />
-        <h1>Rodada {r.coletor}</h1>
+      <CascaConsole atual="execucoes" migalhas={[{ rotulo: "Execuções", href: "/admin/execucoes" }, { rotulo: `Execução ${nomeDoColetor({ id: String(r.coletor), rotulo: String(r.coletor) })}` }]}>
+        <h1>Execução {nomeDoColetor({ id: String(r.coletor), rotulo: String(r.coletor) })}</h1>
         <p>
-          <Link href="/admin/rodadas" className="chip">
-            Todas as rodadas
+          <Link href="/admin/execucoes" className="chip">
+            Todas as execuções
           </Link>
         </p>
         <p className="adm-ajuda">
-          {modoDaRodada(String(r.modo))}. Recorte: {descreverRecorte(r.recorte)}.{r.repete_id ? ` Repete outra rodada (${abreviarId(String(r.repete_id))}).` : ""} Iniciada em {dataComRelativo(r.iniciada_em, agora)}.
+          {modoDaRodada(String(r.modo))}. Escopo: {descreverRecorte(r.recorte)}.{r.repete_id ? ` Repete outra execução (${abreviarId(String(r.repete_id))}).` : ""} Iniciada em {dataComRelativo(r.iniciada_em, agora)}.
         </p>
-        {parcial && <p className="adm-marca">Os totais desta rodada ainda não fecham (rodada em andamento). Eles aparecem assim que fecharem.</p>}
+        {parcial && <p className="adm-marca">Os totais desta execução ainda não fecham (execução em andamento). Eles aparecem assim que fecharem.</p>}
         <PainelVivo inicial={inicial} rodada={cabecalho} relatorio={relatorio} mostrarPaineis />
         <section className="adm-bloco" aria-labelledby="adm-ped-t">
-          <h2 id="adm-ped-t">Pedidos ligados a esta rodada</h2>
-          {r.pedidos.length === 0 && <p>Nenhum pedido ligado.</p>}
+          <h2 id="adm-ped-t">Ações ligadas a esta execução</h2>
+          {r.pedidos.length === 0 && <p>Nenhuma ação ligada.</p>}
           {r.pedidos.length > 0 && (
-            <div className="adm-rolagem" tabIndex={0} role="region" aria-label="Pedidos da rodada (role para o lado em tela pequena)">
+            <div className="adm-rolagem" tabIndex={0} role="region" aria-label="Ações da execução (role para o lado em tela pequena)">
               <table className="adm-tabela">
-                <caption className="adm-sr">Pedidos ligados a esta rodada</caption>
+                <caption className="adm-sr">Ações ligadas a esta execução</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Pedido</th>
+                    <th scope="col">Ação</th>
                     <th scope="col">Situação</th>
                     <th scope="col">Criado</th>
                     <th scope="col">Andamento ou erro</th>
@@ -73,17 +74,16 @@ export default async function PaginaRodada({ params }: { params: Promise<{ id: s
             </div>
           )}
         </section>
-      </main>
+      </CascaConsole>
     );
   } catch (e) {
     if (e instanceof ErroNaoEncontrado) notFound();
     if (e instanceof ErroLeituraBanco) {
       return (
-        <main className="adm-pagina">
-          <Navegacao atual="/admin/rodadas" />
-          <h1>Rodada</h1>
+        <CascaConsole atual="execucoes" migalhas={[{ rotulo: "Execuções", href: "/admin/execucoes" }, { rotulo: "Execução" }]}>
+          <h1>Execução</h1>
           <BlocoErro />
-        </main>
+        </CascaConsole>
       );
     }
     throw e;

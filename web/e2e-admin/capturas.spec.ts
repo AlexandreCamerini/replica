@@ -43,7 +43,7 @@ for (const largura of LARGURAS) {
       const uf = await primeiraUfComFichas(page);
       await page.goto(`/admin/registros?uf=${uf.ibge}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Registros/);
-      await expect(page.getByText(/fichas?, das quais/)).toBeVisible();
+      await expect(page.getByText(/registros?, das quais/)).toBeVisible();
       await estabilizar(page, false);
       await capturar(page, "registros", largura);
     });
@@ -51,7 +51,7 @@ for (const largura of LARGURAS) {
     test(`ficha ${largura}`, async ({ page }) => {
       const href = await primeiraFichaDaFila(page);
       await page.goto(href);
-      await expect(page.getByRole("heading", { name: "Parecer é ensaio" })).toBeVisible();
+      await expect(page.locator("#adm-rev-titulo"), "o painel do registro da Revisão abriu").toBeVisible();
       await estabilizar(page, false);
       await capturar(page, "ficha", largura);
     });

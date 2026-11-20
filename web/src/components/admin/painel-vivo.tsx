@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { anunciarMudanca, resumoVivo, type ResumoVivo } from "../../lib/admin/acompanhar.ts";
+import { nomeDoColetor } from "../../lib/admin/coletar-agora.ts";
 import { confirmacaoDeRepetir } from "../../lib/admin/confirmacao.ts";
 import { estadoDaRodada, estadoDoExecutor, esperaDoExecutor, formatarDuracao, mostrarValor } from "../../lib/admin/estado-tela.ts";
 import { PROMESSA_EXECUTOR, resumoDoExecutor } from "../../lib/admin/executor-tela.ts";
@@ -176,7 +177,7 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
   // a rodada exibida mudou de situação (ex.: em andamento -> concluída): uma frase, uma vez
   useEffect(() => {
     if (statusAnterior.current !== null && statusRodada !== null && statusAnterior.current !== statusRodada && rodada) {
-      setAnuncio(`Rodada ${rodada.coletor}: ${statusDaRodada(statusRodada)}.`);
+      setAnuncio(`Execução ${rodada.coletor}: ${statusDaRodada(statusRodada)}.`);
     }
     statusAnterior.current = statusRodada;
   }, [statusRodada, rodada]);
@@ -233,23 +234,23 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
               <ul className="adm-pendencias__lista">
                 {CLASSES_ORDEM.map((c) => (
                   <li key={c}>
-                    <Link href={`/admin/fila?classe=${c}`} className="chip">
+                    <Link href={`/admin/revisao?f_classe=${c}`} className="chip">
                       <strong className="adm-num">{porClasse[c] ?? 0}</strong> {nomeDaClasse(c)}
                     </Link>
                   </li>
                 ))}
               </ul>
-              <p className="adm-ajuda">Por classe de campo. Abrir uma delas mostra a fila filtrada.</p>
+              <p className="adm-ajuda">Por tipo de revisão. Abrir uma delas mostra a fila filtrada.</p>
             </section>
           )}
 
           {ex && resumoExec && (
             <section className="adm-bloco adm-exec" data-estado={estadoDoExecutor(ex.parado)} aria-labelledby="adm-exec-t">
-              <h2 id="adm-exec-t">Executor</h2>
+              <h2 id="adm-exec-t">Processador</h2>
               {ex.parado ? (
                 <>
                   <p>
-                    <Selo>Parado</Selo> <strong>Executor parado.</strong> {ex.motivoParado}.
+                    <Selo>Parado</Selo> <strong>Processador parado.</strong> {ex.motivoParado}.
                   </p>
                   {espera && (
                     <p>
@@ -258,13 +259,13 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
                     </p>
                   )}
                   <p className="adm-ajuda">
-                    {resumoExec.visto}. Os pedidos esperam na fila até o executor voltar; nada se perde. Quando ele voltar, um pedido começa em até ~5 s.
+                    {resumoExec.visto}. As ações esperam na fila até o processador voltar; nada se perde. Quando ele voltar, uma ação começa em até ~5 s.
                   </p>
                 </>
               ) : (
                 <>
                   <p>
-                    <Selo>Em dia</Selo> Sem pedido atrasado.
+                    <Selo>Em dia</Selo> Sem ação atrasada.
                   </p>
                   <p className="adm-ajuda">
                     {resumoExec.visto}. {PROMESSA_EXECUTOR}
@@ -272,14 +273,14 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
                 </>
               )}
               <p className="adm-ajuda">
-                {ex.naFila} {ex.naFila === 1 ? "pedido na fila" : "pedidos na fila"}, {ex.emExecucao} em execução.
+                {ex.naFila} {ex.naFila === 1 ? "ação na fila" : "ações na fila"}, {ex.emExecucao} em execução.
               </p>
             </section>
           )}
 
           {rodada && (
             <section className="adm-bloco adm-rodada" data-estado={estadoRodada} aria-labelledby="adm-rod-t">
-              <h2 id="adm-rod-t">Rodada {rodada.coletor}</h2>
+              <h2 id="adm-rod-t">Execução {nomeDoColetor({ id: rodada.coletor, rotulo: rodada.coletor })}</h2>
               <p className="adm-ajuda">
                 {modoDaRodada(rodada.modo)}, iniciada em {dataComRelativo(rodada.iniciada_em, agora ?? undefined)}
                 {rodada.finalizada_em ? `, finalizada em ${dataComRelativo(rodada.finalizada_em, agora ?? undefined)}` : ""}.
@@ -292,31 +293,31 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
               )}
               {estadoRodada === "rodada_interrompida" && (
                 <p>
-                  <Selo>{statusRodada === "falhou" ? "Com falha" : "Interrompida"}</Selo> <strong>Rodada {statusRodada === "falhou" ? "com falha" : "interrompida"}.</strong> O que já foi gravado ficou; repetir a rodada não duplica nada.
+                  <Selo>{statusRodada === "falhou" ? "Com falha" : "Interrompida"}</Selo> <strong>Execução {statusRodada === "falhou" ? "com falha" : "interrompida"}.</strong> O que já foi gravado ficou; coletar de novo não duplica nada.
                 </p>
               )}
               {estadoRodada === "rodada_concluida" && (
                 <p>
-                  <Selo>Concluída</Selo> <strong>Rodada concluída.</strong> Leitura bem-sucedida não quer dizer campos confirmados: veja o painel da revisão.
+                  <Selo>Concluída</Selo> <strong>Execução concluída.</strong> Leitura bem-sucedida não quer dizer campos confirmados: veja o painel da revisão.
                 </p>
               )}
               <div className="adm-acoes">
                 <BotaoPedido
-                  rotulo="Repetir rodada"
+                  rotulo="Coletar agora (mesmo escopo)"
                   endpoint="/admin/api/pedidos"
                   corpo={{ tipo: "rodada", parametros: { repetir: rodada.id, so_pendencias: false } }}
                   confirmacao={confirmacaoDeRepetir({ coletor: rodada.coletor, modo: rodada.modo, recorte: recorteDaRodada, soPendencias: false })}
                 />
                 <BotaoPedido
-                  rotulo="Repetir só pendências"
+                  rotulo="Coletar agora (só pendências)"
                   endpoint="/admin/api/pedidos"
                   corpo={{ tipo: "rodada", parametros: { repetir: rodada.id, so_pendencias: true } }}
                   confirmacao={confirmacaoDeRepetir({ coletor: rodada.coletor, modo: rodada.modo, recorte: recorteDaRodada, soPendencias: true })}
                 />
               </div>
               <details className="adm-ids">
-                <summary>Detalhe técnico da rodada</summary>
-                <code>rodada {abreviarId(rodada.id)}</code>
+                <summary>Detalhe técnico da execução</summary>
+                <code>execução {abreviarId(rodada.id)}</code>
               </details>
             </section>
           )}
@@ -324,11 +325,12 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
       )}
 
       {mapaPais && estado && (
-        <section className="adm-bloco" aria-labelledby="adm-mapa-t">
+        <section className="adm-bloco adm-mapa-reduzido" aria-labelledby="adm-mapa-t">
           <h2 id="adm-mapa-t">Mapa por estado</h2>
+          <p className="adm-ajuda">O mapa é um filtro territorial: clique num estado para abrir os registros dele.</p>
           <AlternadorVisao visao={mapaPais.visao} hrefColeta={mapaPais.hrefColeta} hrefRevisao={mapaPais.hrefRevisao} />
           <p className="adm-ajuda">
-            {estado.mapa.total} fichas no total. Conflitos de território entre fontes: {estado.mapa.conflitos}.
+            {estado.mapa.total} registros no total. Conflitos de território entre fontes: {estado.mapa.conflitos}.
           </p>
           <MapaCliente
             nivel={{ tipo: "pais" }}
@@ -336,7 +338,7 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
             semTerritorio={estado.mapa.semTerritorio.total}
             hrefRegistros={mapaPais.hrefRegistros}
             visao={mapaPais.visao}
-            hrefBaseUf="/admin/uf/"
+            hrefBaseUf="/admin/registros?uf="
             hrefBaseMunicipio="/admin/registros?uf="
             hrefVoltar="/admin"
           />
@@ -344,7 +346,7 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
           <ul className="adm-totais">
             {MOTIVOS_SEM_MAPA.map((m) => (
               <li key={m}>
-                <strong className="adm-num">{estado.mapa.semTerritorio.porMotivo[m] ?? 0}</strong> {(estado.mapa.semTerritorio.porMotivo[m] ?? 0) === 1 ? "ficha" : "fichas"}: {TEXTO_MOTIVO[m]}
+                <strong className="adm-num">{estado.mapa.semTerritorio.porMotivo[m] ?? 0}</strong> {(estado.mapa.semTerritorio.porMotivo[m] ?? 0) === 1 ? "registro" : "registros"}: {TEXTO_MOTIVO[m]}
               </li>
             ))}
           </ul>
@@ -355,7 +357,7 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
         <div className="adm-paineis">
           <p className="adm-ajuda">Os painéis de coleta e de revisão são separados e nunca somados.</p>
           {relatorio.simulado && <p className="adm-marca">SIMULADO: {relatorio.simulado}</p>}
-          {totaisAindaNaoFecham && <p className="adm-marca">Os totais ainda não fecham (rodada em andamento): mostrando o último relatório que fechou.</p>}
+          {totaisAindaNaoFecham && <p className="adm-marca">Os totais ainda não fecham (execução em andamento): mostrando o último relatório que fechou.</p>}
           <PainelRelatorio id="adm-coleta" titulo="Coleta" painel={relatorio.coleta} parcial={EM_CURSO.includes(statusRodada ?? "")} />
           <PainelRelatorio id="adm-revisao" titulo="Revisão" painel={relatorio.revisao} parcial={EM_CURSO.includes(statusRodada ?? "")} />
         </div>

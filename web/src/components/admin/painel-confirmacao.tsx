@@ -4,12 +4,14 @@ import { useEffect, useId, useRef } from "react";
 import type { Confirmacao } from "../../lib/admin/confirmacao.ts";
 
 /** Resumo antes de uma ação com efeito: o que muda, onde e quanto; o botão principal diz o efeito. "Voltar e editar" não envia nada. */
-export function PainelConfirmacao({ conf, emVoo, onConfirmar, onVoltar }: { conf: Confirmacao; emVoo: boolean; onConfirmar: () => void; onVoltar: () => void }) {
+export function PainelConfirmacao({ conf, emVoo, onConfirmar, onVoltar, focoNoBotao = false }: { conf: Confirmacao; emVoo: boolean; onConfirmar: () => void; onVoltar: () => void; focoNoBotao?: boolean }) {
   const uid = useId();
   const titulo = useRef<HTMLHeadingElement | null>(null);
+  const confirmar = useRef<HTMLButtonElement | null>(null);
+  // `focoNoBotao` (revisão por teclado): o foco vai ao botão que confirma, então Enter confirma; o resumo continua lido pelo aria-labelledby do grupo. Sem a opção, o foco vai ao título, como antes.
   useEffect(() => {
-    titulo.current?.focus();
-  }, []);
+    (focoNoBotao ? confirmar.current : titulo.current)?.focus();
+  }, [focoNoBotao]);
   return (
     <div role="group" aria-labelledby={`${uid}-t`} className="adm-confirmacao plate" data-confirmacao="aberta">
       <h3 id={`${uid}-t`} tabIndex={-1} ref={titulo}>
@@ -29,7 +31,7 @@ export function PainelConfirmacao({ conf, emVoo, onConfirmar, onVoltar }: { conf
         </p>
       ))}
       <div className="adm-acoes">
-        <button type="button" className="adm-botao" onClick={onConfirmar} disabled={emVoo} aria-busy={emVoo}>
+        <button type="button" className="adm-botao" onClick={onConfirmar} disabled={emVoo} aria-busy={emVoo} ref={confirmar}>
           {emVoo ? "Enviando…" : conf.botao}
         </button>
         <button type="button" className="adm-botao adm-botao--secundario" onClick={onVoltar} disabled={emVoo}>

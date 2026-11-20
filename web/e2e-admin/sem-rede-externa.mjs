@@ -207,7 +207,12 @@ const refsDoHtml = (h) => {
   for (const m of h.matchAll(/<link\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*/gi)) add("link", m[1]);
   for (const m of h.matchAll(/<(?:img|iframe|source|video|audio|embed|track)\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)) add("media", m[1]);
   for (const m of h.matchAll(/\bsrcset\s*=\s*["']([^"']+)["']/gi)) add("srcset", m[1]);
-  for (const m of h.matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']/gi)) add("a", m[1]);
+  // Link de evidência para fonte externa (D338/F5a, spec §3.4): navegação do operador, não carrega recurso. Só passa com rel="noopener noreferrer"; sem isso continua sendo achado.
+  for (const m of h.matchAll(/<a\b([^>]*)>/gi)) {
+    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(m[1])?.[1];
+    const rel = /\brel\s*=\s*["']([^"']*)["']/i.exec(m[1])?.[1] ?? "";
+    if (href && !(ehExterno(href) && /\bnoopener\b/.test(rel) && /\bnoreferrer\b/.test(rel))) add("a", href);
+  }
   for (const m of h.matchAll(/<form\b[^>]*\baction\s*=\s*["']([^"']+)["']/gi)) add("form", m[1]);
   for (const m of h.matchAll(/<meta\b[^>]*http-equiv\s*=\s*["']refresh["'][^>]*content\s*=\s*["']([^"']+)["']/gi)) add("refresh", m[1]);
   for (const m of h.matchAll(/<style\b[^>]*>(.*?)<\/style>/gis)) for (const u of m[1].matchAll(/url\(\s*["']?([^)"']+)/g)) add("css-inline", u[1]);
@@ -220,8 +225,10 @@ async function dinamica(ctx, estaticosDoManifest) {
   R.cabecalho("2. central ligada: HTML de cada página e todo recurso que ele referencia");
   const srv = await C.subirNext(C.envCentral(C.BANCO_C7));
   try {
-    const paginas = paginasDaCentral().map((p) => p.replace("[classe]", "vinculo_sapl").replace("[chave]", ctx.casa[0]).replace("[id]", ctx.rodada).replace("[uf]", ctx.casa[1]));
-    const alvos = [...paginas, `/admin?visao=revisao&rodada=${ctx.rodada}`, `/admin/uf/${ctx.casa[1]}?visao=revisao`, `/admin/registros?uf=${ctx.casa[1]}`, `/admin/registros?uf=${ctx.casa[1]}&municipio=1190099`, ...(ctx.casaComProposta ? [`/admin/ficha/vinculo_sapl/${ctx.casaComProposta}`] : [])];
+    const paginas = paginasDaCentral().map((p) => p.replace("[classe]", "vinculo_sapl").replace("[chave]", ctx.casa[0]).replace("[id]", ctx.rodada).replace("[uf]", ctx.casa[1]))
+      // /admin/fila e /admin/ficha viraram redirecionamentos (D338/F5a): o destino é a Revisão.
+      .map((p) => (p === "/admin/fila" ? "/admin/revisao" : p === "/admin/rodadas" ? "/admin/execucoes" : p.startsWith("/admin/ficha/") ? `/admin/revisao?classe=vinculo_sapl&registro=${ctx.casa[0]}` : p));
+    const alvos = [...paginas, `/admin?visao=revisao&rodada=${ctx.rodada}`, `/admin/uf/${ctx.casa[1]}?visao=revisao`, `/admin/registros?uf=${ctx.casa[1]}`, `/admin/registros?uf=${ctx.casa[1]}&municipio=1190099`, ...(ctx.casaComProposta ? [`/admin/revisao?classe=vinculo_sapl&registro=${ctx.casaComProposta}`] : [])];
     R.info(`páginas (do sistema de arquivos, com parâmetros reais do banco): ${paginas.join("  ")}`);
     const recursos = new Map(); // caminho -> de onde veio
     const achadosHost = new Map(); // url -> {onde: Set}

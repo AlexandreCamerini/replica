@@ -32,6 +32,7 @@ replica/diffs/*.png
 
 # builds e resultados de e2e por agente (W3-A)
 web/.next-e2e-*/
+web/.next-*/
 web/test-results-*/
 etl/.state/
 web/.next-admin/

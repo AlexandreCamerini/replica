@@ -44,7 +44,7 @@ test("status traduzidos: pedido, rodada e tipo; desconhecido degrada sem sublinh
   assert.equal(statusDoPedido("novo_status"), "novo status");
   assert.equal(statusDaRodada("falhou"), "com falha");
   assert.equal(statusDaRodada("concluida"), "concluída");
-  assert.equal(tipoDoPedido("recoleta"), "Recoleta");
+  assert.equal(tipoDoPedido("recoleta"), "Coletar agora");
   assert.equal(tipoDoPedido("pedir_confirmacao"), "Decisão: pedir confirmação");
 });
 
@@ -58,8 +58,8 @@ test("UUID abreviado (8) para a tela; id curto e texto livre ficam como estão",
 test("recorte em frases, UF pelo nome", () => {
   assert.equal(descreverRecorte({ ufs: ["PB", "AM"], anos: [], casas: [], ibges: [], extras: {} }), "estados: Paraíba, Amazonas");
   assert.equal(descreverRecorte({ anos: [2024], extras: { escopo: "capitais" } }), "ano: 2024; escopo: capitais");
-  assert.equal(descreverRecorte({}), "sem recorte (tudo o que o coletor cobre)");
-  assert.equal(descreverRecorte(null), "sem recorte (tudo o que o coletor cobre)");
+  assert.equal(descreverRecorte({}), "sem escopo definido (tudo o que o coletor cobre)");
+  assert.equal(descreverRecorte(null), "sem escopo definido (tudo o que o coletor cobre)");
 });
 
 test("datas em horário de Brasília (UTC-3), com tempo relativo contra um 'agora' dado", () => {

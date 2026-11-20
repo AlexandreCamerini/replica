@@ -935,3 +935,17 @@ Decisões tomadas sem o dono, sob a autorização prévia da execução. Andamen
     - `camara_equipe.py:52` apaga toda a equipe com CSV vazio.
     - O cadastro vive em listas sobrepostas.
   - **Status:** proposto; nada implementado. Migrações a partir de 0160, depois que a 0159 entrar no `main`.
+
+- **D338.F5a · Console de coleta, casca (20/11/2026).** Frente F5a do ADR D338 entregue no branch `claude/d338-f5a-console-a9f46d`; evidências em `replica/prompts/evidencias/coletor-v2/f5a.md`.
+  - **Entregue:** navegação lateral, trilha e indicador do processador; vocabulário da seção 1 da spec; `TabelaConsole`; Visão geral (alertas, em andamento, Coleta e Revisão separados); Revisão dividida com diff, atalhos (J/K/A/C/D/P/Enter) e lote com fila de 20 por minuto no cliente; Atividade sem o limite de 20; diálogo único "Coletar agora"; Registros com trilha; migração aditiva 0175 (`uf`, `fonte_slug` em `adm_pendencias`). AC-19, ordem fixa da fila e `entrar/**` intactos.
+  - **Decisões conservadoras:**
+    - `/admin/fila` e `/admin/ficha/*` viram redirecionamento permanente (308) para `/admin/revisao`; `/admin/rodadas` para `/admin/execucoes`.
+    - Fontes, Execuções (etapas e portão) e Dicionário ficam com estado vazio honesto até a F5b.
+    - "Corrigir" não existe em lote. O filtro de campo da Revisão compara só o prefixo (antes de `:`), para não isolar uma pessoa.
+    - Lista de coletores que apagam ausentes (`COLETORES_QUE_APAGAM`) e nomes legíveis (`NOMES_COLETOR`) são provisórios até o cadastro da F2.
+    - Exceções de arquivo declaradas: `e2e-admin/sem-navegador.mjs`, `sem-rede-externa.mjs` e `apoio.ts` ajustados aos redirecionamentos e ao link de evidência externo (`rel="noopener noreferrer"`, só navegação).
+  - **Pendências para a integração:**
+    - O ETL ainda não preenche `uf` e `fonte_slug` nas pendências novas (fora da F5a). Ordem: migração 0175, depois deploy do web (a Revisão lê as duas colunas).
+    - Specs Playwright escritas e não executadas (sandbox). Várias pulam sem dado semeado.
+    - A barra de progresso das execuções depende de `feitas` e `total` em `andamento`.
+    - Visão geral: alertas de fonte degradada, execução bloqueada e referência vencida dependem de F1/F2/F3a.

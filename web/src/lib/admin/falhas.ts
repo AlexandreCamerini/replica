@@ -29,17 +29,17 @@ export function classificarFalha(e: EntradaFalha): Falha {
     return { tipo: "rede", titulo: "Sem conexão com a central", mensagem: "A tela não conseguiu falar com a central. Pode ser sua conexão ou a central fora do ar.", acao: "Confira sua conexão. A tela tenta de novo sozinha; seu trabalho aberto não foi perdido.", tentarDeNovo: true };
   }
   if (status === 429) {
-    return { tipo: "limite", titulo: "Pedidos demais em pouco tempo", mensagem: "O servidor limitou os pedidos deste operador (no máximo 20 por minuto).", acao: "Espere cerca de um minuto e envie de novo.", tentarDeNovo: false };
+    return { tipo: "limite", titulo: "Ações demais em pouco tempo", mensagem: "O servidor limitou as ações deste operador (no máximo 20 por minuto).", acao: "Espere cerca de um minuto e envie de novo.", tentarDeNovo: false };
   }
   if (status === 403) {
-    return { tipo: "recusado", titulo: "O servidor recusou o pedido", mensagem: e.mensagem && e.mensagem.trim() !== "" ? e.mensagem : "O servidor recusou esta ação para o seu acesso.", acao: "Recarregue a página e tente de novo. Se continuar, peça a um administrador para conferir seu cadastro.", tentarDeNovo: false };
+    return { tipo: "recusado", titulo: "O servidor recusou a ação", mensagem: e.mensagem && e.mensagem.trim() !== "" ? e.mensagem : "O servidor recusou esta ação para o seu acesso.", acao: "Recarregue a página e tente de novo. Se continuar, peça a um administrador para conferir seu cadastro.", tentarDeNovo: false };
   }
   if (status === 404) {
     if (e.mensagem && e.mensagem.trim() !== "") return { tipo: "nao_encontrado", titulo: "Item não encontrado", mensagem: e.mensagem, acao: "Volte à lista e abra o item de novo.", tentarDeNovo: false };
     return { tipo: "sessao", titulo: "Sua sessão expirou", mensagem: "A central não reconheceu mais o seu acesso (sessão expirada ou central fechada).", acao: "Entre de novo. O que você digitou fica guardado neste navegador.", href: ROTA_ENTRAR, tentarDeNovo: false };
   }
   if (status === 400) {
-    return { tipo: "validacao", titulo: "O pedido não foi aceito", mensagem: e.mensagem && e.mensagem.trim() !== "" ? e.mensagem : "Os dados do pedido não passaram na validação.", acao: "Corrija o que a mensagem aponta e envie de novo.", tentarDeNovo: false };
+    return { tipo: "validacao", titulo: "A ação não foi aceito", mensagem: e.mensagem && e.mensagem.trim() !== "" ? e.mensagem : "Os dados da ação não passaram na validação.", acao: "Corrija o que a mensagem aponta e envie de novo.", tentarDeNovo: false };
   }
   if (status === 503) {
     return { tipo: "banco", titulo: "Não foi possível ler o banco", mensagem: "A central não conseguiu consultar o banco agora. Os números já na tela são da última leitura que deu certo.", acao: "Tente de novo em instantes. Se persistir, o banco da coleta pode estar fora do ar.", tentarDeNovo: true };
