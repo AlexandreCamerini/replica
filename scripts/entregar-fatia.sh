@@ -125,6 +125,11 @@ echo "pr: $NUM" >> "$LOG"
 
 # --- CI
 if [ "$SECO" = 1 ]; then echo "[seco] gh pr checks $NUM --watch"; exit 0; fi
+# o GitHub leva alguns segundos para registrar os checks de uma PR recém-aberta: "no checks reported" não é falha, é cedo demais (espera até ~2 min)
+for _ in $(seq 1 12); do
+  gh pr checks "$NUM" --repo "$REPO" 2>&1 | grep -q "no checks reported" || break
+  sleep 10
+done
 anota "esperando o CI da #$NUM (o web-e2e leva uns 10 minutos)"
 gh pr checks "$NUM" --repo "$REPO" --watch >>"$LOG" 2>&1; RC=$?
 if [ "$RC" = 0 ]; then
