@@ -24,7 +24,7 @@ GD="$(G rev-parse --git-dir)"; case "$GD" in /*) ;; *) GD="$WT/$GD" ;; esac
 
 espera_checks() { # n: espera os checks existirem e terminarem; devolve o código do gh
   local n="$1"
-  for _ in $(seq 1 12); do gh pr checks "$n" --repo "$REPO" 2>&1 | grep -q "no checks reported" || break; sleep 10; done
+  for _ in $(seq 1 36); do gh pr checks "$n" --repo "$REPO" 2>&1 | grep -q "no checks reported" || break; sleep 10; done
   gh pr checks "$n" --repo "$REPO" --watch >>"$LOG" 2>&1
 }
 
