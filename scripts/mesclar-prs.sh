@@ -22,18 +22,17 @@ G() { git -C "$WT" "$@"; }
 GD="$(G rev-parse --git-dir)"; case "$GD" in /*) ;; *) GD="$WT/$GD" ;; esac
 [ ! -e "$GD/CHERRY_PICK_HEAD" ] || G cherry-pick --skip >/dev/null 2>&1 || true
 
-espera_checks() { # n: espera os checks existirem e terminarem; devolve o código do gh
-  local n="$1"
-  for _ in $(seq 1 36); do gh pr checks "$n" --repo "$REPO" 2>&1 | grep -q "no checks reported" || break; sleep 10; done
-  # --watch pode devolver erro com checks ainda na fila (o GitHub demora a iniciar o CI depois de um push): só vale vermelho se nada está pendente
-  local rc=1 t
-  for t in 1 2 3 4 5 6; do
-    gh pr checks "$n" --repo "$REPO" --watch >>"$LOG" 2>&1 && return 0
-    rc=$?
-    gh pr checks "$n" --repo "$REPO" 2>&1 | grep -Eq "pending|queued|in_progress|no checks reported" || break
-    sleep 20
+espera_checks() { # n: espera os checks existirem e terminarem (até ~40 min); 0 só se todos passaram
+  local n="$1" t out
+  for t in $(seq 1 240); do
+    out="$(gh pr checks "$n" --repo "$REPO" 2>&1)"
+    if printf '%s' "$out" | grep -Eqi "no checks reported|pending|queued|in_progress|waiting"; then sleep 10; continue; fi
+    printf '%s\n' "$out" >>"$LOG"
+    printf '%s' "$out" | grep -Eqi "fail|cancel" && return 1
+    gh pr checks "$n" --repo "$REPO" >/dev/null 2>&1 && return 0
+    return 1
   done
-  return "$rc"
+  return 1
 }
 
 for par in "$@"; do
