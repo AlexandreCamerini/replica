@@ -73,6 +73,11 @@ anota "1/5 atualizando main"
 rode git -C "$WT" fetch origin main || die "fetch falhou" 69
 
 REMOTA=0; G ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1 && REMOTA=1
+# branch já no GitHub, mas sem o commit pedido (correção de uma fatia com CI vermelho): segue o fluxo normal, que acrescenta o commit e envia sem force
+if [ "$REMOTA" = 1 ] && [ "$SECO" != 1 ]; then
+  G fetch origin "$BRANCH" >/dev/null 2>&1 || true
+  G merge-base --is-ancestor "$ULTIMO" "origin/$BRANCH" 2>/dev/null || { anota "a branch $BRANCH já está no GitHub, mas sem o commit $ULTIMO: acrescentando"; REMOTA=0; }
+fi
 LOCAL=0; G show-ref --verify --quiet "refs/heads/$BRANCH" && LOCAL=1
 
 if [ "$REMOTA" = 1 ]; then
@@ -82,8 +87,9 @@ else
     anota "2/5 a branch $BRANCH já existe local: usando ela"
     rode git -C "$WT" switch "$BRANCH" || die "não consegui trocar para $BRANCH" 73
   else
-    anota "2/5 criando $BRANCH a partir de origin/main"
-    rode git -C "$WT" switch -c "$BRANCH" origin/main || die "não consegui criar $BRANCH" 73
+    BASE=origin/main; G show-ref --verify --quiet "refs/remotes/origin/$BRANCH" && BASE="origin/$BRANCH"
+    anota "2/5 criando $BRANCH a partir de $BASE"
+    rode git -C "$WT" switch -c "$BRANCH" "$BASE" || die "não consegui criar $BRANCH" 73
   fi
   # o último commit já está na branch? (cherry-pick repetido viraria vazio)
   if [ "$SECO" != 1 ] && G merge-base --is-ancestor "$ULTIMO" HEAD 2>/dev/null; then
