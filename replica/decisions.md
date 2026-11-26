@@ -1073,3 +1073,9 @@ Numeração: a última D em `origin/main` é a D336. A D337 (passkey) e a D338 (
   - **O que pago:** a tela do deputado ainda não mostra a escala do teto; ganho é a série. **Onde quebra:** a série depende de `porMes` e do total concordarem; nota sem data cai fora do ano. **Pendência do dono:** autorizar a coleta do teto por UF (fonte oficial) para preencher a tabela.
   - **Desfazer:** apagar `serie-mensal.ts`, o bloco `g1b` de `gastos/page.tsx` e `sv-f7.spec.ts`; voltar a numeração das linhas.
 
+- **D353 · Destino da lei e tabela curada de situação na decisão (produto, decisão do dono, 25/11/2026; F9 do roteiro, B3).**
+  - **O que muda:** no quadro "Já vale?" de `/decisao/<chave>`, o destino: se a proposta tem `became_law_id`, "Virou lei: número, sancionada em, resumo e link"; a situação passa por `components/sv/status-proposta.ts` (tabela curada, nasce com os termos que o código já conhece, os da demonstração). Termo fora da tabela mostra o texto original ("Situação na fonte: ..."), nunca um palpite; sem texto, lacuna nomeada. Contrato novo `getProposalDestiny(key)` (uma consulta, sem migração); falha de leitura vira lacuna do bloco, nunca erro da página.
+  - **Teste que acusa termo novo:** `sv-status-proposta.test.ts` lê a lista de situações da demonstração (`fake.ts`) e falha se alguma não está na tabela.
+  - **O que pago:** a tabela só cobre 7 termos; os termos reais da Câmara e do Senado entram quando o dono autorizar a leitura do banco para levantar os que existem. Sem lei ligada não afirmamos "não virou lei": só deixamos de mostrar o destino. **Onde quebra:** sem data de leitura própria da situação (o carimbo só diz a casa); a SQL só roda no banco real (a demonstração usa regra fixa pelo número).
+  - **Desfazer:** apagar `status-proposta.ts`, o bloco `data-destino` da página, `getProposalDestiny` (types, pg, fake) e `sv-f9.spec.ts`.
+
