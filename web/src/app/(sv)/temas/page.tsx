@@ -311,6 +311,8 @@ export default async function Temas({ searchParams }: { searchParams: Promise<{ 
         }
       >
         <Resposta tamanho="fala">Não cruzamos a pauta com os votos de quem você escolheu. Veja o último voto de cada pessoa.</Resposta>
+        {/* D331: o cruzamento existe para o que já foi votado, na página de cada assunto; a pauta (o que ainda vai ser votado) não tem voto */}
+        <p className="sv-t">Para o que já foi votado, a página de cada assunto mostra como estas pessoas votaram.</p>
         <ul className="sv-pes">
           {escolhidos.map((e) =>
             e.ok ? (
