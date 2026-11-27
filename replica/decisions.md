@@ -1067,21 +1067,65 @@ Numeração: a última D em `origin/main` é a D336. A D337 (passkey) e a D338 (
   - **Não incluído:** filtro por assunto da pauta de comissão (o tema da pauta é texto oficial só da Câmara, D350); a lista da casa filtrada pelos assuntos escolhidos já existe desde a F5a.
   - **Desfazer:** apagar `aviso-pauta-velha.tsx`, `pauta-velha.ts`, `resultado.ts`, `sv-aviso.css`, a nota fixa de `votacoes/page.tsx` e a linha de comissão do `pauta-item.tsx`; voltar a linha de `votacao-item.tsx` para "Resultado: aprovado/rejeitado". Sem mudança de dado nem de esquema.
 
-- **D352 · Série mensal do gasto da própria pessoa e teto da cota como lacuna nomeada (produto, decisão do dono, 25/11/2026; F7 do roteiro, A4).**
+- **D353 · Série mensal do gasto da própria pessoa e teto da cota como lacuna nomeada (produto, decisão do dono, 25/11/2026; F7 do roteiro, A4).**
   - **Série mensal:** em `/pessoa/<slug>/gastos`, "Mês a mês" com os 12 meses do ano mostrado, cronológico, vinda de `getMandateSpend` (sem SQL novo). Mês sem nota = "Sem nota neste mês" (lacuna, nunca R$ 0). Só aparece se a soma dos meses fecha com o total por categoria; senão, lacuna "Série mensal indisponível". Sem comparação entre pessoas.
   - **Teto legal (só Câmara):** `components/sv/pessoa/serie-mensal.ts` guarda a tabela `TETOS_COTA` (UF, vigência, valor, fonte, data de leitura), **vazia**: nenhum valor entra sem conferência contra a Câmara (amostra de 10 deputados de UFs diferentes). Enquanto vazia, a tela diz "Teto legal da cota: não carregado" com o motivo.
   - **O que pago:** a tela do deputado ainda não mostra a escala do teto; ganho é a série. **Onde quebra:** a série depende de `porMes` e do total concordarem; nota sem data cai fora do ano. **Pendência do dono:** autorizar a coleta do teto por UF (fonte oficial) para preencher a tabela.
   - **Desfazer:** apagar `serie-mensal.ts`, o bloco `g1b` de `gastos/page.tsx` e `sv-f7.spec.ts`; voltar a numeração das linhas.
 
-- **D353 · Destino da lei e tabela curada de situação na decisão (produto, decisão do dono, 25/11/2026; F9 do roteiro, B3).**
+- **D354 · Destino da lei e tabela curada de situação na decisão (produto, decisão do dono, 25/11/2026; F9 do roteiro, B3).**
   - **O que muda:** no quadro "Já vale?" de `/decisao/<chave>`, o destino: se a proposta tem `became_law_id`, "Virou lei: número, sancionada em, resumo e link"; a situação passa por `components/sv/status-proposta.ts` (tabela curada, nasce com os termos que o código já conhece, os da demonstração). Termo fora da tabela mostra o texto original ("Situação na fonte: ..."), nunca um palpite; sem texto, lacuna nomeada. Contrato novo `getProposalDestiny(key)` (uma consulta, sem migração); falha de leitura vira lacuna do bloco, nunca erro da página.
   - **Teste que acusa termo novo:** `sv-status-proposta.test.ts` lê a lista de situações da demonstração (`fake.ts`) e falha se alguma não está na tabela.
   - **O que pago:** a tabela só cobre 7 termos; os termos reais da Câmara e do Senado entram quando o dono autorizar a leitura do banco para levantar os que existem. Sem lei ligada não afirmamos "não virou lei": só deixamos de mostrar o destino. **Onde quebra:** sem data de leitura própria da situação (o carimbo só diz a casa); a SQL só roda no banco real (a demonstração usa regra fixa pelo número).
   - **Desfazer:** apagar `status-proposta.ts`, o bloco `data-destino` da página, `getProposalDestiny` (types, pg, fake) e `sv-f9.spec.ts`.
 
-- **D354 · Leis citadas na ementa com glossário determinístico (estrutura e lacuna) e adiamento da F10 e da F11 (produto, decisão do dono, 25/11/2026; F8 do roteiro, B2).**
+- **D355 · Leis citadas na ementa com glossário determinístico (estrutura e lacuna) e adiamento da F10 e da F11 (produto, decisão do dono, 25/11/2026; F8 do roteiro, B2).**
   - **F8:** `components/sv/glossario-leis.ts` acha as leis citadas na ementa (formas "Lei 8.213/91", "Lei nº 8.213, de 24 de julho de 1991", "Lei Complementar 101/2000" e a lista "Leis nºs X, de ..., Y, de ... e Z, de ..."; Decreto-Lei não entra) e procura cada uma em `VERBETES`. A tabela nasce **vazia**: os verbetes das 20 leis mais citadas só entram escritos por pessoa e conferidos contra o Planalto, com fonte e data. Lei fora do glossário mostra "Ainda sem verbete conferido para esta lei". Nenhum texto gerado por agente. Em `/decisao/<chave>`, bloco "Leis citadas na ementa", só quando há citação.
   - **O que pago:** hoje o bloco só lista as leis, sem explicar nenhuma; o ganho é a estrutura e o teste. **Onde quebra:** ementa que cita lei por nome (sem número) ou em forma não prevista não aparece; a lista não é afirmada como completa ("citadas na ementa" é o que achamos).
   - **F10 (custo da casa) e F11 (mudou a representação do meu estado): adiadas, sem código.** As duas dependem de dado que não existe e não pode ser inventado: dotação e valor pago de Câmara e Senado conferidos contra a fonte (F10; regra do roteiro: "sem o dado, entrada e menu não existem") e cobertura de suplentes, BUG-050/052 (F11). Sem o dado, qualquer tela seria só uma lacuna, e a regra do roteiro manda a entrada "Quanto custa?" e o destino "Custo" nem aparecerem. **Pendência do dono:** autorizar a leitura das fontes oficiais (orçamento da Câmara e do Senado) e do banco `civico_ensaio` para levantar suplência.
   - **Desfazer (F8):** apagar `glossario-leis.ts`, o bloco `data-leis-citadas` da página e `sv-f8.spec.ts`.
 
+- **D352 · Na tela do tema, como votaram as pessoas que o leitor marcou (produto, Fase 5 do plano do dono, 26/11/2026).** Novo quadro 4 em `/tema/[slug]`, "Como votaram as pessoas que eu marquei?"; o selo passa a 5. Lê o cookie `sv_sigo` só no servidor (nenhum cookie novo) e funciona sem JavaScript.
+  - **O que mostra:** um bloco por pessoa (título h3), em ordem alfabética (`compararNomes`), um embaixo do outro. Cada voto traz a data, a forma e a palavra (`VotoMarca`, nunca cor), o link para `/votacao/<id>`, o rótulo da proposta, o tipo que a fonte registra (`kind`: "Texto principal" ou "Destaque"; sem tipo, nada é afirmado), a Casa e o resultado (`fraseResultado`). A fonte vem por Casa, com a data da leitura. O cargo traz a esfera, o período do mandato e a fonte do mandato (`FONTE_MANDATO`). Cinco votos à vista e o resto num `details`. Não há soma por pessoa, tabela nem coluna lado a lado; uma nota diz "Não somamos nem comparamos".
+  - **Regra (pura, `tema-marcados-regra.ts`):** um voto conta pela votação, cruzada por id com as votações que a tela do tema lista. A lacuna olha TODOS os mandatos da pessoa e o dia da votação no fuso de Brasília, não o cargo de hoje. Assim, o deputado que vira governador em 01/01/2027 continua com os votos de quando era deputado. Voto que a fonte publicou vale mesmo sem mandato carregado na data. Lacunas com nome:
+    - não vota no Congresso, com o lugar onde vota: Assembleia, Câmara Legislativa do DF ou Câmara Municipal;
+    - cargo do Executivo;
+    - outra Casa;
+    - aguarda posse;
+    - nenhum mandato valia nas datas;
+    - votações secretas ou sem voto individual;
+    - sem voto registrado ("Sem voto não é voto contra");
+    - sem voto com o mandato licenciado, afastado, renunciado ou cassado, dito com a situação da fonte (o fim registrado de renúncia e cassação pode ser o previsto);
+    - sem mandato nos dados;
+    - leitura que falhou.
+
+    Votação coberta pelo mandato e sem voto vira nota, nunca zero. Votação secreta não conta como "sem voto".
+  - **Leitura:** três lotes, com número constante de consultas: `getPeopleBySlugs`, `getMandatesForPeople` e o novo `getVotesForPeopleInEvents(personIds, eventIds)`, uma consulta em `votes` por pessoa × votação, sem limite de página (fake e pg, tag `person:<id>`). Falha das pessoas ou dos mandatos vira lacuna do quadro. Falha dos votos vira lacuna só de quem tem mandato no Congresso. O resto da tela segue. Na demonstração, `?simular=erro_pagina` faz falhar as pessoas e `?simular=erro_dados` os votos.
+  - **`/temas`:** o quadro "Qual desses mexe com quem eu elegi?" ganhou uma linha que leva à lista de assuntos e diz que a página de cada um mostra os votos nas votações mais recentes lidas. A pauta (o que ainda vai ser votado) continua sem cruzamento, porque não tem voto.
+  - **Escolhas conservadoras:**
+    - a lacuna "não vota" depende só de mandato no Congresso, nunca do cargo atual;
+    - cargo fora da lista conhecida não ganha afirmação de "Executivo";
+    - sem lista, o quadro não traz prova de ordem nem de fonte de votos;
+    - os arquivos se chamam `tema-marcados*`, para não confundir com `temas-escolhidos.ts` (assuntos escolhidos, F5a).
+  - **Revisão independente (opus, só leitura, duas rodadas):** 2 BLOQUEIA e 8 CORRIGIR na primeira, e 2 CORRIGIR na rechecagem (o tipo da votação vinha da descrição, que na Câmara é o placar; licença e renúncia viravam "sem registro"), todos corrigidos:
+    - cruzamento pelo cargo de hoje;
+    - linha que escondia texto ou destaque;
+    - distrital como "Assembleia";
+    - cargo sem fonte e data;
+    - prova sem lista;
+    - seletor de numeração inexistente;
+    - "Art. 17" × "Presidia";
+    - teste com `skip` silencioso;
+    - leitura por pessoa com limite de 500;
+    - frase de `/temas` sem link.
+  - **Dívidas:**
+    - pessoa só com candidatura cai em "sem mandato";
+    - o título e a esfera do bloco são do mandato principal de hoje: a ex-deputada que virou governadora aparece como governadora, com os votos da Câmara abaixo (a Casa está em cada linha, o mandato com que votou não);
+    - a fonte do mandato traz o período, não a data da leitura;
+    - `summary` sem indicador visual de abrir (herdado de `sv.css`);
+    - a virada de mandato tem teste unitário e não e2e, porque a demonstração não tem pessoa com mandato federal antigo e cargo novo;
+    - a janela do tema são as votações mais recentes lidas (até 100 por Casa), não o histórico inteiro.
+  - **Testes:**
+    - `sv-tema-marcados.test.ts` (9): virada de mandato, posse no meio da janela, votação secreta, fuso;
+    - `e2e/d352-tema-marcados.spec.ts` (8): três esferas com `sv_sigo`, sem placar, voto igual ao da página da votação, falhas, `details` sem JS a 390 px, axe e numeração.
+  - **Desfazer:** apagar `tema-marcados*.ts(x)`, o quadro em `tema/[slug]/page.tsx` (selo volta a 4), a linha de `/temas`, as regras `sv-tm1-esc/votos/vd/vk/pn` e `getVotesForPeopleInEvents`. Sem mudança de dado nem de esquema.
