@@ -23,11 +23,11 @@ SECO=0
 [[ $# -le 1 && ( $# -eq 0 || "$1" == "--seco" ) ]] || { echo "uso: bash $0 [--seco]" >&2; exit 2; }
 
 die() { echo "erro: $*" >&2; exit 1; }
-ask_yes() { local a; read -r -p "$1 [s/N] " a; [[ "$a" == [sSyY] ]]; }
+ask_yes() { [[ "${ASSUME_YES:-0}" == 1 ]] && return 0; local a; read -r -p "$1 [s/N] " a; [[ "$a" == [sSyY] ]]; }  # ASSUME_YES=1: sem perguntas (usado por central-m12.sh)
 
 [[ "$PROJECT" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "PROJECT inválido"
 [[ "$PROJECT" != replica ]] || die "recuso: 'replica' é o projeto do site"
-[[ -t 0 ]] || die "rode num terminal interativo"
+[[ -t 0 || "${ASSUME_YES:-0}" == 1 ]] || die "rode num terminal interativo"
 command -v git >/dev/null && command -v tar >/dev/null && command -v python3 >/dev/null && command -v curl >/dev/null || die "faltam git, tar, python3 ou curl"
 if [[ "$SECO" == 0 ]]; then command -v vercel >/dev/null || die "falta o vercel CLI (npm i -g vercel; vercel login)"; fi
 
@@ -68,7 +68,7 @@ fi
 # Atenção: com a promoção automática de domínio ligada, a Vercel JÁ aponta o domínio para este deploy ao terminar ('Aliased'): o teste acima chega depois. Para voltar, veja o fim do script.
 
 ask_yes "   Promover $URL a produção de $DOMINIO?" || { echo "   não promovido: o domínio segue no deploy anterior"; exit 0; }
-vercel promote "$URL" --scope "$SCOPE"
+vercel promote "$URL" --scope "$SCOPE" || echo "   (se o erro foi 409, o deploy já era o de produção: a Vercel já tinha apontado o domínio)"
 printf '   %s/admin/entrar -> ' "$DOMINIO"; curl -s -o /dev/null -w '%{http_code}\n' "https://$DOMINIO/admin/entrar"
 echo "   Falta o teste de login (Turnstile + e-mail): peça um código em https://$DOMINIO/admin/entrar."
 echo "   Para voltar ao deploy anterior: vercel ls --prod --scope $SCOPE, escolha o anterior e rode  vercel promote <url> --scope $SCOPE"
