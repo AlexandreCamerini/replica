@@ -23,6 +23,17 @@ REF=<commit> bash web/scripts/central-deploy.sh   # outro commit
 
 O script nunca mexe em variável de ambiente, em domínio nem no projeto do site (`replica`).
 
+## Um comando só, com volta automática
+
+```bash
+bash web/scripts/central-m12.sh              # diagnostica o banco da central, aplica a 0159 se faltar, publica, espera, confere e pede o teste de login; qualquer falha volta ao deploy anterior
+bash web/scripts/central-m12.sh --so-banco   # só o diagnóstico e a 0159 (nada é publicado)
+bash web/scripts/central-diagnostico.sh      # só leitura: por que o cadastro do autenticador dá 42501 (privilégios, gatilho, linhas, ensaio desfeito)
+bash web/scripts/central-grants.sh           # reaplica os grants do admin_central das migrações 0157 e 0159 (idempotente, sem delete)
+```
+
+Todos leem as credenciais de `~/.config/segueovoto/railway-roles.env` (`admin_central_URL`, `civico_etl_URL`) sem mostrá-las: só `host:porta/banco`. O banco da central é o Railway `civico_ensaio`, NÃO o Supabase do site: rodar o `prod-migrate.sh` com a URI do Supabase aplica as migrações no banco errado.
+
 ## Voltar
 
 ```bash
