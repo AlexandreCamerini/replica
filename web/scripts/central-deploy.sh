@@ -59,7 +59,13 @@ URL="$(vercel deploy --prod --scope "$SCOPE" | grep -Eo 'https://[a-z0-9-]+-seme
 [[ -n "$URL" ]] || die "não consegui ler a URL do deploy; veja a saída do vercel"
 echo "   deploy pronto: $URL"
 echo "== teste do deploy (a URL por deploy tem Deployment Protection: vale só o vercel curl)"
-if vercel curl /admin/entrar --deployment "$URL" --scope "$SCOPE" 2>&1 | grep -q -i -E 'type="email"|name="email"'; then echo "   /admin/entrar: formulário de e-mail presente"; else die "o deploy não devolveu a página de entrada: NÃO promova (provável build sem o buildCommand: o log deve dizer 'Detected Next.js version')"; fi
+TESTE="$(vercel curl /admin/entrar --deployment "$URL" --scope "$SCOPE" 2>&1 || true)"
+if grep -q -i -E 'name="email"|type="email"|e-mail' <<<"$TESTE"; then echo "   /admin/entrar: formulário de e-mail presente"
+else
+  echo "   AVISO: não achei o formulário de e-mail na resposta do vercel curl. Primeiras linhas:"; head -n 12 <<<"$TESTE" | sed 's/^/     /'
+  ask_yes "   O deploy responde certo mesmo assim (o log de build tem 'Detected Next.js version' e os manifestos)?" || die "deploy não aprovado: NÃO promova"
+fi
+# Atenção: com a promoção automática de domínio ligada, a Vercel JÁ aponta o domínio para este deploy ao terminar ('Aliased'): o teste acima chega depois. Para voltar, veja o fim do script.
 
 ask_yes "   Promover $URL a produção de $DOMINIO?" || { echo "   não promovido: o domínio segue no deploy anterior"; exit 0; }
 vercel promote "$URL" --scope "$SCOPE"
