@@ -158,15 +158,36 @@ Entregas por PR (estado conferido pela API pública do GitHub e pelo `origin/mai
 | #96 | Scripts da central: `central-deploy.sh`, `central-m12.sh`, `central-diagnostico.sh`, `central-grants.sh`, `manifestos-rotas-central.mjs` e runbook (`958f6ed`) | verde (6/6) | mesclada em 29/11/2026 (`bb4d666`) |
 | #97 | Log de erro da entrada com o SQLSTATE (`2524023`) | verde | mesclada em 29/11/2026 (`5888f88`) |
 | #98 | `entregar-fatia.sh` espera os checks aparecerem; sem checks no prazo sai com 8 (indeterminado) em vez de 7 (`70cd4fa`) | verde (6/6) | mesclada pelo dono em 29/11/2026 |
+| #99 | Relatório da auditoria e evidências (`ea701ad`) | verde (6/6) | mesclada em 29/11/2026 (`968d431`) |
+| #100 | Passkey (D337) integrada ao `main` com o M12; migração da passkey renumerada para `0161` (D360) | verde (6/6) | mesclada em 29/11/2026 (`631d3ec`) |
 
 Motivo da #98: o lote de #96/#97 reportou "CI vermelho" para a #96 porque olhou os checks antes de o GitHub registrá-los (`no checks reported`); a #96 fechou 6/6 verde. Nenhuma das PRs publica a central, que não está ligada ao Git.
 
-A branch `claude/handoff-segueovoto-pool-7b5892` foi enviada inteira ao remoto (10 commits à frente do `main`, sem PR própria; só serve de arquivo). O branch `claude/entregar-espera-checks`, criado por engano com os mesmos 10 commits, foi apagado.
+Os branches `claude/handoff-segueovoto-pool-7b5892` (10 commits, arquivo da sessão) e `claude/entregar-espera-checks-pr` seguem no remoto; o `claude/entregar-espera-checks`, criado por engano, foi apagado.
+
+### 9.7 Decisões do dono e publicação da central com passkey (29/11/2026)
+
+**Decisões.** (1) Segundo fator da central: **passkey**, não TOTP. (2) Sair do **Supabase** e consolidar no Railway ("não faz sentido pagar os dois"); isso retoma a D332 (17/11), cujo corte (P3, `replica/runbook-railway.md` §7) nunca foi executado.
+
+**Achado.** A passkey (D337, `22dee8e`) nunca tinha entrado no `main`: vivia só nos branches `claude/f4-central-ensaio-46fbc4` e `ensaio/d338-passkey`. O deploy de 20/11 saiu desses branches; o `main` só tinha TOTP. Um deploy da central a partir do `main` teria derrubado a passkey. A migração da passkey também usava o número 0159, o mesmo da M12.
+
+**Entrega (PR #100, D360).** D337 integrada ao `main` com o M12 preservado; migração da passkey renumerada para `0161`; revisão independente (Opus) sem bloqueante de código e com achados de processo corrigidos: etapa `revogar` (cookies de nível 2 do build de TOTP deixam de valer), `MIGRATE_PULAR=0161` para a migração não vazar ao Supabase do site, `central-m12.sh` que pergunta se a passkey entrou e volta sozinho, `central-grants.sh` convergindo para a 0161. Provas: `tsc` limpo, 426 testes unitários, `pytest` de grants 34, e2e `login-banco` 10 passos, CI 6/6.
+
+**Publicação (feita pelo dono, 29/11, no `civico_ensaio`).** Ordem do `replica/runbook-central.md` §0:
+1. `central-diagnostico.sh` (antigo, pois o checkout local estava defasado; atualizado com `git pull --ff-only`). O banco já tinha as tabelas da passkey, da 0159 e a janela de cadastro.
+2. `central-ensaio.sh renumerar`: `0159_login_passkey.sql` passou a `0161_login_passkey.sql`; checksum registrado e do arquivo idênticos (`ebb66add…`). Só `schema_migrations` mudou.
+3. `central-grants.sh`: `central_fatores` deixou de ter `INSERT,UPDATE` para o `admin_central` (só leitura); passkeys, desafios, sessões e origem (M12) como previsto.
+4. `central-ensaio.sh verificar`: 12 migrações (as 11 esperadas mais a 0160, de outra frente), 20 tabelas, 0 objetos com dono errado, `admin_central` sem superusuário nem membro de outro role.
+5. `central-m12.sh`: deploy `dpl_6kPPvS58tMuYZYWbLzSWVFKqnANL`, alias `admin.segueovoto.com.br`, `/admin/entrar` 200. O script não precisou voltar.
+6. Passkey em produção: `ultimo_uso` do admin passou de 28/11 16:59 para 29/11 01:50 UTC.
+7. `central-ensaio.sh revogar` (01:54 UTC, depois de uma primeira tentativa em que o prompt ficou sem confirmação e nada mudou): sessões de nível 2 antigas derrubadas. `reabrir` não foi rodado: o admin já tinha passkey.
+
+**Incidente depois do `revogar`: o e-mail do código não chegou.** O log do deploy mostrou `53300` em `POST /admin/api/entrar/codigo` (e na checagem de identidade) a partir de 01:52, antes do `revogar`, em pico de requisições simultâneas do painel (`/admin/fila`, `/admin/registros`, `/admin/api/estado`). Quando consultei o banco, o `admin_central` tinha 3 conexões (1 ativa, 2 ociosas há 6 min), abaixo do limite de 5 do role: o pico já tinha passado. As 2 ociosas foram encerradas (`pg_terminate_backend` do próprio role), o código chegou e a passkey entrou. **Causa não confirmada:** limite do role (5) ou do cluster compartilhado do Railway; o log não distingue os dois.
 
 Pendências, na ordem em que eu as faria:
-1. **Decisão do dono:** autenticação da central, passkey (20/11) ou TOTP (código novo). Enquanto não decidir, o M12 não pode ir para a central, porque ele só existe no código novo.
+1. ~~Autenticação da central~~ decidido e publicado em 29/11: passkey com o M12 no ar (§9.7). **Aberto:** evitar a volta do `53300` (código: pool de 1 conexão por instância e menos requisições paralelas no painel; banco: `idle_session_timeout` curto para o `admin_central`, que exige superusuário do Railway e é do dono) e medir `max_connections` do cluster.
 2. ~~Mesclar #96 e #97~~ feito em 29/11: scripts, runbook e log do SQLSTATE estão no `main`. Resta decidir a #95 (parece duplicar a #96: fechar ou revisar) e as #63 e #64, que não são desta auditoria. Nunca publicar a central sem o `vercel.json` dela.
 3. Transformar os grants de `central-grants.sh` em verificação do `prod-migrate.sh` ou em migração, para que o drift entre bancos não volte.
-4. Decidir sobre as 0150 a 0159 no Supabase do site.
+4. As 0150 a 0159 aplicadas por engano no Supabase do site: a saída do Supabase (decisão de 29/11) as resolve; o ensaio do corte ao Railway (`runbook-railway.md` §7; no-go registrado: memória do Postgres do Railway no teto, D-A11; sem pooler gerenciado; `pg_dump` lógico não agendado) é a próxima frente.
 5. Rodar `npm test` do MCP e o e2e com `E2E_PG=1`, ainda sem execução.
 6. Limpar o worktree temporário `/private/tmp/deploy-central` (contém um `.env.local` com token OIDC) e parar o Postgres de teste da porta 54329.
