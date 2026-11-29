@@ -2,7 +2,7 @@
 # Valida o ensaio (runbook-railway.md §2) sem escrever nada de dado: só leitura, mais testes que se desfazem sozinhos.
 # Uso:
 #   bash db/railway/ensaio-validar.sh snapshot ANTES.txt    # ANTES da cópia: foto do que é de outras apps no cluster
-#   bash db/railway/ensaio-validar.sh validar [--db civico_ensaio] [--antes ANTES.txt] [--roles ~/.config/segueovoto/railway-roles.env]
+#   bash db/railway/ensaio-validar.sh validar [--db civico_p2] [--antes ANTES.txt] [--roles ~/.config/segueovoto/railway-roles.env]
 # Entradas: ORIGEM_URL (senão pergunta oculto), DESTINO_URL (senão Railway CLI, como o railway-copy.sh).
 # Saída: PASS/FAIL por checagem e resumo (tempos de consulta, conexões, tamanho). Exit 1 se algum FAIL.
 # Senhas nunca em argv: ficam num .pgpass 0600 temporário.
@@ -10,11 +10,12 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/lib-uri.sh"
 CMD="${1:-}"; shift || true
-DB=civico_ensaio; ANTES=""; ROLES="$HOME/.config/segueovoto/railway-roles.env"; SNAPFILE=""
+DB=civico_p2; ANTES=""; ROLES="$HOME/.config/segueovoto/railway-roles.env"; SNAPFILE=""
 if [[ "$CMD" == snapshot ]]; then SNAPFILE="${1:?uso: snapshot ARQUIVO}"; shift; fi
 while [[ $# -gt 0 ]]; do case "$1" in --db) DB="$2"; shift ;; --antes) ANTES="$2"; shift ;; --roles) ROLES="$2"; shift ;; *) echo "opção desconhecida: $1" >&2; exit 2 ;; esac; shift; done
 [[ "$CMD" == snapshot || "$CMD" == validar ]] || { sed -n '2,9p' "$0"; exit 2; }
 [[ "$DB" =~ ^[a-z_][a-z0-9_]*$ ]] || { echo "--db inválido" >&2; exit 2; }
+[[ "$DB" != civico_ensaio || "${ENSAIO_APAGA_CENTRAL:-}" == sim ]] || { echo "civico_ensaio é o banco da central em uso: o validar cria/apaga objetos de teste nele. Use civico_p2 (padrão)." >&2; exit 2; }
 case "$DB" in postgres|railway|template0|template1) echo "recuso o database $DB" >&2; exit 2 ;; esac
 export PGOPTIONS="${PGOPTIONS:-} -c client_min_messages=warning"
 PGDIR="$(mktemp -d "${TMPDIR:-/tmp}/civico-val.XXXXXX")"; chmod 700 "$PGDIR"; trap 'rm -rf "$PGDIR"' EXIT
@@ -44,6 +45,8 @@ snapshot() {
     select 'config ' || d.datname || ' ' || coalesce(r.rolname, '-') || ' ' || s.setconfig::text
       from pg_db_role_setting s join pg_database d on d.oid = s.setdatabase left join pg_roles r on r.oid = s.setrole
       where d.datname <> '$DB' and (r.rolname is null or r.rolname not in (select n from nossos))
+    union all
+    select 'postmaster_iniciado ' || pg_postmaster_start_time()::text
     union all
     select 'database ' || datname || ' dono=' || datdba::regrole || ' acl=' || coalesce(datacl::text, '-') from pg_database where datname <> '$DB'
     order by 1"
@@ -87,9 +90,14 @@ check "extensões em extensions (5)" test "$(psql "$DEST" "${Q[@]}" -c "select c
 check "nenhum role do Segue o Voto é superusuário" test "$(psql "$DEST" "${Q[@]}" -c "select count(*) from pg_roles where rolsuper and rolname in ('anon','authenticated','service_role','web_reader','web_writer','admin_central','civico_etl')")" = 0
 
 echo "== 4. conexão e privilégios por role (precisa de $ROLES; gerado por configurar-dono.sh)"
+FALTA=""
 if [[ -r "$ROLES" ]]; then
-  ru() { grep "^$1_URL=" "$ROLES" | head -1 | cut -d= -f2-; }
-  for r in web_reader web_writer civico_etl; do u="$(ru $r)"; [[ -n "$u" ]] && addpass "$u"; done
+  # a URI guardada aponta para o database em que a senha foi gerada (ex.: civico_ensaio); a validação vale para $DB: troca só o caminho
+  ru() { local u; u="$(grep "^$1_URL=" "$ROLES" | head -1 | cut -d= -f2- || true)"; [[ -n "$u" ]] && secure "$(uri setdb "$u" "$DB")" || true; }
+  FALTA=""; for r in web_reader web_writer civico_etl; do u="$(ru $r)"; if [[ -n "$u" ]]; then addpass "$u"; else FALTA="$FALTA $r"; fi; done
+fi
+if [[ -r "$ROLES" && -n "$FALTA" ]]; then echo "  (pulado: faltam ${FALTA# }_URL em $ROLES; rode configurar-dono.sh --etapa roles)"
+elif [[ -r "$ROLES" ]]; then
   RD="$(uri nopass "$(ru web_reader)")"; WR="$(uri nopass "$(ru web_writer)")"; ET="$(uri nopass "$(ru civico_etl)")"
   S() { psql "$1" "${Q[@]}" -c "$2"; }
   # saída de resultado sem as marcas de comando (BEGIN/SET/ROLLBACK); erro capturado à parte (sem SIGPIPE de grep -q com pipefail)

@@ -58,4 +58,14 @@ set search_path = pg_catalog;
   select 'triggers ' || count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
    where n.nspname in ('public', 'login') and not t.tgisinternal;
   select 'sequences ' || count(*) from pg_sequences where schemaname in ('public', 'login');
+  -- conteúdo das definições (PG 17 x 18 pode deparsear diferente: diferença aqui pede comparação manual, não é falha automática da cópia)
+  select 'constraints ' || count(*) || ' ' || coalesce(md5(string_agg(n.nspname || '.' || c.relname || '.' || k.conname || ':' || pg_get_constraintdef(k.oid), E'\n' order by n.nspname, c.relname, k.conname)), '-')
+    from pg_constraint k join pg_class c on c.oid = k.conrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'login');
+  select 'funcoes_def ' || coalesce(md5(string_agg(n.nspname || '.' || p.proname || ':' || pg_get_functiondef(p.oid), E'\n' order by n.nspname, p.proname, p.oid)), '-')
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname in ('public', 'login') and p.prokind in ('f', 'p') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
+  select 'views_def ' || coalesce(md5(string_agg(schemaname || '.' || viewname || ':' || definition, E'\n' order by schemaname, viewname)), '-')
+    from pg_views where schemaname in ('public', 'login');
+  select 'sequences_valor ' || coalesce(md5(string_agg(schemaname || '.' || sequencename || ':' || coalesce(last_value::text, 'null'), E'\n' order by schemaname, sequencename)), '-')
+    from pg_sequences where schemaname in ('public', 'login');
 \endif
