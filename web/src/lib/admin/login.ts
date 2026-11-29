@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { NOME_COOKIE_SESSAO, opcoesDeCookieDaCentral } from "./cabecalhos.ts";
 import { sqlAdmin } from "./db.ts";
 import { criarLogin, type Login } from "./login-core.ts";
-import { fatorVerificadoDesde, loginStore, revogarSessoes } from "./login-store.ts";
+import { fatorVerificadoDesde, loginStore, passkeyStore, revogarSessoes } from "./login-store.ts";
+import { criarPasskeys, type Passkeys } from "./passkey-core.ts";
 import { enviarCodigoPorEmail } from "./provedores.ts";
 import { assinarSessao, lerSessao, type NivelSessao, type SessaoCentral } from "./sessao-cookie.ts";
 
@@ -11,6 +12,18 @@ import { assinarSessao, lerSessao, type NivelSessao, type SessaoCentral } from "
 
 export function loginDaCentral(): Login {
   return criarLogin({ store: loginStore(sqlAdmin()), env: process.env, agora: () => Date.now(), enviarEmail: enviarCodigoPorEmail });
+}
+
+/** Passkeys da central (D337). `adminAtivo` vem de quem chama (sessao.ts), para este módulo não importar a sessão. */
+export function passkeysDaCentral(adminAtivo: (email: string) => Promise<boolean>): Passkeys {
+  return criarPasskeys({ store: passkeyStore(sqlAdmin()), env: process.env, agora: () => Date.now(), adminAtivo });
+}
+
+/** Entrada (já tem passkey), cadastro (janela aberta pelo dono) ou fechado. */
+export async function estadoDaPasskey(email: string): Promise<"entrada" | "cadastro" | "fechado"> {
+  const st = passkeyStore(sqlAdmin());
+  if ((await st.passkey(email)) !== null) return "entrada";
+  return (await st.cadastroAberto(email)) ? "cadastro" : "fechado";
 }
 
 /** A sessão do cookie desta requisição (assinatura e validade conferidas); `null` = sem sessão. Admin ativo e fator são de sessao.ts. */
@@ -24,7 +37,7 @@ export async function gravarSessao(email: string, nivel: NivelSessao): Promise<v
   (await cookies()).set(NOME_COOKIE_SESSAO, valor, opcoesDeCookieDaCentral({ maxAge: maxAgeS }));
 }
 
-/** Desde quando (epoch, s) vale o fator verificado do e-mail; `null` = não há fator verificado. */
+/** Desde quando (epoch, s) valem as sessões de nível 2 do e-mail (passkey, sair, reabertura); `null` = sem passkey. */
 export async function fatorDesde(email: string): Promise<number | null> {
   return fatorVerificadoDesde(sqlAdmin(), email);
 }

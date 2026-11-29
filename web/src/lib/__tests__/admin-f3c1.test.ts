@@ -139,7 +139,7 @@ test("entrada sem sessão: só a página (qualquer método) e as APIs de pedir e
     assert.equal(ehEntradaSemSessao(p, "POST"), true, p);
     for (const m of ["GET", "PUT", "DELETE", "HEAD", "OPTIONS"]) assert.equal(ehEntradaSemSessao(p, m), false, `${m} ${p}`);
   }
-  for (const p of ["/admin/api/entrar/fator/iniciar", "/admin/api/entrar/fator/confirmar", "/admin/entrar/fator", "/admin/api/entrar", "/admin/api/pedidos"]) assert.equal(ehEntradaSemSessao(p, "POST"), false, p);
+  for (const p of ["/admin/api/entrar/fator/opcoes", "/admin/api/entrar/fator/confirmar", "/admin/entrar/fator", "/admin/api/entrar", "/admin/api/pedidos"]) assert.equal(ehEntradaSemSessao(p, "POST"), false, p);
 });
 
 test("cookie de sessão da central (D335): nome próprio com prefixo __Secure-, o mesmo no middleware e em login.ts, distinto dos cookies do site", () => {
@@ -200,18 +200,20 @@ test("tempo mínimo: responderNoPiso responde sempre no piso, com o trabalho fei
   assert.equal(terminou, true);
 });
 
-test("fator (A4, D335): nada do corpo escolhe o fator; ele é sempre o do e-mail da sessão", () => {
+test("fator (A4, D335/D337): nada do corpo escolhe o e-mail nem a credencial; é sempre a passkey do e-mail da sessão", () => {
   const src = readFileSync(new URL("../admin/entrada.ts", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-  assert.ok(!/fatorId|corpo\.email\b[\s\S]*confirmarFator\(/.test(src.slice(src.indexOf("export async function iniciarCadastroFator"))), "as rotas de fator não leem identificador do corpo");
-  assert.match(src, /loginDaCentral\(\)\.iniciarCadastro\(s\.email\)/);
-  assert.match(src, /loginDaCentral\(\)\.confirmarFator\(s\.email, codigo\)/);
+  const fator = src.slice(src.indexOf("export async function opcoesPasskey"));
+  assert.ok(!/corpo\.(email|credencial|credentialId|id)\b/.test(fator), "as rotas de passkey não leem e-mail nem credencial do corpo");
+  assert.match(fator, /passkeysDaCentral\(ehAdminAtivo\)\.opcoes\(s\.email, nonce\)/);
+  assert.match(fator, /p\.concluirCadastro\(s\.email, nonce,/);
+  assert.match(fator, /p\.concluirEntrada\(s\.email, nonce,/);
   assert.match(src, /await gravarSessao\(s\.email, 2\);/);
-  // o nível 2 só é gravado em UM lugar, depois de o fator conferir; o nível 1, só depois de o código de e-mail conferir
+  // o nível 2 só é gravado em UM lugar, depois de a passkey conferir; o nível 1, só depois de o código de e-mail conferir
   assert.equal([...src.matchAll(/gravarSessao\([^)]*, 2\)/g)].length, 1);
   assert.equal([...src.matchAll(/gravarSessao\([^)]*, 1\)/g)].length, 1);
   assert.equal([...src.matchAll(/gravarSessao\(/g)].length, 2);
-  const form = readFileSync(new URL("../../components/admin-entrada/formularios.tsx", import.meta.url), "utf8");
-  assert.ok(!/fatorId/.test(form));
+  // nenhum resto do TOTP
+  assert.ok(!/totp|confirmarFator|iniciarCadastro/i.test(src));
 });
 
 test("D359: o site manda X-Robots-Tag noindex só para hosts *.vercel.app, e nenhum outro cabeçalho", async () => {

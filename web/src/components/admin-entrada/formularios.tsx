@@ -1,14 +1,15 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { startAuthentication, startRegistration, browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { Turnstile } from "@/components/account/turnstile";
 
 // Formulários das páginas de entrada da central. Falam SÓ com as rotas de API da própria central (/admin/api/entrar (subcaminhos), JSON, mesma origem, `fetch` relativo): nenhuma server action
 // (o Next roteia action pelo id, não pelo caminho) e nenhum provedor de login no navegador (o login é da própria central: D335).
 // O widget Turnstile é o mesmo do site (components/account/turnstile.tsx); a CSP da central o libera só nas páginas de entrada, em modo produção.
 
-type Resposta = { proximo?: string; erro?: string; segredo?: string; uri?: string };
-type EstadoFator = { erro?: string; segredo?: string; uri?: string };
+type Resposta = { proximo?: string; erro?: string; tipo?: "cadastro" | "entrada"; opcoes?: unknown };
+type EstadoFator = { erro?: string };
 
 async function postar(url: string, corpo: Record<string, unknown>): Promise<Resposta> {
   try {
@@ -84,65 +85,45 @@ export function FormCodigo() {
   );
 }
 
-/** Fator já cadastrado: só o código do aplicativo. */
-export function FormFatorVerificar() {
-  const { estado, pendente, enviar } = useEnvio((f) => postar("/admin/api/entrar/fator/confirmar", { code: campo(f, "code") }));
-  return (
-    <form onSubmit={enviar} className="adm-form" noValidate>
-      <div className="adm-campo">
-        <label htmlFor="adm-totp">Código do aplicativo autenticador (6 números)</label>
-        <input id="adm-totp" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus aria-invalid={Boolean(estado.erro)} />
-      </div>
-      <Alerta erro={estado.erro} />
-      <button type="submit" className="adm-botao" disabled={pendente} aria-busy={pendente}>
-        {pendente ? "Conferindo…" : "Confirmar"}
-      </button>
-    </form>
-  );
-}
-
-/** Primeiro acesso: gera o segredo (rota de API), mostra em texto e como link `otpauth:`, e pede o primeiro código para confirmar o fator. Sem QR: evita uma biblioteca e o `data:` na CSP. */
-export function FormFatorCadastro() {
-  const [inicio, setInicio] = useState<EstadoFator>({});
-  const [iniciando, setIniciando] = useState(false);
-  const { estado, pendente, enviar } = useEnvio((f) => postar("/admin/api/entrar/fator/confirmar", { code: campo(f, "code") }));
-  const comecar = async (e: FormEvent<HTMLFormElement>) => {
+/**
+ * Segundo fator (D337): passkey. Um botão só: pede as opções à central (cadastro, se o e-mail ainda não tem passkey; entrada, se tem), chama o autenticador do aparelho
+ * (Touch ID, Face ID, PIN ou chave de segurança) e manda a resposta para conferir. Desafio de uso único: qualquer falha pede opções novas no próximo clique.
+ */
+export function FormPasskey({ cadastrada }: { cadastrada: boolean }) {
+  const [estado, setEstado] = useState<EstadoFator>({});
+  const [pendente, setPendente] = useState(false);
+  const suporte = typeof window === "undefined" || browserSupportsWebAuthn();
+  const enviar = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setIniciando(true);
-    const r = await postar("/admin/api/entrar/fator/iniciar", {});
-    setIniciando(false);
-    if (r.proximo) window.location.assign(r.proximo);
-    else setInicio(r);
+    setPendente(true);
+    setEstado({});
+    const o = await postar("/admin/api/entrar/fator/opcoes", {});
+    if (o.proximo) return window.location.assign(o.proximo);
+    if (o.erro || !o.opcoes || (o.tipo !== "cadastro" && o.tipo !== "entrada")) {
+      setPendente(false);
+      return setEstado({ erro: o.erro ?? "Não foi possível preparar a passkey. Tente de novo." });
+    }
+    let resposta: unknown;
+    try {
+      resposta =
+        o.tipo === "cadastro"
+          ? await startRegistration({ optionsJSON: o.opcoes as Parameters<typeof startRegistration>[0]["optionsJSON"] })
+          : await startAuthentication({ optionsJSON: o.opcoes as Parameters<typeof startAuthentication>[0]["optionsJSON"] });
+    } catch {
+      setPendente(false);
+      return setEstado({ erro: "A passkey não foi usada (cancelada ou indisponível neste aparelho). Tente de novo." });
+    }
+    const r = await postar("/admin/api/entrar/fator/confirmar", { tipo: o.tipo, resposta });
+    if (r.proximo) return window.location.assign(r.proximo);
+    setPendente(false);
+    setEstado(r);
   };
-  const dados = inicio;
-  if (!dados.segredo || !dados.uri) {
-    return (
-      <form onSubmit={comecar} className="adm-form">
-        <Alerta erro={dados.erro} />
-        <button type="submit" className="adm-botao" disabled={iniciando} aria-busy={iniciando}>
-          {iniciando ? "Preparando…" : "Cadastrar autenticador"}
-        </button>
-      </form>
-    );
-  }
+  if (!suporte) return <p className="adm-ajuda" data-estado="erro">Este navegador não aceita passkey. Use um navegador atual (Safari, Chrome, Firefox ou Edge).</p>;
   return (
-    <form onSubmit={enviar} className="adm-form" noValidate>
-      <p className="adm-ajuda">
-        No aplicativo autenticador (Google Authenticator, 1Password, Authy), escolha digitar a chave e use esta, com o tipo &quot;baseada em tempo&quot;:
-      </p>
-      <p>
-        <code>{(dados.segredo.match(/.{1,4}/g) ?? []).join(" ")}</code>
-      </p>
-      <p className="adm-ajuda">
-        Se o autenticador está neste aparelho, <a href={dados.uri}>abra a chave direto nele</a>. A chave aparece só agora: se sair desta página, o cadastro recomeça com outra.
-      </p>
-      <div className="adm-campo">
-        <label htmlFor="adm-totp-novo">Código do aplicativo (6 números)</label>
-        <input id="adm-totp-novo" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus aria-invalid={Boolean(estado.erro)} />
-      </div>
+    <form onSubmit={enviar} className="adm-form">
       <Alerta erro={estado.erro} />
       <button type="submit" className="adm-botao" disabled={pendente} aria-busy={pendente}>
-        {pendente ? "Conferindo…" : "Confirmar e entrar"}
+        {pendente ? "Aguardando a passkey…" : cadastrada ? "Entrar com a passkey" : "Cadastrar passkey"}
       </button>
     </form>
   );

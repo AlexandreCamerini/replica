@@ -720,7 +720,7 @@ async function entradaPorApi() {
       const r = await C.crua(srv.base, "/admin/api/entrar/codigo", { metodo: m, cabecalhos: { host: HP } });
       R.checa(r.status === 404, `${m} /admin/api/entrar/codigo sem sessão: 404`, `status ${r.status}`);
     }
-    for (const u of ["/admin/api/entrar/fator/iniciar", "/admin/api/entrar/fator/confirmar"]) {
+    for (const u of ["/admin/api/entrar/fator/opcoes", "/admin/api/entrar/fator/confirmar"]) {
       const r = await postar(u, { code: "123456" });
       R.checa(r.status === 404, `${u} sem sessão: 404 (as de fator exigem sessão de nível 1)`, `status ${r.status}`);
     }
@@ -734,8 +734,8 @@ async function entradaPorApi() {
 
 
 // D335: a sessão da central é um cookie assinado pela própria central. Sem banco (o Postgres local não fala TLS): aqui só o que o middleware decide sozinho.
-// Cookie forjado, de outro segredo, vencido ou com o nome do site = 404 em toda rota, na hora (não há provedor de login para esperar). O fluxo completo (código, TOTP, nível 2,
-// admin desativado, fator apagado) roda com banco em e2e-admin/login-http.mjs.
+// Cookie forjado, de outro segredo, vencido ou com o nome do site = 404 em toda rota, na hora (não há provedor de login para esperar). O fluxo completo (código, passkey, nível 2,
+// admin desativado, cadastro reaberto) roda com banco em e2e-admin/login-http.mjs.
 async function sessaoForjada(rotas) {
   R.cabecalho("modo produção simulado (D335): cookie de sessão forjado, de outro segredo, vencido ou com o nome do site = 404; nenhuma espera");
   void rotas;

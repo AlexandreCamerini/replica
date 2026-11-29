@@ -1,13 +1,13 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 // Sessão própria da central (D335): cookie assinado com HMAC-SHA256, sem provedor externo e sem ida ao banco para LER (o middleware confere assinatura e validade;
 // admin ativo, fator verificado e início da sessão são conferidos por requisição em sessao.ts). Módulo PURO: o middleware e o `node --test` o importam.
 //
 // Dois níveis, no mesmo cookie:
 //   1 = provou o e-mail (código de 6 números). Vale 15 min e só abre o cadastro ou a verificação do segundo fator.
-//   2 = provou também o segundo fator (TOTP). Vale 12 h, sem renovação: vencido, entra de novo.
+//   2 = provou também o segundo fator (passkey, D337; antes TOTP). Vale 12 h, sem renovação: vencido, entra de novo.
 // Sem renovação deslizante de propósito: é o que dispensa estado de sessão no banco. Revogar antes do prazo (0158): "Sair" na central, `ativo = false`
-// em adm_admins, ou o dono apaga o fator. Limite: `iat` vem do relógio da aplicação e `sessoes_desde` do banco; relógios muito fora de sincronia deixam passar a diferença.
+// em adm_admins, ou o dono reabre o cadastro da passkey (D337). Limite: `iat` vem do relógio da aplicação e `sessoes_desde` do banco; relógios muito fora de sincronia deixam passar a diferença.
 
 export type NivelSessao = 1 | 2;
 export type SessaoCentral = { email: string; nivel: NivelSessao; iat: number };
@@ -18,8 +18,8 @@ type Ambiente = Record<string, string | undefined>;
 /** O SESSION_SECRET serve à central? (32+ caracteres; a guarda fecha a central sem ele.) */
 export const segredoDeSessaoOk = (env: Ambiente): boolean => typeof env.SESSION_SECRET === "string" && env.SESSION_SECRET.length >= 32;
 
-/** Chave por uso, derivada do SESSION_SECRET: assinatura do cookie, hash do código e cifra do segredo TOTP nunca compartilham chave. */
-export function chaveDaCentral(env: Ambiente, uso: "cookie" | "codigo" | "fator" | "origem"): Buffer {
+/** Chave por uso, derivada do SESSION_SECRET: assinatura do cookie, hash do código (e dos nonces) e hash da origem nunca compartilham chave. */
+export function chaveDaCentral(env: Ambiente, uso: "cookie" | "codigo" | "origem"): Buffer {
   if (!segredoDeSessaoOk(env)) throw new Error("SESSION_SECRET (32+ caracteres) é obrigatório no modo produção da central");
   return createHmac("sha256", env.SESSION_SECRET as string).update(`central:${uso}`).digest();
 }
@@ -66,26 +66,3 @@ export const hashDoNonce = (env: Ambiente, nonce: string): string => createHmac(
 export const hashDaOrigem = (env: Ambiente, ip: string): string => createHmac("sha256", chaveDaCentral(env, "origem")).update(`ip:${ip.trim() || "desconhecida"}`).digest("hex");
 export const novoNonce = (): string => randomBytes(16).toString("hex");
 export const NONCE = /^[0-9a-f]{32}$/;
-
-/** Cifra o segredo TOTP para o banco (AES-256-GCM; o e-mail entra como dado autenticado: o segredo de um admin não serve na linha de outro). */
-export function cifrarSegredo(env: Ambiente, email: string, segredo: Uint8Array): string {
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", chaveDaCentral(env, "fator"), iv);
-  c.setAAD(Buffer.from(email));
-  const corpo = Buffer.concat([c.update(segredo), c.final()]);
-  return Buffer.concat([iv, c.getAuthTag(), corpo]).toString("base64url");
-}
-
-/** `null` se o texto não abre com esta chave e este e-mail (segredo trocado, linha copiada de outro admin, SESSION_SECRET diferente). */
-export function decifrarSegredo(env: Ambiente, email: string, cifrado: string): Buffer | null {
-  try {
-    const b = Buffer.from(cifrado, "base64url");
-    if (b.length < 12 + 16 + 1) return null;
-    const d = createDecipheriv("aes-256-gcm", chaveDaCentral(env, "fator"), b.subarray(0, 12));
-    d.setAAD(Buffer.from(email));
-    d.setAuthTag(b.subarray(12, 28));
-    return Buffer.concat([d.update(b.subarray(28)), d.final()]);
-  } catch {
-    return null;
-  }
-}

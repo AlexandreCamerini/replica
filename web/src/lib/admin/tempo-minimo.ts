@@ -1,5 +1,5 @@
 // Tempo mínimo de resposta das ações de entrada (achado A3): a resposta é neutra, mas a latência não podia ser: só para admin há envio de e-mail. Módulo PURO, com relógio injetável.
-// Limite de ritmo (D335): por e-mail, no banco (3 envios por hora, 5 tentativas por código, 5 tentativas de TOTP a cada 15 min; migração 0157). Por IP não há: fica para o firewall da Vercel.
+// Limite de ritmo (D335): por e-mail, no banco (6 envios por e-mail e 3 por origem por hora, 5 tentativas por código, migrações 0157 e 0159; a passkey dispensa limite de tentativas: cada uma exige desafio novo e assinatura, 0161). Por origem (hash do IP) há, no banco, desde o M12 (0159); por IP bruto, o firewall da Vercel.
 
 export type Relogio = { agora: () => number; dormir: (ms: number) => Promise<void> };
 export const RELOGIO_REAL: Relogio = { agora: () => Date.now(), dormir: (ms) => new Promise((r) => setTimeout(r, ms)) };

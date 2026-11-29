@@ -11,7 +11,7 @@
 //   MODO PRODUÇÃO (`ADMIN_CENTRAL=producao`): a central no projeto Vercel próprio, em HOST_CENTRAL_PRODUCAO.
 //     1. VERCEL_ENV exatamente "production" (Preview e Development ficam fechados)
 //     2. AUTH_PROVIDER exatamente "pg" (D335: login próprio em Postgres; "supabase" e "dev" nunca autenticam a central) e SESSION_SECRET com 32+ caracteres
-//        (assina o cookie de sessão, o hash do código e cifra o segredo do segundo fator)
+//        (assina o cookie de sessão e o hash do código e dos nonces)
 //     3. ADMIN_DATABASE_URL postgres válida, com as MESMAS recusas do modo local (`#`, espaço, controle, vírgula, host/hostaddr/service na query), em qualquer host,
 //        com `sslmode` único e igual a require, verify-ca ou verify-full
 //   Sessão (cookie assinado), segundo fator e lista de admins são conferidos por requisição (lib/admin/sessao.ts), não aqui.

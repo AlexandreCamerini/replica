@@ -2,6 +2,7 @@
 # Aplica db/migrations/*.sql em ordem, uma vez cada, numa transação por arquivo.
 # Uso: DATABASE_URL=postgres://... db/migrate.sh [--local]   (--local aplica antes o stub do Supabase)
 # Falha se um arquivo já aplicado mudou (checksum): migração publicada não se edita, cria-se outra.
+# MIGRATE_PULAR="0161" deixa essas migrações de fora (ex.: o Supabase do site não recebe a passkey da central).
 # MIGRATE_ATE=0143 para em 0143_*.sql (inclusive): as posteriores ficam pendentes. Serve para aplicar só parte das pendentes em produção.
 set -euo pipefail
 : "${DATABASE_URL:?defina DATABASE_URL}"
@@ -11,8 +12,10 @@ if [[ "${1:-}" == "--local" ]]; then "${PSQL[@]}" -f local/0000_supabase_stub.sq
 "${PSQL[@]}" -c "create table if not exists schema_migrations (filename text primary key, sha256 text not null, applied_at timestamptz not null default now())"
 ATE="${MIGRATE_ATE:-}"
 [[ -z "$ATE" || "$ATE" =~ ^[0-9]{4}$ ]] || { echo "MIGRATE_ATE tem de ser 4 dígitos (ex.: 0143)" >&2; exit 1; }
+PULAR=" ${MIGRATE_PULAR:-} "   # prefixos de 4 dígitos separados por espaço (ex.: "0161"): migrações que ficam de fora deste banco
 for f in migrations/*.sql; do
   name=$(basename "$f")
+  if [[ "$PULAR" == *" ${name:0:4} "* ]]; then echo "pulando $name (MIGRATE_PULAR)"; continue; fi
   if [[ -n "$ATE" && "${name:0:4}" > "$ATE" ]]; then continue; fi
   sum=$(shasum -a 256 "$f" | cut -d' ' -f1)
   applied=$("${PSQL[@]}" -At -c "select sha256 from schema_migrations where filename = '$name'")

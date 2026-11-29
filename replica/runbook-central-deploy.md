@@ -11,7 +11,7 @@ Escrito em 28/11/2026, depois de um deploy da central que saiu em 404. Vale para
 - Depois de um `vercel rollback`, a Vercel **não aponta deploys novos para o domínio sozinha**: é preciso `vercel promote`.
 - O banco da central é o **mesmo Supabase do site** (`ADMIN_DATABASE_URL` no pooler). `max_connections` é 60; cada instância da central abre até 2 conexões. Se o banco
   ficar sem conexão (`SQLSTATE 53300`), a conferência de identidade falha e a central responde **404** (de propósito: não revela nada). Procure `[admin] identidade: 53300` no log.
-- Migração que o código novo exige tem de estar aplicada **antes** de promover (ex.: a 0159, tabela `login.central_envios_origem`).
+- Migração que o código novo exige tem de estar aplicada **antes** de promover (ex.: a 0159, tabela `login.central_envios_origem`, e a 0161, as tabelas da passkey `login.central_passkeys`).
 
 ## Publicar
 
@@ -26,10 +26,10 @@ O script nunca mexe em variável de ambiente, em domínio nem no projeto do site
 ## Um comando só, com volta automática
 
 ```bash
-bash web/scripts/central-m12.sh              # diagnostica o banco da central, aplica a 0159 se faltar, publica, espera, confere e pede o teste de login; qualquer falha volta ao deploy anterior
+bash web/scripts/central-m12.sh              # diagnostica o banco da central, aplica a 0159 se faltar, exige a 0161 (passkey), publica, espera, confere e pede o teste de login; qualquer falha volta ao deploy anterior
 bash web/scripts/central-m12.sh --so-banco   # só o diagnóstico e a 0159 (nada é publicado)
-bash web/scripts/central-diagnostico.sh      # só leitura: por que o cadastro do autenticador dá 42501 (privilégios, gatilho, linhas, ensaio desfeito)
-bash web/scripts/central-grants.sh           # reaplica os grants do admin_central das migrações 0157 e 0159 (idempotente, sem delete)
+bash web/scripts/central-diagnostico.sh      # só leitura: estado do banco para a passkey e, se der 42501, qual regra recusa (privilégios, gatilho, ensaio desfeito)
+bash web/scripts/central-grants.sh           # reaplica os grants do admin_central das migrações 0157, 0159 e 0161 (idempotente, sem delete; não devolve INSERT/UPDATE em `central_fatores`: o TOTP está aposentado)
 ```
 
 Todos leem as credenciais de `~/.config/segueovoto/railway-roles.env` (`admin_central_URL`, `civico_etl_URL`) sem mostrá-las: só `host:porta/banco`. O banco da central é o Railway `civico_ensaio`, NÃO o Supabase do site: rodar o `prod-migrate.sh` com a URI do Supabase aplica as migrações no banco errado.

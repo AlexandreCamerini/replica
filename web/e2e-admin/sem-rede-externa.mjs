@@ -336,7 +336,7 @@ async function producaoSimulada() {
       R.checa(usos.length === 0, `${js.length} chunks de JS de ${caminho}: nenhum usa host externo como recurso (fetch, .src, XHR, beacon, WebSocket, import de URL)`, usos.slice(0, 4).join("; "));
     }
     R.checa(!/\[admin\] entrada/.test(srv.log()), "abrir as páginas de entrada não dispara envio de e-mail nem conferência de captcha (o log do servidor não registra nenhuma tentativa)", srv.log().slice(-200));
-    R.info("NÃO provado sem navegador e sem as chaves reais: o widget Turnstile carregando de fato (precisa da chave pública no build) e o e-mail do código saindo pelo Resend. O fluxo código -> TOTP -> sessão, com banco, está em e2e-admin/login-http.mjs.");
+    R.info("NÃO provado sem navegador e sem as chaves reais: o widget Turnstile carregando de fato (precisa da chave pública no build) e o e-mail do código saindo pelo Resend. O fluxo código -> passkey -> sessão, com banco, está em e2e-admin/login-http.mjs.");
   } finally {
     await srv.parar();
   }

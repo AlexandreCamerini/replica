@@ -261,12 +261,23 @@ def test_schemas_sequences_e_banco(su):
 
 
 def test_schema_login_so_as_tabelas_da_central(su):
-    """0157 (D335): no schema `login` o admin_central lê, insere e atualiza SÓ `central_codigos` e `central_fatores`; nunca apaga; nada nas tabelas do login do site.
-    0159 (M12): `central_envios_origem` (orçamento de envios por origem) é só leitura e inserção: sem update, sem delete."""
+    """0157 (D335), 0159 (M12) e 0161 (D337): no schema `login` o admin_central lê, insere e atualiza `central_codigos`; nas tabelas da passkey só lê pela tabela e escreve por coluna
+    (conferido abaixo); `central_fatores` (TOTP aposentado) só lê; `central_envios_origem` (orçamento de envios por origem) só lê e insere; nunca apaga; nada nas tabelas do login do site."""
     tabelas = {r["relname"] for r in su.execute("select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'login' and c.relkind in ('r', 'p', 'v', 'm')").fetchall()}
-    assert {"central_codigos", "central_fatores", "codes", "sessoes_validas_desde"} <= tabelas
-    esperado = {"central_codigos": {"SELECT", "INSERT", "UPDATE"}, "central_fatores": {"SELECT", "INSERT", "UPDATE"}, "central_envios_origem": {"SELECT", "INSERT"}}
-    assert "central_envios_origem" in tabelas
+    assert {"central_codigos", "central_fatores", "central_passkeys", "central_passkey_desafios", "central_sessoes", "central_envios_origem", "codes", "sessoes_validas_desde"} <= tabelas
+    esperado = {"central_codigos": {"SELECT", "INSERT", "UPDATE"}, "central_fatores": {"SELECT"}, "central_passkeys": {"SELECT"}, "central_passkey_desafios": {"SELECT"}, "central_sessoes": {"SELECT"}, "central_envios_origem": {"SELECT", "INSERT"}}
+    por_coluna = {
+        ("central_passkeys", "INSERT"): {"credential_id", "email", "public_key", "counter", "transports", "criado_em"},
+        ("central_passkeys", "UPDATE"): {"counter", "ultimo_uso"},
+        ("central_passkey_desafios", "INSERT"): {"email", "nonce_hash", "desafio", "tipo", "expira_em"},
+        ("central_passkey_desafios", "UPDATE"): {"nonce_hash", "desafio", "tipo", "expira_em"},
+        ("central_sessoes", "INSERT"): {"email", "sessoes_desde"},
+        ("central_sessoes", "UPDATE"): {"sessoes_desde"},
+    }
+    for (t, p), cols in por_coluna.items():
+        todas = {r["attname"] for r in su.execute("select attname from pg_attribute where attrelid = %s::regclass and attnum > 0 and not attisdropped", (f"login.{t}",)).fetchall()}
+        tem = {c for c in todas if su.execute("select has_column_privilege(%s, %s, %s, %s) as p", (ROLE, f"login.{t}", c, p)).fetchone()["p"]}
+        assert tem == cols, (t, p, tem)
     for t in sorted(tabelas):
         tem = {p for p in ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER") if su.execute("select has_table_privilege(%s, %s, %s) as p", (ROLE, f"login.{t}", p)).fetchone()["p"]}
         assert tem == esperado.get(t, set()), (t, tem)
