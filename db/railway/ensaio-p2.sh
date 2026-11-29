@@ -13,6 +13,8 @@
 #   bash db/railway/ensaio-p2.sh                 # o ensaio (database padrão: civico_p2)
 #   bash db/railway/ensaio-p2.sh --db NOME       # outro database de ensaio (nunca civico; civico_ensaio só se não for a central em uso)
 #   bash db/railway/ensaio-p2.sh limpar [--db N] # apaga SÓ o database de ensaio (depois de aprovado e registrado), com confirmação digitada
+#   bash db/railway/ensaio-p2.sh vigiar [--db N] [--horas H]  # só leitura: 1 linha por minuto (reinício do Postgres, conexões, tamanho) por H horas (padrão 24); avisa se o Postgres reiniciar. Para as 24 h pós-corte (use --db civico)
+#                                                # Critérios de parada (runbook §4c): reinício do Postgres, restore > PARADA_RESTORE_S (2700 s), total > PARADA_TOTAL_S (3600 s), FAIL no validar.
 # Variáveis: ORIGEM_URL (senão pergunta oculto), DESTINO_URL (senão Railway CLI), ROLES (padrão ~/.config/segueovoto/railway-roles.env),
 #            ENSAIO_SIM=1 (SÓ para teste local: sem confirmações digitadas, sem tty; recusado com destino fora do local).
 #
@@ -26,8 +28,9 @@ HERE="$ROOT/db/railway"
 source "$HERE/lib-uri.sh"
 
 CMD=rodar; DB="${ENSAIO_DB:-civico_p2}"
-if [[ "${1:-}" == limpar ]]; then CMD=limpar; shift; fi
-while [[ $# -gt 0 ]]; do case "$1" in --db) DB="${2:?--db precisa de um nome}"; shift ;; -h|--help) sed -n '2,24p' "$0"; exit 0 ;; *) echo "opção desconhecida: $1" >&2; exit 2 ;; esac; shift; done
+case "${1:-}" in limpar|vigiar) CMD="$1"; shift ;; esac
+HORAS=24; CICLOS=""
+while [[ $# -gt 0 ]]; do case "$1" in --db) DB="${2:?--db precisa de um nome}"; shift ;; --horas) HORAS="${2:?}"; shift ;; --ciclos) CICLOS="${2:?}"; shift ;; -h|--help) sed -n '2,24p' "$0"; exit 0 ;; *) echo "opção desconhecida: $1" >&2; exit 2 ;; esac; shift; done
 SIM="${ENSAIO_SIM:-0}"
 ROLES="${ROLES:-$HOME/.config/segueovoto/railway-roles.env}"
 CFG="$HOME/.config/segueovoto"
@@ -35,7 +38,7 @@ CFG="$HOME/.config/segueovoto"
 die() { echo "ERRO: $*" >&2; exit 1; }
 passo() { printf '\n== %s\n' "$*"; }
 [[ "$DB" =~ ^[a-z_][a-z0-9_]*$ ]] || die "--db inválido: $DB"
-case "$DB" in civico) die "'civico' é o database do CORTE (P3), não do ensaio. Use o padrão civico_p2." ;; postgres|railway|template0|template1) die "recuso o database $DB" ;; esac
+case "$DB" in civico) [[ "$CMD" == vigiar ]] || die "'civico' é o database do CORTE (P3), não do ensaio. Use o padrão civico_p2." ;; postgres|railway|template0|template1) die "recuso o database $DB" ;; esac
 for c in psql pg_dump pg_restore vacuumdb python3; do command -v "$c" >/dev/null || die "$c não encontrado (brew install postgresql@17)"; done
 if [[ "$SIM" != 1 ]]; then [[ -t 0 ]] || die "rode num terminal interativo"; fi
 
@@ -76,6 +79,26 @@ if [[ "$CMD" == limpar ]]; then
   ask "   ATENÇÃO: vou APAGAR o database $DB (só ele). Só depois de colar o registro do ensaio." "$DB"
   psql "$ADMIN" "${Q[@]}" -c "drop database \"$DB\" with (force)"
   echo "   apagado."; exit 0
+fi
+
+# ---- vigiar (só leitura; o Mac precisa ficar ligado e acordado) ---------------------------------------------------------------------
+if [[ "$CMD" == vigiar ]]; then
+  [[ "$HORAS" =~ ^[0-9]+$ ]] || die "--horas precisa ser inteiro"
+  N="${CICLOS:-$((HORAS * 60))}"; INT="${VIGIAR_S:-60}"
+  consulta_vigia="select to_char(now() at time zone 'utc', 'HH24:MI:SS') || 'Z postmaster=' || to_char(pg_postmaster_start_time() at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS') || ' conexoes=' || (select count(*) from pg_stat_activity where backend_type = 'client backend') || ' ativas=' || (select count(*) from pg_stat_activity where backend_type = 'client backend' and state = 'active') || ' db_mb=' || coalesce((select pg_database_size(datname) / 1048576 from pg_database where datname = '$DB'), -1)"
+  echo "vigiando $(uri key "$ADMIN" | sed 's#/[^/]*$##') (database $DB) por $N amostra(s) de ${INT}s. Ctrl-C para parar. Memória não sai por SQL: use o painel do Railway (Metrics do serviço Postgres) ou peça ao Claude para ler."
+  PRIMEIRO=""; i=0
+  while (( i < N )); do
+    L="$(psql "$ADMIN" "${Q[@]}" -c "$consulta_vigia" 2>&1 | tail -1)" || true
+    PM="$(sed -n 's/.*postmaster=\([^ ]*\).*/\1/p' <<<"$L")"
+    if [[ -z "$PM" ]]; then echo "$L  !!! SEM RESPOSTA do Postgres: possível reinício; confira o painel"
+    else
+      [[ -n "$PRIMEIRO" ]] || PRIMEIRO="$PM"
+      if [[ "$PM" != "$PRIMEIRO" ]]; then echo "$L  !!! REINÍCIO DO POSTGRES desde o início da vigília: CRITÉRIO DE PARADA (runbook §4c)"; printf '\a'; else echo "$L"; fi
+    fi
+    i=$((i + 1)); (( i < N )) && sleep "$INT"
+  done
+  exit 0
 fi
 
 # ---- origem -------------------------------------------------------------------------------------------------------------------------
@@ -124,6 +147,11 @@ passo "2/5 foto das outras apps do cluster (antes)"
 bash "$HERE/ensaio-validar.sh" snapshot "$PGDIR/antes.txt" --db "$DB" 2>&1 | tee -a "$LOG"
 
 passo "3/5 cópia: railway-copy.sh --db $DB --refazer"
+# amostrador sem credencial nova: a cada AMOSTRA_S s grava início do postmaster (reinício/crash recovery muda), conexões, ativas e tamanho do database
+amostra() { psql "$ADMIN" "${Q[@]}" -F '|' -c "select to_char(now() at time zone 'utc', 'HH24:MI:SS'), to_char(pg_postmaster_start_time() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS'), (select count(*) from pg_stat_activity where backend_type = 'client backend'), (select count(*) from pg_stat_activity where backend_type = 'client backend' and state = 'active'), coalesce((select pg_database_size(datname) / 1048576 from pg_database where datname = '$DB'), 0)" 2>/dev/null || echo "$(date -u +%H:%M:%S)|SEM_RESPOSTA|0|0|0"; }
+: > "$PGDIR/amostras.txt"
+( while :; do amostra >> "$PGDIR/amostras.txt"; sleep "${AMOSTRA_S:-15}"; done ) & AMO=$!
+trap 'kill $AMO 2>/dev/null || true; rm -rf "$PGDIR"' EXIT
 T_INI="$(date -u +%FT%TZ)"; T0=$SECONDS
 COPY=(bash "$HERE/railway-copy.sh" --db "$DB" --refazer); [[ "$SIM" == 1 ]] && COPY+=(--sim)
 set +e; "${COPY[@]}" 2>&1 | tee -a "$LOG"; RC_COPY=${PIPESTATUS[0]}; set -e
@@ -135,6 +163,7 @@ passo "4/5 validação: ensaio-validar.sh validar"
 VAL=(bash "$HERE/ensaio-validar.sh" validar --db "$DB" --antes "$PGDIR/antes.txt" --roles "$ROLES")
 set +e; "${VAL[@]}" 2>&1 | tee "$PGDIR/validar.txt" | tee -a "$LOG"; RC_VAL=${PIPESTATUS[0]}; set -e
 
+kill $AMO 2>/dev/null || true; amostra >> "$PGDIR/amostras.txt"; wait $AMO 2>/dev/null || true
 passo "5/5 registro (runbook §2, tabela 'Medido')"
 dump_line="$(grep -E '^   [0-9.,]+[KMG]? \(schemas:' "$LOG" | head -1 | sed 's/^ *//' || true)"
 tempos="$(sed -n '/^Tempos:/,/total$/p' "$LOG" | grep -v '^Tempos:' | sed 's/^ */    /' || true)"
@@ -145,9 +174,20 @@ tam="$(grep -E '^tamanho d' "$PGDIR/validar.txt" | sed 's/^/    /' || true)"
 con="$(grep -E '^(conexões|  por database)' "$PGDIR/validar.txt" | sed 's/^/    /' || true)"
 fria="$(grep -E 'consulta fria' "$PGDIR/validar.txt" | sed 's/^ */    /' || true)"
 nmax="$(psql "$ADMIN" "${Q[@]}" -c "select pg_size_pretty(pg_database_size('$DB'))")"
+n_am="$(wc -l < "$PGDIR/amostras.txt" | tr -d ' ')"
+n_pm="$(cut -d'|' -f2 "$PGDIR/amostras.txt" | sort -u | grep -c . || true)"
+pico_con="$(cut -d'|' -f3 "$PGDIR/amostras.txt" | sort -n | tail -1)"; pico_ativas="$(cut -d'|' -f4 "$PGDIR/amostras.txt" | sort -n | tail -1)"; pico_mb="$(cut -d'|' -f5 "$PGDIR/amostras.txt" | sort -n | tail -1)"
+restore_s="$(grep -E 's  restore ' "$LOG" | head -1 | sed -E 's/^ *([0-9]+)s.*/\1/' || true)"; restore_s="${restore_s:-0}"
+LIM_R="${PARADA_RESTORE_S:-2700}"; LIM_T="${PARADA_TOTAL_S:-3600}"
+PARADAS=""
+[[ "$n_pm" -le 1 ]] || PARADAS="$PARADAS reinício do Postgres durante a janela ($n_pm instantes de postmaster nas amostras);"
+grep -q 'SEM_RESPOSTA' "$PGDIR/amostras.txt" && PARADAS="$PARADAS Postgres sem resposta em alguma amostra;"
+(( restore_s <= LIM_R )) || PARADAS="$PARADAS restore levou ${restore_s}s (limite ${LIM_R}s);"
+(( DUR_COPY <= LIM_T )) || PARADAS="$PARADAS cópia levou ${DUR_COPY}s (limite ${LIM_T}s);"
 crit() { grep -q "^  $1" "$PGDIR/validar.txt" && echo "sim" || echo "NÃO"; }
 VEREDITO="REPROVADO"; [[ $RC_VAL == 0 && $n_fail == 0 && -z "$pulados" ]] && VEREDITO="APROVADO nos itens automáticos (faltam os manuais abaixo)"
 [[ $RC_VAL == 0 && -n "$pulados" ]] && VEREDITO="INCOMPLETO: há checagem pulada (veja 'pulados')"
+[[ -z "$PARADAS" ]] || VEREDITO="PARADA — critério de parada batido:$PARADAS (runbook §4c: o que fazer)"
 {
 cat <<EOF
 ## Registro do ensaio P2 — $TS (database $DB, $(uri key "$DESTINO" | sed 's#/[^/]*$##'))
@@ -162,7 +202,8 @@ Veredito automático: **$VEREDITO**  (PASS=$n_pass FAIL=$n_fail; validar saiu co
 | Conexões do site sob carga | PREENCHER (navegar 5 min no preview apontado ao $DB; \`select usename, count(*) from pg_stat_activity where datname = '$DB' group by 1\`) |
 | Crescimento de disco de um run-due completo | PREENCHER (\`civico-etl run-due\` contra $DB; antes/depois de \`pg_database_size\`) |
 | Folga do volume | o Claude lê DISK_USAGE_GB do serviço Postgres; ou painel do Railway |
-| Memória do serviço Postgres na janela | o Claude lê MEMORY_USAGE_GB/limite na janela acima (cole só este registro) |
+| Memória do serviço Postgres na janela | o Claude lê MEMORY_USAGE_GB/limite na janela acima (cole só este registro); critério: runbook §4c (>= 1,95 GB por >= 15 min = alerta) |
+| Amostras durante a cópia (a cada ${AMOSTRA_S:-15}s, sem credencial nova) | $n_am amostras; instantes de postmaster: $n_pm (1 = sem reinício); pico de conexões no cluster: $pico_con; pico de ativas: $pico_ativas; tamanho máximo do database: ${pico_mb} MB |
 
 Critérios do §2 (automáticos):
 - diff origem x destino vazio (contagens exatas, índices, policies, RLS, grants): $(crit 'PASS  diff vazio')
@@ -171,6 +212,7 @@ Critérios do §2 (automáticos):
 - statement_timeout 3s (web_reader) e 8s (web_writer), idle_in_transaction nos dois: $(crit 'PASS  web_reader statement_timeout 3s') / $(crit 'PASS  web_writer statement_timeout 8s') / $(crit 'PASS  idle_in_transaction')
 - outras apps intactas (roles, membros, configs, datacl): $(crit 'PASS  roles, membros')
 - testes por role (leitura, timeout real de 3 s, escrita negada, login.*, RLS): $(crit 'PASS  web_reader: consulta de 5s')
+Critérios de parada (runbook §4c): reinício do Postgres: $([[ "$n_pm" -le 1 ]] && echo NÃO || echo SIM); restore ${restore_s}s de ${LIM_R}s; cópia ${DUR_COPY}s de ${LIM_T}s. Batidos:${PARADAS:- nenhum}
 Manuais (você): login ponta a ponta (e-mail real, código, cookie, sair, apagar a conta de teste); preview da Vercel apontado ao $DB sem timeout de 3 s nas páginas principais (home, lista de pessoas, uma pessoa, estados; abrir 2 vezes).
 
 Tempos:
@@ -191,4 +233,4 @@ EOF
 echo
 echo "Registro gravado em $REG. Cole o conteúdo de volta no chat."
 echo "Quando aprovado e colado, para liberar o espaço: bash db/railway/ensaio-p2.sh limpar --db $DB"
-[[ $RC_VAL == 0 && $n_fail == 0 && -z "$pulados" ]] || exit 1
+[[ $RC_VAL == 0 && $n_fail == 0 && -z "$pulados" && -z "$PARADAS" ]] || exit 1
