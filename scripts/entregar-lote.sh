@@ -47,7 +47,7 @@ while IFS=$'\t' read -r commit branch titulo corpo risco _resto; do
   [ "$risco" = baixo ] && [ "$MESCLAR_BAIXO" = 1 ] && FLAGS+=(--mesclar)
   "$AQUI/entregar-fatia.sh" "$commit" "$branch" "$titulo" "$corpo" "${FLAGS[@]+"${FLAGS[@]}"}"
   RC=$?
-  case "$RC" in 0) R="ok" ;; 3) R="conflito (nada enviado)" ;; 4) R="push falhou" ;; 5) R="PR não abriu" ;; 6) R="verde, mas o merge falhou" ;; 7) R="CI vermelho" ;; *) R="erro $RC" ;; esac
+  case "$RC" in 0) R="ok" ;; 3) R="conflito (nada enviado)" ;; 4) R="push falhou" ;; 5) R="PR não abriu" ;; 6) R="verde, mas o merge falhou" ;; 7) R="CI vermelho" ;; 8) R="sem checks após a espera (indeterminado)" ;; *) R="erro $RC" ;; esac
   RESUMO="$RESUMO\n  $branch: $R"
 done < "$LOTE"
 
