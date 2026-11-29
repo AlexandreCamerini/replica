@@ -29,7 +29,12 @@ const emailDe = (v: unknown): string | null => {
   return e.length <= 254 && EMAIL.test(e) ? e : null;
 };
 const textoDe = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
-const logErro = (onde: string, e: unknown): void => console.error(`[admin] entrada ${onde}:`, e && typeof e === "object" && "status" in e ? String((e as { status: unknown }).status) : e instanceof Error ? e.name : typeof e);
+// Só o código (SQLSTATE do Postgres ou status), nunca a mensagem (pode trazer valor de consulta). `e.name` sozinho não serve: o build minificado o troca por uma letra ("f").
+const logErro = (onde: string, e: unknown): void =>
+  console.error(
+    `[admin] entrada ${onde}:`,
+    e && typeof e === "object" && "code" in e ? `code ${String((e as { code: unknown }).code)}` : e && typeof e === "object" && "status" in e ? String((e as { status: unknown }).status) : e instanceof Error ? e.name : typeof e,
+  );
 
 /** Etapa 1: e-mail (e Turnstile) -> código por e-mail, se for admin ativo. Sempre responde o mesmo (`proximo` = etapa do código), sempre no piso de tempo. */
 export async function enviarCodigo(corpo: Record<string, unknown>, relogio: Relogio = RELOGIO_REAL): Promise<Resultado> {
