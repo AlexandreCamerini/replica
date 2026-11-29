@@ -163,7 +163,7 @@ export default async function PaginaFicha({ params }: { params: Promise<{ classe
           );
         })}
         <p>
-          <Link href="/admin/fila" className="chip">
+          <Link prefetch={false} href="/admin/fila" className="chip">
             Voltar à fila
           </Link>
         </p>

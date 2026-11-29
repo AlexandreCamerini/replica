@@ -36,7 +36,7 @@ export default async function PaginaRegistros({ searchParams }: { searchParams: 
         <Navegacao atual="/admin" />
         <h1>Registros: {nome}</h1>
         <p>
-          <Link href={uf ? `/admin/uf/${uf}` : "/admin"} className="chip">
+          <Link prefetch={false} href={uf ? `/admin/uf/${uf}` : "/admin"} className="chip">
             Voltar ao mapa
           </Link>
         </p>
@@ -59,7 +59,7 @@ export default async function PaginaRegistros({ searchParams }: { searchParams: 
                 {lista.map((r) => (
                   <tr key={r.id}>
                     <th scope="row">
-                      <Link href={`/admin/ficha/${r.ficha.classe}/${encodeURIComponent(r.ficha.chave)}`}>{r.ficha.rotulo}</Link>
+                      <Link prefetch={false} href={`/admin/ficha/${r.ficha.classe}/${encodeURIComponent(r.ficha.chave)}`}>{r.ficha.rotulo}</Link>
                     </th>
                     <td>{nomeDaClasse(r.ficha.classe)}</td>
                     <td>

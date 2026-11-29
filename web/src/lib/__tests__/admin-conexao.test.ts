@@ -22,7 +22,9 @@ test("53300 passageiro é repetido e a terceira tentativa passa", async () => {
   const r = await comNovaTentativa(async () => { if (++n < 3) throw e53300; return "ok"; }, [300, 900], async (ms) => { esperas.push(ms); });
   assert.equal(r, "ok");
   assert.equal(n, 3);
-  assert.deepEqual(esperas, [300, 900]);
+  assert.equal(esperas.length, 2);
+  assert.ok(esperas[0]! >= 150 && esperas[0]! <= 450, `1ª pausa ${esperas[0]}`); // 300 ms +-50%
+  assert.ok(esperas[1]! >= 450 && esperas[1]! <= 1350, `2ª pausa ${esperas[1]}`); // 900 ms +-50%
 });
 
 test("53300 persistente sobe o MESMO erro depois das tentativas (a central continua fechando)", async () => {

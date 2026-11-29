@@ -28,11 +28,11 @@ export default async function PaginaFila({ searchParams }: { searchParams: Promi
         <h1>Fila de pendências</h1>
         <p className="adm-ajuda">Na ordem da consulta: classe do campo, tipo de pendência, vencimento, cobertura do recorte e identificador. Nenhum dado de pessoa ou de partido entra na ordem.</p>
         <nav aria-label="Filtro por classe" className="adm-visao">
-          <Link href="/admin/fila" className="chip" aria-current={classe === undefined ? "page" : undefined}>
+          <Link prefetch={false} href="/admin/fila" className="chip" aria-current={classe === undefined ? "page" : undefined}>
             Todas
           </Link>
           {CLASSES.map((c) => (
-            <Link key={c} href={`/admin/fila?classe=${c}`} className="chip" aria-current={classe === c ? "page" : undefined}>
+            <Link prefetch={false} key={c} href={`/admin/fila?classe=${c}`} className="chip" aria-current={classe === c ? "page" : undefined}>
               {NOME_CLASSE[c]}
             </Link>
           ))}
@@ -64,7 +64,7 @@ export default async function PaginaFila({ searchParams }: { searchParams: Promi
                   return (
                     <tr key={i.id} data-pendencia={i.id}>
                       <th scope="row">
-                        <Link href={`/admin/ficha/${i.classe}/${encodeURIComponent(i.registro_chave)}`}>{i.rotulo ?? "Ficha sem rótulo"}</Link>
+                        <Link prefetch={false} href={`/admin/ficha/${i.classe}/${encodeURIComponent(i.registro_chave)}`}>{i.rotulo ?? "Ficha sem rótulo"}</Link>
                         <span className="adm-ajuda adm-bloco-linha">{t ? territorio : "sem território no mapa"}</span>
                         {i.reaberta && (
                           <span className="adm-bloco-linha">

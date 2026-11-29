@@ -49,7 +49,7 @@ export default async function PaginaRodadas() {
                   return (
                     <tr key={String(r.id)} data-estado={estado}>
                       <th scope="row">
-                        <Link href={`/admin/rodadas/${r.id}`}>{String(r.coletor)}</Link>
+                        <Link prefetch={false} href={`/admin/rodadas/${r.id}`}>{String(r.coletor)}</Link>
                         {r.so_pendencias === true && <span className="adm-ajuda adm-bloco-linha">só pendências</span>}
                       </th>
                       <td>{modoDaRodada(String(r.modo))}</td>

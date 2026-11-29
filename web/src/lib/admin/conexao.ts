@@ -16,7 +16,7 @@ export async function comNovaTentativa<T>(fn: () => Promise<T>, esperasMs: reado
       return await fn();
     } catch (e) {
       if (!semConexaoDisponivel(e) || i >= esperasMs.length) throw e;
-      await pausa(esperasMs[i]!);
+      await pausa(Math.round(esperasMs[i]! * (0.5 + Math.random()))); // jitter: instâncias que falharam juntas não voltam juntas
     }
   }
 }

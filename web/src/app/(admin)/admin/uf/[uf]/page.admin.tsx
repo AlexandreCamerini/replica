@@ -42,7 +42,7 @@ export default async function PaginaUf({ params, searchParams }: { params: Promi
         <Navegacao atual="/admin" />
         <h1>{nomeUf}, por município</h1>
         <p>
-          <Link href={`/admin?${qs}`} className="chip">
+          <Link prefetch={false} href={`/admin?${qs}`} className="chip">
             Voltar ao Brasil
           </Link>
         </p>
@@ -66,7 +66,7 @@ export default async function PaginaUf({ params, searchParams }: { params: Promi
           <h2 id="adm-rec-t">Recoletar fichas pendentes</h2>
           <FormRecoleta nivel="uf" ibge={uf} nome={nomeUf} contagens={contagensDeRecoleta} />
           <p>
-            <Link href={`/admin/registros?uf=${uf}`}>Ver registros do estado</Link>
+            <Link prefetch={false} href={`/admin/registros?uf=${uf}`}>Ver registros do estado</Link>
           </p>
         </section>
         <PainelVivo inicial={inicial} rodada={null} relatorio={null} mostrarPaineis={false} />

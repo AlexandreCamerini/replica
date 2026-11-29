@@ -47,7 +47,7 @@ export default async function PaginaInicial({ searchParams }: { searchParams: Pr
         {totaisParciais && <p className="adm-marca">Os totais desta rodada ainda não fecham (rodada em andamento). Eles aparecem assim que fecharem.</p>}
         <p className="adm-ajuda">
           Esta tela só grava pedidos; o executor consome.{" "}
-          {lista.length > 0 && <Link href="/admin/rodadas">Todas as rodadas</Link>}
+          {lista.length > 0 && <Link prefetch={false} href="/admin/rodadas">Todas as rodadas</Link>}
         </p>
         <PainelVivo
           inicial={inicial}

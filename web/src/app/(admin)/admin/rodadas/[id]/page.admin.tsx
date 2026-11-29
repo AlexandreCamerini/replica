@@ -32,7 +32,7 @@ export default async function PaginaRodada({ params }: { params: Promise<{ id: s
         <Navegacao atual="/admin/rodadas" />
         <h1>Rodada {r.coletor}</h1>
         <p>
-          <Link href="/admin/rodadas" className="chip">
+          <Link prefetch={false} href="/admin/rodadas" className="chip">
             Todas as rodadas
           </Link>
         </p>
