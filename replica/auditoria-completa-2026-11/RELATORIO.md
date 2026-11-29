@@ -150,11 +150,22 @@ Lacuna que fica: **o cadastro de TOTP e o login completo com o M12 nunca foram v
 
 ### 9.6 Entregas e pendências
 
-Commits na branch `claude/handoff-segueovoto-pool-7b5892`, ainda sem PR (exceto o pool, PR #94): `77818a7` (script de deploy e de manifestos para a `main`), `41afd8c`, `2524023`, `1eb3911` (`central-m12.sh`), `61c0c2c` (`central-diagnostico.sh`), `97a3ba4` (`central-grants.sh`).
+Entregas por PR (estado conferido pela API pública do GitHub em 29/11/2026, 00:10 UTC; checks todos verdes onde indicado):
+
+| PR | Conteúdo | CI | Estado |
+|---|---|---|---|
+| #94 | Pool do `admin_central` de 3 para 2 conexões, `idle_timeout` 5 s (`576b82d`) | verde | aberta |
+| #96 | Scripts da central: `central-deploy.sh`, `central-m12.sh`, `central-diagnostico.sh`, `central-grants.sh`, `manifestos-rotas-central.mjs` e runbook (`958f6ed`) | verde (6/6) | aberta |
+| #97 | Log de erro da entrada com o SQLSTATE (`2524023`) | verde | aberta |
+| #98 | `entregar-fatia.sh` espera os checks aparecerem; sem checks no prazo sai com 8 (indeterminado) em vez de 7 (`70cd4fa`) | verde (6/6) | informada como mesclada pelo dono; a API ainda a mostrava aberta e o commit ainda não estava no `main` na hora da conferência |
+
+Motivo da #98: o lote de #96/#97 reportou "CI vermelho" para a #96 porque olhou os checks antes de o GitHub registrá-los (`no checks reported`); a #96 fechou 6/6 verde. Nenhuma das PRs publica a central, que não está ligada ao Git.
+
+A branch `claude/handoff-segueovoto-pool-7b5892` foi enviada inteira ao remoto (10 commits à frente do `main`, sem PR própria; só serve de arquivo). O branch `claude/entregar-espera-checks`, criado por engano com os mesmos 10 commits, foi apagado.
 
 Pendências, na ordem em que eu as faria:
 1. **Decisão do dono:** autenticação da central, passkey (20/11) ou TOTP (código novo). Enquanto não decidir, o M12 não pode ir para a central, porque ele só existe no código novo.
-2. Trazer `central-deploy.sh`, `manifestos-rotas-central.mjs` e o runbook para a `main` (PR), para o próximo deploy da central não repetir os 404. Nunca publicar a central sem o `vercel.json` dela.
+2. Mesclar a #96 (scripts e runbook) e a #97, para o próximo deploy da central não repetir os 404. Nunca publicar a central sem o `vercel.json` dela.
 3. Transformar os grants de `central-grants.sh` em verificação do `prod-migrate.sh` ou em migração, para que o drift entre bancos não volte.
 4. Decidir sobre as 0150 a 0159 no Supabase do site.
 5. Rodar `npm test` do MCP e o e2e com `E2E_PG=1`, ainda sem execução.
