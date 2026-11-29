@@ -60,7 +60,7 @@ set search_path = pg_catalog;
   select 'sequences ' || count(*) from pg_sequences where schemaname in ('public', 'login');
   -- conteúdo das definições (PG 17 x 18 pode deparsear diferente: diferença aqui pede comparação manual, não é falha automática da cópia)
   select 'constraints ' || count(*) || ' ' || coalesce(md5(string_agg(n.nspname || '.' || c.relname || '.' || k.conname || ':' || pg_get_constraintdef(k.oid), E'\n' order by n.nspname, c.relname, k.conname)), '-')
-    from pg_constraint k join pg_class c on c.oid = k.conrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'login');
+    from pg_constraint k join pg_class c on c.oid = k.conrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'login') and k.contype <> 'n';  -- PG 18 passou a gravar NOT NULL em pg_constraint (contype 'n'); o PG 17 da origem não: sem o filtro o diff acusa 482 x 1268
   select 'funcoes_def ' || coalesce(md5(string_agg(n.nspname || '.' || p.proname || ':' || pg_get_functiondef(p.oid), E'\n' order by n.nspname, p.proname, p.oid)), '-')
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('public', 'login') and p.prokind in ('f', 'p') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');

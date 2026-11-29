@@ -187,7 +187,10 @@ PARADAS=""
 [[ "$n_pm" -le 1 ]] || PARADAS="$PARADAS reinício do Postgres durante a janela ($n_pm instantes de postmaster nas amostras);"
 grep -q 'SEM_RESPOSTA' "$PGDIR/amostras.txt" && PARADAS="$PARADAS Postgres sem resposta em alguma amostra;"
 (( restore_s <= LIM_R )) || PARADAS="$PARADAS restore levou ${restore_s}s (limite ${LIM_R}s);"
-(( DUR_COPY <= LIM_T )) || PARADAS="$PARADAS cópia levou ${DUR_COPY}s (limite ${LIM_T}s);"
+dest_s="$(grep -E 's  destino: database e bootstrap' "$LOG" | head -1 | sed -E 's/^ *([0-9]+)s.*/\1/' || true)"; dest_s="${dest_s:-0}"
+# a etapa "destino" inclui a confirmação DIGITADA por você (tempo humano): fica fora do limite de tempo total
+DUR_UTIL=$((DUR_COPY - dest_s))
+(( DUR_UTIL <= LIM_T )) || PARADAS="$PARADAS cópia levou ${DUR_UTIL}s sem a etapa destino (limite ${LIM_T}s);"
 crit() { grep -q "^  $1" "$PGDIR/validar.txt" && echo "sim" || echo "NÃO"; }
 VEREDITO="REPROVADO"; [[ $RC_VAL == 0 && $n_fail == 0 && -z "$pulados" ]] && VEREDITO="APROVADO nos itens automáticos (faltam os manuais abaixo)"
 [[ $RC_VAL == 0 && -n "$pulados" ]] && VEREDITO="INCOMPLETO: há checagem pulada (veja 'pulados')"
@@ -216,7 +219,7 @@ Critérios do §2 (automáticos):
 - statement_timeout 3s (web_reader) e 8s (web_writer), idle_in_transaction nos dois: $(crit 'PASS  web_reader statement_timeout 3s') / $(crit 'PASS  web_writer statement_timeout 8s') / $(crit 'PASS  idle_in_transaction')
 - outras apps intactas (roles, membros, configs, datacl): $(crit 'PASS  roles, membros')
 - testes por role (leitura, timeout real de 3 s, escrita negada, login.*, RLS): $(crit 'PASS  web_reader: consulta de 5s')
-Critérios de parada (runbook §4c): reinício do Postgres: $([[ "$n_pm" -le 1 ]] && echo NÃO || echo SIM); restore ${restore_s}s de ${LIM_R}s; cópia ${DUR_COPY}s de ${LIM_T}s. Batidos:${PARADAS:- nenhum}
+Critérios de parada (runbook §4c): reinício do Postgres: $([[ "$n_pm" -le 1 ]] && echo NÃO || echo SIM); restore ${restore_s}s de ${LIM_R}s; cópia ${DUR_UTIL}s de ${LIM_T}s (sem os ${dest_s}s da etapa destino, que inclui a sua confirmação digitada). Batidos:${PARADAS:- nenhum}
 Manuais (você): login ponta a ponta (e-mail real, código, cookie, sair, apagar a conta de teste); preview da Vercel apontado ao $DB sem timeout de 3 s nas páginas principais (home, lista de pessoas, uma pessoa, estados; abrir 2 vezes).
 
 Tempos:
