@@ -39,6 +39,10 @@ die() { echo "ERRO: $*" >&2; exit 1; }
 passo() { printf '\n== %s\n' "$*"; }
 [[ "$DB" =~ ^[a-z_][a-z0-9_]*$ ]] || die "--db inválido: $DB"
 case "$DB" in civico) [[ "$CMD" == vigiar ]] || die "'civico' é o database do CORTE (P3), não do ensaio. Use o padrão civico_p2." ;; postgres|railway|template0|template1) die "recuso o database $DB" ;; esac
+# o pg_dump do PATH pode ser velho (16): a origem é Postgres 17 e o railway-copy.sh recusa cliente mais velho. Usa o mais novo do Homebrew (18, senão 17) à frente do PATH.
+for d in /opt/homebrew/opt/postgresql@18/bin /opt/homebrew/opt/postgresql@17/bin /usr/local/opt/postgresql@18/bin /usr/local/opt/postgresql@17/bin; do
+  [[ -x "$d/pg_dump" ]] && { export PATH="$d:$PATH"; break; }
+done
 for c in psql pg_dump pg_restore vacuumdb python3; do command -v "$c" >/dev/null || die "$c não encontrado (brew install postgresql@17)"; done
 if [[ "$SIM" != 1 ]]; then [[ -t 0 ]] || die "rode num terminal interativo"; fi
 
@@ -151,7 +155,7 @@ passo "3/5 cópia: railway-copy.sh --db $DB --refazer"
 amostra() { psql "$ADMIN" "${Q[@]}" -F '|' -c "select to_char(now() at time zone 'utc', 'HH24:MI:SS'), to_char(pg_postmaster_start_time() at time zone 'utc', 'YYYY-MM-DD HH24:MI:SS'), (select count(*) from pg_stat_activity where backend_type = 'client backend'), (select count(*) from pg_stat_activity where backend_type = 'client backend' and state = 'active'), coalesce((select pg_database_size(datname) / 1048576 from pg_database where datname = '$DB'), 0)" 2>/dev/null || echo "$(date -u +%H:%M:%S)|SEM_RESPOSTA|0|0|0"; }
 : > "$PGDIR/amostras.txt"
 ( while :; do amostra >> "$PGDIR/amostras.txt"; sleep "${AMOSTRA_S:-15}"; done ) & AMO=$!
-trap 'kill $AMO 2>/dev/null || true; rm -rf "$PGDIR"' EXIT
+trap 'kill $AMO 2>/dev/null || true; { wait $AMO; } 2>/dev/null || true; rm -rf "$PGDIR"' EXIT
 T_INI="$(date -u +%FT%TZ)"; T0=$SECONDS
 COPY=(bash "$HERE/railway-copy.sh" --db "$DB" --refazer); [[ "$SIM" == 1 ]] && COPY+=(--sim)
 set +e; "${COPY[@]}" 2>&1 | tee -a "$LOG"; RC_COPY=${PIPESTATUS[0]}; set -e
@@ -163,7 +167,7 @@ passo "4/5 validação: ensaio-validar.sh validar"
 VAL=(bash "$HERE/ensaio-validar.sh" validar --db "$DB" --antes "$PGDIR/antes.txt" --roles "$ROLES")
 set +e; "${VAL[@]}" 2>&1 | tee "$PGDIR/validar.txt" | tee -a "$LOG"; RC_VAL=${PIPESTATUS[0]}; set -e
 
-kill $AMO 2>/dev/null || true; amostra >> "$PGDIR/amostras.txt"; wait $AMO 2>/dev/null || true
+kill $AMO 2>/dev/null || true; { wait $AMO; } 2>/dev/null || true; amostra >> "$PGDIR/amostras.txt"
 passo "5/5 registro (runbook §2, tabela 'Medido')"
 dump_line="$(grep -E '^   [0-9.,]+[KMG]? \(schemas:' "$LOG" | head -1 | sed 's/^ *//' || true)"
 tempos="$(sed -n '/^Tempos:/,/total$/p' "$LOG" | grep -v '^Tempos:' | sed 's/^ */    /' || true)"
