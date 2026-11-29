@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
+import { comNovaTentativa } from "./conexao.ts";
 import { ipDoPedido } from "./login-core.ts";
 import { estadoDaPasskey, gravarSessao, loginDaCentral, passkeysDaCentral, sessaoDoCookie } from "./login.ts";
 import { captchaOk } from "./provedores.ts";
@@ -50,7 +51,7 @@ export async function enviarCodigo(corpo: Record<string, unknown>, relogio: Relo
       try {
         // captcha só para admin: o token é de uso único e a resposta é a mesma de qualquer jeito; quem não é admin não gasta chamada externa nem toca o banco de códigos
         if ((await adminAtivo(email)) && (await captchaOk(token))) {
-          if (!(await loginDaCentral().enviarCodigo(email, nonce, ip))) console.error("[admin] entrada sendCode: limite de envios ou falha do e-mail");
+          if (!(await comNovaTentativa(() => loginDaCentral().enviarCodigo(email, nonce, ip)))) console.error("[admin] entrada sendCode: limite de envios ou falha do e-mail");
         }
       } catch (e) {
         logErro("sendCode", e);

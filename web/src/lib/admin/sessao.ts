@@ -1,6 +1,7 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { comNovaTentativa } from "./conexao.ts";
 import { sqlAdmin } from "./db.ts";
 import { decidirAcesso } from "./guarda-regra.ts";
 import { fatorDesde, sessaoDoCookie } from "./login.ts";
@@ -20,7 +21,7 @@ type LinhaAdmin = { email: string; nome: string; user_id: string | null; ativo: 
 const NEGADO: Resolucao = { ok: false, destino: "404" };
 
 export async function adminAtivo(email: string): Promise<LinhaAdmin | null> {
-  const linhas = (await sqlAdmin().unsafe(SQL_ADMIN_ATIVO, [email])) as unknown as LinhaAdmin[];
+  const linhas = (await comNovaTentativa(() => sqlAdmin().unsafe(SQL_ADMIN_ATIVO, [email]))) as unknown as LinhaAdmin[];
   const l = linhas[0];
   return l && l.ativo === true && typeof l.nome === "string" && l.nome.trim() !== "" ? l : null;
 }
@@ -42,7 +43,7 @@ export const resolverOperador = cache(async (): Promise<Resolucao> => {
     if (!a) return NEGADO;
     if (sessao.nivel !== 2) return { ok: false, destino: "fator" };
     // nível 2 só vale com passkey cadastrada e sessão emitida depois dela, do "sair" e da reabertura: sem passkey (inclusive cookie do TOTP antigo) ou revogada = cai
-    const desde = await fatorDesde(sessao.email);
+    const desde = await comNovaTentativa(() => fatorDesde(sessao.email));
     if (desde === null || sessao.iat < desde) return NEGADO;
     return { ok: true, operador: { userId: a.user_id, email: a.email.toLowerCase(), nome: a.nome } };
   } catch (e) {

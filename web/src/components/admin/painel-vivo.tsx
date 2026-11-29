@@ -233,7 +233,7 @@ export function PainelVivo({ inicial, rodada, relatorio: relatorioInicial, mapaP
               <ul className="adm-pendencias__lista">
                 {CLASSES_ORDEM.map((c) => (
                   <li key={c}>
-                    <Link href={`/admin/fila?classe=${c}`} className="chip">
+                    <Link prefetch={false} href={`/admin/fila?classe=${c}`} className="chip">
                       <strong className="adm-num">{porClasse[c] ?? 0}</strong> {nomeDaClasse(c)}
                     </Link>
                   </li>

@@ -58,7 +58,7 @@ export function Navegacao({ atual }: { atual: string }) {
         <ul className="adm-nav">
           {LINKS.map(([href, t]) => (
             <li key={href}>
-              <Link href={href} className="chip" aria-current={atual === href ? "page" : undefined}>
+              <Link prefetch={false} href={href} className="chip" aria-current={atual === href ? "page" : undefined}>
                 {t}
               </Link>
             </li>
@@ -74,10 +74,10 @@ export function Navegacao({ atual }: { atual: string }) {
 export function AlternadorVisao({ visao, hrefColeta, hrefRevisao }: { visao: "coleta" | "revisao"; hrefColeta: string; hrefRevisao: string }) {
   return (
     <nav aria-label="Visão do mapa" className="adm-visao">
-      <Link href={hrefColeta} className="chip" aria-current={visao === "coleta" ? "page" : undefined}>
+      <Link prefetch={false} href={hrefColeta} className="chip" aria-current={visao === "coleta" ? "page" : undefined}>
         Coleta
       </Link>
-      <Link href={hrefRevisao} className="chip" aria-current={visao === "revisao" ? "page" : undefined}>
+      <Link prefetch={false} href={hrefRevisao} className="chip" aria-current={visao === "revisao" ? "page" : undefined}>
         Revisão
       </Link>
     </nav>

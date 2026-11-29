@@ -180,7 +180,7 @@ export function MapaAdmin(props: MapaAdminProps) {
       <div className="admin-mapa__topo">
         <p className="admin-mapa__nivel">{nomeNivel}</p>
         {nivel.tipo === "uf" && (
-          <Link href={hrefVoltar} className="admin-mapa__voltar">
+          <Link prefetch={false} href={hrefVoltar} className="admin-mapa__voltar">
             Voltar ao Brasil (Esc)
           </Link>
         )}
@@ -221,7 +221,7 @@ export function MapaAdmin(props: MapaAdminProps) {
                   .sort(([a], [b]) => a.localeCompare(b))
                   .map(([ibge, c]) => (
                     <li key={ibge}>
-                      <Link href={hrefTerritorio(ibge)}>{rotulo(nivel.tipo === "pais" ? nomeDaUf(ibge) : `Município ${ibge}`, c)}</Link>
+                      <Link prefetch={false} href={hrefTerritorio(ibge)}>{rotulo(nivel.tipo === "pais" ? nomeDaUf(ibge) : `Município ${ibge}`, c)}</Link>
                     </li>
                   ))}
               </ul>
@@ -239,7 +239,7 @@ export function MapaAdmin(props: MapaAdminProps) {
                 const vazio = c.total > 0 && padrao === "vazio";
                 const sobreposicao = c.total > 0 ? urlDoPadrao(padrao, false) : null;
                 return (
-                  <Link
+                  <Link prefetch={false}
                     key={t.ibge}
                     href={hrefTerritorio(t.ibge)}
                     aria-label={texto}
@@ -285,7 +285,7 @@ export function MapaAdmin(props: MapaAdminProps) {
             )}
             <li>
               sem território no mapa: <strong>{formatarContagem(semTerritorio)}</strong>{" "}
-              <Link href={hrefRegistros}>(ver registros)</Link>
+              <Link prefetch={false} href={hrefRegistros}>(ver registros)</Link>
             </li>
           </ul>
 
@@ -342,7 +342,7 @@ export function MapaAdmin(props: MapaAdminProps) {
               {linhas.map((l) => (
                 <tr key={l.ibge} data-faixa={l.faixa}>
                   <th scope="row">
-                    <Link href={hrefTerritorio(l.ibge)}>{l.nome}</Link>
+                    <Link prefetch={false} href={hrefTerritorio(l.ibge)}>{l.nome}</Link>
                   </th>
                   <td className="adm-num">{l.c.total}</td>
                   <td>{l.c.total === 0 ? "sem ficha" : l.palavra}</td>
