@@ -166,3 +166,35 @@ test("código de e-mail: se outro pedido consumiu ou trocou o código entre conf
   };
   assert.equal(await s.login.verificarCodigo(A, N, certo), "invalido");
 });
+
+test("M12: uma origem sozinha não esgota o orçamento do e-mail do admin; são precisas ao menos duas, e o limite por e-mail continua valendo", async () => {
+  assert.ok(ORIGEM_POR_HORA < ENVIOS_POR_HORA, "a origem precisa esgotar antes do e-mail");
+  const s = montar();
+  for (let i = 0; i < ORIGEM_POR_HORA; i++) assert.equal(await s.login.enviarCodigo(A, N, "198.51.100.1"), true, "atacante gasta o orçamento da origem dele");
+  assert.equal(await s.login.enviarCodigo(A, N, "198.51.100.1"), false, "a origem do atacante acabou");
+  assert.equal(await s.login.enviarCodigo(A, N2, "203.0.113.50"), true, "o admin, de outra origem, ainda consegue o código");
+  // o atacante com várias origens esgota o e-mail (limite declarado): 6 envios no total
+  assert.equal(await s.login.enviarCodigo(A, N, "198.51.100.2"), true);
+  assert.equal(await s.login.enviarCodigo(A, N, "198.51.100.2"), true);
+  assert.equal(await s.login.enviarCodigo(A, N, "198.51.100.3"), false, "sétimo envio: o e-mail esgotou");
+  assert.equal(s.caixa.length, ENVIOS_POR_HORA);
+});
+
+test("origem: só o hash chega ao banco (nunca o IP), e a chave é própria da origem", () => {
+  const h = hashDaOrigem(ENV, "203.0.113.7");
+  assert.match(h, /^[0-9a-f]{64}$/);
+  assert.ok(!h.includes("203.0.113.7"));
+  assert.equal(h, hashDaOrigem(ENV, "203.0.113.7"));
+  assert.notEqual(h, hashDaOrigem(ENV, "203.0.113.8"));
+  assert.equal(hashDaOrigem(ENV, ""), hashDaOrigem(ENV, "  "), "sem IP legível: um balde só");
+  assert.notEqual(h, hashDoNonce(ENV, "203.0.113.7"), "não coincide com o hash de outro uso");
+});
+
+test("ipDoPedido: cabeçalho da borda primeiro, primeiro item da lista, e lixo vira balde vazio", () => {
+  const h = (o: Record<string, string>) => ({ get: (n: string) => o[n] ?? null });
+  assert.equal(ipDoPedido(h({ "x-vercel-forwarded-for": "203.0.113.7", "x-forwarded-for": "10.0.0.1" })), "203.0.113.7");
+  assert.equal(ipDoPedido(h({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" })), "203.0.113.7");
+  assert.equal(ipDoPedido(h({ "x-real-ip": "2001:db8::1" })), "2001:db8::1");
+  assert.equal(ipDoPedido(h({})), "");
+  assert.equal(ipDoPedido(h({ "x-forwarded-for": "<script>" })), "");
+});

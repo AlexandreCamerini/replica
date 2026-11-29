@@ -68,6 +68,11 @@ else
   echo "   a 0159 já está neste banco: nada a aplicar"
 fi
 
+# o código publicado a partir daqui usa a passkey (D337): sem as tabelas da 0161 o login quebra depois do código por e-mail
+PASSKEY="$("$PSQL" "$ADMIN_URL" -X -At -c "select coalesce(to_regclass('login.central_passkeys')::text, 'NULA')" 2>/dev/null || echo NULA)"
+echo "   tabela da 0161 (login.central_passkeys): $PASSKEY"
+[[ "$PASSKEY" != NULA || "$SO_BANCO" == 1 ]] || die "a 0161 (passkey) não está neste banco: rode antes 'bash db/railway/central-ensaio.sh renumerar' (se o banco a tem como 0159_login_passkey) e 'migrar'"
+
 if [[ "$SO_BANCO" == 1 ]]; then
   echo; echo "Pronto (--so-banco). Para publicar a central: bash web/scripts/central-m12.sh"; exit 0
 fi
@@ -88,6 +93,8 @@ cat <<EOF
 EOF
 read -r -p "   O e-mail com o código CHEGOU? [s/N] " r1
 if [[ "$r1" != [sSyY] ]]; then voltar; die "o código não chegou: central restaurada. Mande ao Claude a hora do pedido para ele ler o log da Vercel."; fi
-read -r -p "   Você digitou o código e a tela AVANÇOU (pediu o autenticador ou entrou)? [s/N] " r2
+read -r -p "   Você digitou o código e a tela AVANÇOU (pediu a passkey ou entrou)? [s/N] " r2
 if [[ "$r2" != [sSyY] ]]; then voltar; die "a tela não avançou: central restaurada. Mande ao Claude a hora do pedido para ele ler o log da Vercel."; fi
+read -r -p "   Você CADASTROU ou ENTROU com a passkey e chegou ao painel? [s/N] " r3
+if [[ "$r3" != [sSyY] ]]; then voltar; die "a passkey não concluiu: central restaurada (ROLLBACK_URL tem de ser um deploy COM passkey). Mande ao Claude a hora do pedido."; fi
 echo; echo "PRONTO: a central está no ar com o M12, o pool menor e o log do SQLSTATE."

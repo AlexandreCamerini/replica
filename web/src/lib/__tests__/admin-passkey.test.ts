@@ -6,7 +6,7 @@ import { hashDoNonce } from "../admin/sessao-cookie.ts";
 import { autenticador } from "./apoio-passkey.ts";
 
 // D337: segundo fator da central por passkey. Autenticador de SOFTWARE (P-256, `fmt: none`, chave COSE, assinatura DER sobre authData || sha256(clientDataJSON))
-// contra a verificação real da @simplewebauthn/server. Persistência em memória com as mesmas regras do banco (0159): desafio de uso único, uma passkey por e-mail,
+// contra a verificação real da @simplewebauthn/server. Persistência em memória com as mesmas regras do banco (0161): desafio de uso único, uma passkey por e-mail,
 // contador condicional. Nada toca banco, rede ou Next.
 
 const ENV = { SESSION_SECRET: "s".repeat(48) };
@@ -15,7 +15,7 @@ const N = "a".repeat(32);
 const N2 = "b".repeat(32);
 const b64u = (b: Uint8Array | Buffer): string => Buffer.from(b).toString("base64url");
 
-// ------------------------------------------------------------------ persistência em memória (regras da 0159)
+// ------------------------------------------------------------------ persistência em memória (regras da 0161)
 function memoria() {
   const passkeys = new Map<string, Passkey>();
   const desafios = new Map<string, { nonceHash: string; desafio: string; tipo: TipoDesafio; expiraMs: number }>();

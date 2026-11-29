@@ -14,7 +14,7 @@ import { completarAte, PISO_ENTRADA_MS, RELOGIO_REAL, responderNoPiso, type Relo
 //   - Quem não é admin ativo NUNCA recebe código e NUNCA ganha sessão: a central não cria conta (quem é admin está em `adm_admins`, escrita só pelo dono do banco). A resposta é a
 //     mesma para admin, não admin e e-mail inexistente; captcha recusado, limite de envios e falha do e-mail também viram a mesma resposta neutra. Só o log do servidor sabe.
 //   - A3: a LATÊNCIA também é a mesma: `enviarCodigo` responde sempre no piso fixo (PISO_ENTRADA_MS), e o trabalho (captcha, banco, e-mail), só para admin, corre em paralelo e
-//     termina em `after()`; `verificarCodigo` completa até o mesmo piso. Limite de ritmo por e-mail no banco (0157): 3 envios por hora, 5 tentativas por código.
+//     termina em `after()`; `verificarCodigo` completa até o mesmo piso. Limite de ritmo no banco (0157, 0159): 6 envios por e-mail e 3 por origem por hora, 5 tentativas por código.
 //   - Cada rota de fator exige sessão de admin ativo (`resolverOperador`), em vez de confiar no caminho por onde chegou. O fator é do e-mail DA SESSÃO, nunca do corpo.
 
 export type Resultado = { status: number; corpo: Record<string, unknown>; pendente?: Promise<void> };

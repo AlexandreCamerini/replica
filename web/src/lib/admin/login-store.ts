@@ -2,7 +2,7 @@ import type postgres from "postgres";
 import { ENVIOS_POR_HORA, ORIGEM_POR_HORA, type LoginStore } from "./login-core.ts";
 import type { Passkey, PasskeyStore, TipoDesafio } from "./passkey-core.ts";
 
-// Persistência do login da central (schema login, migrações 0157 e 0159), pelo pool do `admin_central`. Sem server-only: testável com um Postgres local.
+// Persistência do login da central (schema login, migrações 0157, 0159 (origem, M12) e 0161 (passkey)), pelo pool do `admin_central`. Sem server-only: testável com um Postgres local.
 // Cada método é uma instrução SQL: os limites (envios por hora, tentativas, passo já usado) são decididos pelo banco, não por ler e depois gravar.
 export function loginStore(sql: postgres.Sql): LoginStore {
   return {
@@ -48,7 +48,7 @@ export function loginStore(sql: postgres.Sql): LoginStore {
   };
 }
 
-/** Passkeys da central (0159, D337). Cada método é uma instrução; o uso único do desafio e o contador são decididos pelo SQL (e o contador também pelo gatilho). */
+/** Passkeys da central (0161, D337). Cada método é uma instrução; o uso único do desafio e o contador são decididos pelo SQL (e o contador também pelo gatilho). */
 export function passkeyStore(sql: postgres.Sql): PasskeyStore {
   return {
     async passkey(email) {

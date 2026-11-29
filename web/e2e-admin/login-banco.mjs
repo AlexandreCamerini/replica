@@ -1,8 +1,8 @@
-// Prova do login próprio da central contra um Postgres de verdade (D335 e D337; migrações 0157 e 0159), com o role `admin_central`.
+// Prova do login próprio da central contra um Postgres de verdade (D335 e D337; migrações 0157, 0159 e 0161), com o role `admin_central`.
 // Confere o que o teste unitário (persistência em memória) não alcança: os limites decididos pelo SQL de login-store.ts, o desafio de uso único e o contador
 // monotônico da passkey (SQL e gatilho), a revogação e os grants (a central não lê os códigos do site, o site não lê os da central, a central não apaga nada).
 //
-// Uso (banco DESCARTÁVEL com as migrações até a 0159; a prova escreve e limpa só as próprias linhas):
+// Uso (banco DESCARTÁVEL com as migrações até a 0161; a prova escreve e limpa só as próprias linhas):
 //   LOGIN_PROVA_URL='postgres://admin_central@localhost:54329/<banco>' node e2e-admin/login-banco.mjs
 // Aceita também host de socket: LOGIN_PROVA_HOST=/tmp/claude/pgs LOGIN_PROVA_PORT=54329 LOGIN_PROVA_DB=<banco>
 import assert from "node:assert/strict";
@@ -168,7 +168,7 @@ try {
         await dono`delete from login.central_sessoes where email = ${A}`; // o dono zera: daqui em diante só o gatilho grava
         await dono`update adm_admins set ativo = false where email = ${A}`;
         const [s1] = await dono`select sessoes_desde from login.central_sessoes where email = ${A}`;
-        assert.ok(s1?.sessoes_desde, "desativar grava sessoes_desde (gatilho adm_admins_revoga, 0159)");
+        assert.ok(s1?.sessoes_desde, "desativar grava sessoes_desde (gatilho adm_admins_revoga, 0161)");
         await dono`update adm_admins set ativo = true where email = ${A}`;
         const [s2] = await dono`select sessoes_desde from login.central_sessoes where email = ${A}`;
         assert.equal(+s2.sessoes_desde, +s1.sessoes_desde, "reativar não mexe em sessoes_desde");
