@@ -18,6 +18,9 @@
 #   ENTREGA_REPO    dono/repositório no GitHub (padrão: AlexandreCamerini/replica)
 #   ENTREGA_SAIDA   pasta onde gravar o resultado, para a sessão ler (padrão: .entrega dentro da worktree)
 #   ENTREGA_SECO=1  só mostra o que faria, sem mudar nada
+#   ESPERA_CHECKS_S quanto esperar (padrão 300 s) os checks aparecerem numa PR recém-aberta; "no checks reported" não é falha.
+#                   Se nenhum aparecer nesse prazo, sai com 8 (indeterminado: nem verde nem vermelho).
+# Saídas: 0 verde · 3 conflito · 4 push falhou · 5 PR não abriu · 6 verde mas merge falhou · 7 CI vermelho · 8 sem checks
 #
 # Não usa segredo, não usa --force, não apaga branch, não mexe em produção. Falha do CI não é erro do script: o resultado é gravado.
 set -uo pipefail
@@ -126,7 +129,19 @@ echo "pr: $NUM" >> "$LOG"
 # --- CI
 if [ "$SECO" = 1 ]; then echo "[seco] gh pr checks $NUM --watch"; exit 0; fi
 anota "esperando o CI da #$NUM (o web-e2e leva uns 10 minutos)"
-gh pr checks "$NUM" --repo "$REPO" --watch >>"$LOG" 2>&1; RC=$?
+# O GitHub demora a registrar os checks de uma PR recém-aberta: "no checks reported" não é falha, é "ainda não começou".
+# Espera (até ESPERA_CHECKS_S, padrão 300 s) os checks aparecerem; depois acompanha até terminarem. Só vale o veredito com checks de verdade.
+ESPERA_CHECKS_S="${ESPERA_CHECKS_S:-300}"; T0=$SECONDS; RC=1; SAIDA_GH=""
+while :; do
+  SAIDA_GH="$(gh pr checks "$NUM" --repo "$REPO" --watch 2>&1)"; RC=$?
+  printf '%s\n' "$SAIDA_GH" >>"$LOG"
+  if [ "$RC" != 0 ] && printf '%s' "$SAIDA_GH" | grep -qi "no checks reported"; then
+    [ $((SECONDS - T0)) -lt "$ESPERA_CHECKS_S" ] && { sleep 15; continue; }
+    anota "nenhum check apareceu em ${ESPERA_CHECKS_S}s: resultado indeterminado (não é verde nem vermelho)"; echo "resultado: sem checks" >> "$LOG"; exit 8
+  fi
+  [ "$RC" = 8 ] && continue   # gh: 8 = ainda pendente; volta a acompanhar
+  break
+done
 if [ "$RC" = 0 ]; then
   anota "CI: todos os checks passaram"; echo "resultado: verde" >> "$LOG"
   if [ "$MESCLAR" = 1 ] && [ "$BAIXO" = 1 ]; then
