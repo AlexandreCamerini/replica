@@ -157,7 +157,7 @@ Entregas por PR (estado conferido pela API pública do GitHub em 29/11/2026, 00:
 | #94 | Pool do `admin_central` de 3 para 2 conexões, `idle_timeout` 5 s (`576b82d`) | verde | aberta |
 | #96 | Scripts da central: `central-deploy.sh`, `central-m12.sh`, `central-diagnostico.sh`, `central-grants.sh`, `manifestos-rotas-central.mjs` e runbook (`958f6ed`) | verde (6/6) | aberta |
 | #97 | Log de erro da entrada com o SQLSTATE (`2524023`) | verde | aberta |
-| #98 | `entregar-fatia.sh` espera os checks aparecerem; sem checks no prazo sai com 8 (indeterminado) em vez de 7 (`70cd4fa`) | verde (6/6) | informada como mesclada pelo dono; a API ainda a mostrava aberta e o commit ainda não estava no `main` na hora da conferência |
+| #98 | `entregar-fatia.sh` espera os checks aparecerem; sem checks no prazo sai com 8 (indeterminado) em vez de 7 (`70cd4fa`) | verde (6/6) | mesclada pelo dono em 29/11/2026 |
 
 Motivo da #98: o lote de #96/#97 reportou "CI vermelho" para a #96 porque olhou os checks antes de o GitHub registrá-los (`no checks reported`); a #96 fechou 6/6 verde. Nenhuma das PRs publica a central, que não está ligada ao Git.
 
