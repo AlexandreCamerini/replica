@@ -113,7 +113,7 @@ echo "   origem sem escritores conhecidos conectados"
 # por atividade: pega quem a lista de nomes não vê (GoTrue, ETL como postgres sem application_name). ESCRITORES_JANELA_S=0 desliga (só para ensaio local).
 JANELA="${ESCRITORES_JANELA_S:-15}"
 [[ "$JANELA" =~ ^[0-9]+$ ]] || { echo "ESCRITORES_JANELA_S tem de ser um inteiro" >&2; exit 2; }
-if ! is_local "$DESTINO_FULL" && (( 10#$JANELA < 15 )); then echo "ESCRITORES_JANELA_S abaixo de 15 s só vale com destino local. Abortado." >&2; exit 2; fi
+if ! is_local "$DESTINO" && (( 10#$JANELA < 15 )); then echo "ESCRITORES_JANELA_S abaixo de 15 s só vale com destino local. Abortado." >&2; exit 2; fi
 if (( 10#$JANELA > 0 )); then
   ESCRITAS="$(escritas_na_janela "$ORIGEM" "$JANELA")"
   if [[ "$ESCRITAS" != 0 ]]; then
@@ -163,6 +163,9 @@ if [[ $REFAZER == 1 ]]; then
   if [[ "$EXISTS" == t ]]; then
     MARCA="$(psql "$ADMIN" "${Q[@]}" -c "select coalesce(shobj_description(oid, 'pg_database'), '') from pg_database where datname = '$DB'")"
     [[ "$MARCA" == segueovoto ]] || { echo "O database '$DB' existe sem a marca 'segueovoto': pode ser de outra app. Recuso apagar. Nada alterado." >&2; exit 1; }
+    # a central admin viva (0161: login.central_passkeys; o Supabase não a tem) não se apaga por aqui: ENSAIO_APAGA_CENTRAL=sim passa por cima
+    VIVA="$(psql "$DESTINO" "${Q[@]}" -c "select (to_regclass('login.central_passkeys') is not null)::int" 2>/dev/null || echo 0)"
+    [[ "$VIVA" == 0 || "${ENSAIO_APAGA_CENTRAL:-}" == sim ]] || { echo "O database '$DB' tem a central admin viva (login.central_passkeys): --refazer a apagaria com a passkey. Recuso. Nada alterado." >&2; exit 1; }
     psql "$ADMIN" "${Q[@]}" -c "drop database \"$DB\" with (force)"
   fi
   EXISTS=f
