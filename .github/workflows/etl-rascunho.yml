@@ -15,8 +15,8 @@
 name: etl · rascunho
 
 on:
-  schedule:
-    - cron: "30 11 * * 1-5" # seg–sex 08:30 em Brasília, depois da primeira leitura da pauta: LOTE (a condição abaixo compara esta string)
+  # schedule:  # DESLIGADO em 2026-12-12: replica é legado (site no ar no Railway, ETL no repo segue-o-voto). Religar = descomentar.
+  #   - cron: "30 11 * * 1-5" # seg–sex 08:30 em Brasília, depois da primeira leitura da pauta: LOTE (a condição abaixo compara esta string)
   workflow_dispatch:
     inputs:
       chave:
