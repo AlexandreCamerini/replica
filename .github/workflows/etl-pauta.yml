@@ -8,8 +8,8 @@
 name: etl · pauta
 
 on:
-  schedule:
-    - cron: "0 11 * * *" # D359: 1x por dia, 08:00 em Brasília (eram ~45 disparos por dia útil). O aviso de pauta velha só acende após 36 h
+  # schedule:  # DESLIGADO em 2026-12-12: replica é legado (site no ar no Railway, ETL no repo segue-o-voto). Religar = descomentar.
+  #   - cron: "0 11 * * *" # D359: 1x por dia, 08:00 em Brasília (eram ~45 disparos por dia útil). O aviso de pauta velha só acende após 36 h
   workflow_dispatch:
 
 concurrency:

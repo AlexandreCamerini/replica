@@ -17,8 +17,8 @@
 # Actions fixadas por SHA (tag no comentário). Dependências travadas pelo etl/uv.lock (uv sync --frozen).
 name: etl
 on:
-  schedule:
-    - cron: "1 8 * * *"  # D359: 1x por dia, todo dia (domingo e segunda também: o prazo do site é 60 h). 05:01 BRT, 1 min depois de abrir a janela da Câmara (o CSV anual é regerado até 04:45 BRT)
+  # schedule:  # DESLIGADO em 2026-12-12: replica é legado (site no ar no Railway, ETL no repo segue-o-voto). Religar = descomentar.
+  #   - cron: "1 8 * * *"  # D359: 1x por dia, todo dia (domingo e segunda também: o prazo do site é 60 h). 05:01 BRT, 1 min depois de abrir a janela da Câmara (o CSV anual é regerado até 04:45 BRT)
   workflow_dispatch:
     inputs:
       only:

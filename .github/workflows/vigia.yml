@@ -8,8 +8,8 @@
 name: vigia · frescor das fontes
 
 on:
-  schedule:
-    - cron: "15 12 * * *" # todo dia 09:15 em Brasília
+  # schedule:  # DESLIGADO em 2026-12-12: replica é legado (site no ar no Railway, ETL no repo segue-o-voto). Religar = descomentar.
+  #   - cron: "15 12 * * *" # todo dia 09:15 em Brasília
   workflow_dispatch:
 
 permissions: {}
