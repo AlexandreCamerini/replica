@@ -1,0 +1,5 @@
+# commit	branch	título	corpo	risco
+ea59690	claude/auditoria-a1-m1	Auditoria A1 e M1: invalidar o cache em pauta, revisar e verificar	replica/auditoria-completa-2026-11/entrega/corpo-a1-m1.md	baixo
+6c2a4b9	claude/auditoria-m2-m3	Auditoria M2 e M3: sem hora inventada e recorte dos votos explicado	replica/auditoria-completa-2026-11/entrega/corpo-m2-m3.md	baixo
+11912f8	claude/auditoria-m4	Auditoria M4: rel=canonical nas páginas do site novo	replica/auditoria-completa-2026-11/entrega/corpo-m4.md	baixo
+5bf829d	claude/auditoria-m12	Auditoria M12: orçamento de envios de código por origem (migração 0159)	replica/auditoria-completa-2026-11/entrega/corpo-m12.md	alto

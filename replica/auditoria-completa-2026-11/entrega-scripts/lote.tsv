@@ -1,0 +1,3 @@
+# commit	branch	título	corpo	risco
+958f6edf7483531cc99bc5e50659d010d9ad9e86	claude/central-scripts	Central: scripts de deploy, diagnóstico e grants na main	replica/auditoria-completa-2026-11/entrega-scripts/corpo-scripts.md	baixo
+25240232f175edb0f5c71988e5fdf831d40e359b	claude/central-log-sqlstate	Central: log da entrada com o SQLSTATE	replica/auditoria-completa-2026-11/entrega-scripts/corpo-log.md	baixo

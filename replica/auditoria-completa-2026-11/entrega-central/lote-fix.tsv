@@ -1,0 +1,2 @@
+# commit	branch	título	corpo	risco
+41afd8c	claude/central-deploy-teste	central-deploy.sh: teste do deploy tolerante e aviso de alias automático	replica/auditoria-completa-2026-11/entrega-central/corpo-deploy-teste.md	baixo

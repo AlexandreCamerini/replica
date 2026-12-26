@@ -1,0 +1,3 @@
+# commit	branch	título	corpo	risco
+576b82d	claude/central-pool-menor	Central: pool do admin_central de 3 para 2 conexões e idle_timeout de 5 s	replica/auditoria-completa-2026-11/entrega-central/corpo-pool.md	baixo
+77818a7	claude/central-deploy-na-main	Central: script de deploy e de manifestos na main	replica/auditoria-completa-2026-11/entrega-central/corpo-deploy.md	baixo

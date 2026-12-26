@@ -1,0 +1,1 @@
+Corrige o teste do deploy no `central-deploy.sh`: o `vercel curl` deu falso negativo em 28/11 e o script abortou com o deploy ja no dominio. Agora ele mostra a resposta e pergunta. Tambem avisa que, com promocao automatica de dominio ligada, o alias ja muda quando o deploy termina. Depende da PR que traz o script (claude/central-deploy-na-main).
