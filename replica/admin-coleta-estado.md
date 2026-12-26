@@ -90,3 +90,5 @@ Saídas completas na pasta de notas da sessão, subpasta `linha-de-base/` (fora 
 ## Próximo passo
 
 Entrega concluída. Relato final: `replica/admin-coleta-relato-final.md`. Passos que ficam para o dono estão lá.
+
+congelado em 17/11/2026 a pedido do dono, para migração do banco
