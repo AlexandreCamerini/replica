@@ -208,6 +208,9 @@ def test_ano_com_paginacao_deslocada_nao_grava_e_os_outros_anos_seguem(monkeypat
             class R:
                 def fetchone(self_):
                     return {"n": 0}
+
+                def fetchall(self_):  # histórico de volume do contrato de entrada: vazio
+                    return []
             return R()
 
     b = {**ITEM, "valorEmpenhado": "500,00"}

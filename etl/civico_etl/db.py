@@ -78,6 +78,12 @@ class Run:
         if len(self.notes) < MAX_NOTES:
             self.notes.append(msg)
 
+    def check(self, raw_items: Sequence[Any], rows: Sequence[Any] | None, contract: Any, *, history: str | None = None) -> None:
+        """Contrato de entrada (pipeline/contract.py). Chame antes da primeira escrita: violação levanta e o run fecha `failed`."""
+        from .pipeline import contract as C
+
+        C.check(self, raw_items, rows, contract, history=history)
+
     def partial(self, why: str) -> None:
         """O dado foi gravado, mas algo ficou retido ou incompleto. O run fecha como `partial`: carimba, entra no alerta da agenda
         e não serve de base para o skip por checksum (a próxima execução reprocessa)."""

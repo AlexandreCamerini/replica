@@ -1,0 +1,186 @@
+{
+ "_fonte": "https://dadosabertos.camara.leg.br/api/v2/eventos?dataInicio=2026-11-10&dataFim=2026-11-24&itens=100&ordem=ASC&ordenarPor=dataHoraInicio",
+ "dados": [
+  {
+   "id": 81022,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/81022",
+   "dataHoraInicio": "2026-11-10T15:00",
+   "dataHoraFim": "2026-11-10T17:30",
+   "situacao": "Encerrada (Final)",
+   "descricaoTipo": "Outro Evento",
+   "descricao": "(removida da fixture)",
+   "localExterno": "Salão Nobre",
+   "orgaos": [
+    {
+     "id": 536996,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/536996",
+     "sigla": "CCULT",
+     "nome": "Comissão de Cultura",
+     "apelido": "Cultura",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Cultura",
+     "nomeResumido": "Cultura"
+    }
+   ],
+   "localCamara": {
+    "nome": null,
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 82251,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/82251",
+   "dataHoraInicio": "2026-11-11T16:00",
+   "dataHoraFim": null,
+   "situacao": "Convocada",
+   "descricaoTipo": "Audiência Pública",
+   "descricao": "(removida da fixture)",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 2007,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/2007",
+     "sigla": "CDHMIR",
+     "nome": "Comissão de Direitos Humanos, Minorias e Igualdade Racial",
+     "apelido": "Direitos Humanos, Minorias e Igualdade Racial",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Direitos Humanos, Minorias e Igualdade Racial",
+     "nomeResumido": "Direitos Humanos"
+    }
+   ],
+   "localCamara": {
+    "nome": "Anexo II, Plenário 09",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 82418,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/82418",
+   "dataHoraInicio": "2026-11-18T10:22",
+   "dataHoraFim": null,
+   "situacao": "Convocada",
+   "descricaoTipo": "Sessão Não Deliberativa Solene",
+   "descricao": "(removida da fixture)",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 111,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/111",
+     "sigla": "CN",
+     "nome": "CONGRESSO NACIONAL",
+     "apelido": "CONGRESSO NACIONAL",
+     "codTipoOrgao": 81001,
+     "tipoOrgao": "Órgão do Congresso Nacional",
+     "nomePublicacao": "CN",
+     "nomeResumido": "Congresso Nacional"
+    }
+   ],
+   "localCamara": {
+    "nome": "Plenário do Senado Federal",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 82666,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/82666",
+   "dataHoraInicio": "2026-11-11T10:00",
+   "dataHoraFim": null,
+   "situacao": "Convocada",
+   "descricaoTipo": "Reunião Deliberativa",
+   "descricao": "(removida da fixture)",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 2015,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/2015",
+     "sigla": "CTRAB",
+     "nome": "Comissão de Trabalho",
+     "apelido": "Trabalho",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Trabalho",
+     "nomeResumido": "Trabalho"
+    }
+   ],
+   "localCamara": {
+    "nome": "Anexo II, Plenário 12",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 82850,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/82850",
+   "dataHoraInicio": "2026-11-18T14:30",
+   "dataHoraFim": null,
+   "situacao": "Convocada",
+   "descricaoTipo": "Homenagem",
+   "descricao": "(removida da fixture)",
+   "localExterno": "Salão Nobre",
+   "orgaos": [
+    {
+     "id": 2009,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/2009",
+     "sigla": "CE",
+     "nome": "Comissão de Educação",
+     "apelido": "Educação",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Educação",
+     "nomeResumido": "Educação"
+    }
+   ],
+   "localCamara": {
+    "nome": null,
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  },
+  {
+   "id": 82912,
+   "uri": "https://dadosabertos.camara.leg.br/api/v2/eventos/82912",
+   "dataHoraInicio": "2026-11-11T10:00",
+   "dataHoraFim": null,
+   "situacao": "Convocada",
+   "descricaoTipo": "Reunião Deliberativa",
+   "descricao": "(removida da fixture)",
+   "localExterno": null,
+   "orgaos": [
+    {
+     "id": 2009,
+     "uri": "https://dadosabertos.camara.leg.br/api/v2/orgaos/2009",
+     "sigla": "CE",
+     "nome": "Comissão de Educação",
+     "apelido": "Educação",
+     "codTipoOrgao": 2,
+     "tipoOrgao": "Comissão Permanente",
+     "nomePublicacao": "Comissão de Educação",
+     "nomeResumido": "Educação"
+    }
+   ],
+   "localCamara": {
+    "nome": "Anexo II, Plenário 10",
+    "predio": null,
+    "sala": null,
+    "andar": null
+   },
+   "urlRegistro": null
+  }
+ ],
+ "links": []
+}

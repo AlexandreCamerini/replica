@@ -1,0 +1,232 @@
+{
+ "_fonte": "https://dadosabertos.camara.leg.br/api/v2/eventos/82666/pauta",
+ "dados": [
+  {
+   "ordem": 1,
+   "topico": "Requerimentos",
+   "regime": "Matéria Sobre a Mesa",
+   "codRegime": 99,
+   "titulo": "REQ 53/2026 CTRAB",
+   "proposicao_": {
+    "id": 2639360,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2639360",
+    "siglaTipo": "REQ",
+    "codTipo": 686,
+    "numero": 53,
+    "ano": 2026,
+    "ementa": "Requer a realização de Seminário Conjunto da Comissão de Defesa dos Direitos da Pessoa Idosa e da Comissão de Trabalho, no Estado do Rio de Janeiro, para debater os impactos do fechamento de agências bancárias, da redução do atendimento presencial, da digitalização dos serviços financeiros e da diminuição dos postos de trabalho no setor bancário sobre a população fluminense, especialmente as pessoas idosas.",
+    "dataApresentacao": "2026-07-14T11:26"
+   },
+   "relator": null,
+   "textoParecer": null,
+   "proposicaoRelacionada_": null,
+   "uriVotacao": null,
+   "situacaoItem": null
+  },
+  {
+   "ordem": 2,
+   "topico": "Tramitação Ordinária",
+   "regime": "Ordinário (Art. 151, III, RICD)",
+   "codRegime": 14,
+   "titulo": "PL 6573/2013",
+   "proposicao_": {
+    "id": 2645019,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2645019",
+    "siglaTipo": "PRL",
+    "codTipo": 190,
+    "numero": 2,
+    "ano": 0,
+    "ementa": "Parecer do Relator, Dep. Duda Ramos (PODE-RR), pela aprovação, com substitutivo.",
+    "dataApresentacao": "2013-10-15T15:43"
+   },
+   "relator": {
+    "id": 220540,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/220540",
+    "nome": "Duda Ramos",
+    "siglaPartido": null,
+    "uriPartido": null,
+    "siglaUf": "RR",
+    "idLegislatura": 57,
+    "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/220540.jpg",
+    "email": "dep.dudaramos@camara.leg.br"
+   },
+   "textoParecer": "Parecer do Relator, Dep. Duda Ramos (PODE-RR), pela aprovação, com substitutivo.",
+   "proposicaoRelacionada_": {
+    "id": 596539,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/596539",
+    "siglaTipo": "PL",
+    "codTipo": "139",
+    "numero": "6573",
+    "ano": "2013",
+    "ementa": "Institui o Sistema Nacional de Trabalho, Emprego e Renda (SINTER), cria o Sistema Único de Trabalho (SUT) e dá outras providências.",
+    "dataApresentacao": null
+   },
+   "uriVotacao": null,
+   "situacaoItem": null
+  },
+  {
+   "ordem": 3,
+   "topico": "Tramitação Ordinária",
+   "regime": "Ordinário (Art. 151, III, RICD)",
+   "codRegime": 14,
+   "titulo": "PL 3055/2019",
+   "proposicao_": {
+    "id": 2645597,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2645597",
+    "siglaTipo": "PRL",
+    "codTipo": 190,
+    "numero": 1,
+    "ano": 0,
+    "ementa": "Parecer do Relator, Dep. André Figueiredo (PDT-CE), pela aprovação do PL 3055/19 e do PL 2530/22,apensado, com substitutivo.",
+    "dataApresentacao": "2019-05-22T11:36"
+   },
+   "relator": {
+    "id": 133439,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/133439",
+    "nome": "André Figueiredo",
+    "siglaPartido": "PDT",
+    "uriPartido": "https://dadosabertos.camara.leg.br/api/v2/partidos/36786",
+    "siglaUf": "CE",
+    "idLegislatura": 57,
+    "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/133439.jpg",
+    "email": "dep.andrefigueiredo@camara.leg.br"
+   },
+   "textoParecer": "Parecer do Relator, Dep. André Figueiredo (PDT-CE), pela aprovação do PL 3055/19 e do PL 2530/22,apensado, com substitutivo.",
+   "proposicaoRelacionada_": {
+    "id": 2204274,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2204274",
+    "siglaTipo": "PL",
+    "codTipo": "139",
+    "numero": "3055",
+    "ano": "2019",
+    "ementa": "Dispõe sobre a regulamentação do exercício profissional de Designer e dá outras providências.",
+    "dataApresentacao": null
+   },
+   "uriVotacao": null,
+   "situacaoItem": null
+  },
+  {
+   "ordem": 4,
+   "topico": "Tramitação Ordinária",
+   "regime": "Ordinário (Art. 151, III, RICD)",
+   "codRegime": 14,
+   "titulo": "PL 3907/2019",
+   "proposicao_": {
+    "id": 2652429,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2652429",
+    "siglaTipo": "PRL",
+    "codTipo": 190,
+    "numero": 2,
+    "ano": 0,
+    "ementa": "Parecer do Relator, Dep. Capitão Alden (PL-BA), pela aprovação, com substitutivo.",
+    "dataApresentacao": "2019-07-04T16:06"
+   },
+   "relator": {
+    "id": 220690,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/220690",
+    "nome": "Capitão Alden",
+    "siglaPartido": "PL",
+    "uriPartido": "https://dadosabertos.camara.leg.br/api/v2/partidos/37906",
+    "siglaUf": "BA",
+    "idLegislatura": 57,
+    "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/220690.jpg",
+    "email": "dep.capitaoalden@camara.leg.br"
+   },
+   "textoParecer": "Parecer do Relator, Dep. Capitão Alden (PL-BA), pela aprovação, com substitutivo.",
+   "proposicaoRelacionada_": {
+    "id": 2211022,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2211022",
+    "siglaTipo": "PL",
+    "codTipo": "139",
+    "numero": "3907",
+    "ano": "2019",
+    "ementa": "Altera o Decreto-Lei nº 667, de 2 de julho de 1969, que \"Reorganiza as Polícias Militares e os Corpos de Bombeiros Militares dos Estados, dos Territórios e do Distrito Federal, e dá outras providências\" para dispor que qualificação militar de difícil formação seja contabilizada como título para fins de pontuação nos concursos seletivos destinados ao ingresso nas Polícias Militares e nos Corpos de Bombeiros Militares.",
+    "dataApresentacao": null
+   },
+   "uriVotacao": null,
+   "situacaoItem": null
+  },
+  {
+   "ordem": 5,
+   "topico": "Tramitação Ordinária",
+   "regime": "Ordinário (Art. 151, III, RICD)",
+   "codRegime": 14,
+   "titulo": "PL 807/2022",
+   "proposicao_": {
+    "id": 2636522,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2636522",
+    "siglaTipo": "PRL",
+    "codTipo": 190,
+    "numero": 1,
+    "ano": 0,
+    "ementa": "Parecer da Relatora, Dep. Erika Hilton (PSOL-SP), pela aprovação do Projeto de Lei 807/22, com substitutivo.",
+    "dataApresentacao": "2022-04-04T10:20"
+   },
+   "relator": {
+    "id": 220645,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/220645",
+    "nome": "Erika Hilton",
+    "siglaPartido": "PSOL",
+    "uriPartido": "https://dadosabertos.camara.leg.br/api/v2/partidos/36839",
+    "siglaUf": "SP",
+    "idLegislatura": 57,
+    "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/220645.jpg",
+    "email": "dep.erikahilton@camara.leg.br"
+   },
+   "textoParecer": "Parecer da Relatora, Dep. Erika Hilton (PSOL-SP), pela aprovação, com substitutivo.",
+   "proposicaoRelacionada_": {
+    "id": 2319143,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2319143",
+    "siglaTipo": "PL",
+    "codTipo": "139",
+    "numero": "807",
+    "ano": "2022",
+    "ementa": "Estabelece medidas de prevenção e combate ao trabalho infantil em empresas de aplicativos de entregas ou transporte e dá outras providências.",
+    "dataApresentacao": null
+   },
+   "uriVotacao": null,
+   "situacaoItem": null
+  },
+  {
+   "ordem": 6,
+   "topico": "Tramitação Ordinária",
+   "regime": "Ordinário (Art. 151, III, RICD)",
+   "codRegime": 14,
+   "titulo": "PL 2511/2023",
+   "proposicao_": {
+    "id": 2634553,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2634553",
+    "siglaTipo": "PRL",
+    "codTipo": 190,
+    "numero": 3,
+    "ano": 0,
+    "ementa": "Parecer do Relator, Dep. Capitão Alden (PL-BA), pela aprovação do Projeto de Lei 2511/23, com substitutivo.",
+    "dataApresentacao": "2023-05-11T13:01"
+   },
+   "relator": {
+    "id": 220690,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/220690",
+    "nome": "Capitão Alden",
+    "siglaPartido": "PL",
+    "uriPartido": "https://dadosabertos.camara.leg.br/api/v2/partidos/37906",
+    "siglaUf": "BA",
+    "idLegislatura": 57,
+    "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/220690.jpg",
+    "email": "dep.capitaoalden@camara.leg.br"
+   },
+   "textoParecer": "Parecer do Relator, Dep. Capitão Alden (PL-BA), pela aprovação, com substitutivo.",
+   "proposicaoRelacionada_": {
+    "id": 2361876,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2361876",
+    "siglaTipo": "PL",
+    "codTipo": "139",
+    "numero": "2511",
+    "ano": "2023",
+    "ementa": "Dispõe sobre o salário profissional nacional dos Condutores de Ambulância.",
+    "dataApresentacao": null
+   },
+   "uriVotacao": null,
+   "situacaoItem": null
+  }
+ ]
+}

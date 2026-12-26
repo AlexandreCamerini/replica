@@ -24,6 +24,7 @@ import psycopg
 
 from .. import transparencia as T
 from ..db import SkipUnchanged, run, upsert
+from ..pipeline.contract import Contract, ContractViolation
 from ..util import cents, fold
 
 log = logging.getLogger("etl.emendas")
@@ -152,6 +153,16 @@ class PeopleIndex:
 _TITLE = re.compile(r"^(deputad[oa]|senador[a]?|dep\.?|sen\.?)\s+(federal\s+)?")
 
 
+# Contrato de entrada (auditoria A1). Sem ele, `valorEmpenhado` renomeado na fonte gravava NULL por cima do valor bom, com run verde.
+# Tetos de nulo: nas 25 mil linhas de 2023 a 2026 carregadas em 10/11/2026 os três estágios vêm preenchidos em 100% dos itens.
+# Volume: leitura abaixo de metade da mediana do próprio ano é truncada (a API pagina e às vezes corta) e não grava.
+CONTRACT = Contract(
+    required=("codigoEmenda", "ano", "valorEmpenhado", "valorLiquidado", "valorPago"),
+    max_null_ratio={"committed": 0.02, "liquidated": 0.02, "paid": 0.02},
+    max_reject_ratio=0.05,  # parse_emenda recusa item sem código ou com `ano` que não é inteiro: se a fonte mudar o tipo, recusa todos
+    min_rows_vs_history=0.5,
+)
+
 LINK_MIN_CONFIDENCE = 0.9  # D132: abaixo disto o fato fica sem person_id (com o motivo)
 
 
@@ -218,10 +229,12 @@ def _place_lookup(conn: psycopg.Connection) -> Callable[[str, str], str | None]:
 def run_emendas(conn: psycopg.Connection, *, years: list[int] | None = None, key: str | None = None, force: bool = False,
                 gate: T.Gate | None = None, pages: Callable[[int], Iterable[list[dict[str, Any]]]] | None = None) -> None:
     """`pages(year)` é injetável (teste/fixture); por padrão pagina a API. A leitura do ano é inteira antes de gravar: erro no meio não grava nem carimba.
-    Paginação deslocada (ShiftedPages) descarta só aquele ano: os outros seguem e, no fim, o run falha com a lista dos anos descartados."""
+    Paginação deslocada (ShiftedPages) ou entrada fora do contrato (ContractViolation) descarta só aquele ano: os outros seguem e, no
+    fim, o job falha com a lista dos anos descartados."""
     years = years or list(range(FIRST_YEAR, date.today().year + 1))
     gate = gate or T.Gate()
     aborted: list[str] = []
+    broken = False
     for year in years:
         state = T.PageRead()
         src = pages(year) if pages else T.iter_pages("emendas", {"ano": year}, key=key, gate=gate, state=state)
@@ -232,6 +245,7 @@ def run_emendas(conn: psycopg.Connection, *, years: list[int] | None = None, key
         try:
             with run(conn, f"transparencia.emendas.{year}", "transparencia", input_checksum=checksum, force=force) as r:
                 parsed = [dict(p, _page=n) for n, i in paged if (p := parse_emenda(i))]
+                r.check(items, parsed, CONTRACT)
                 if len(items) > len(parsed):
                     r.reject(len(items) - len(parsed), "item sem codigoEmenda ou ano")
                 if state.truncated:
@@ -249,8 +263,9 @@ def run_emendas(conn: psycopg.Connection, *, years: list[int] | None = None, key
                 log.info("emendas %d: %s", year, stats)
         except SkipUnchanged:
             continue
-        except ShiftedPages as e:
+        except (ShiftedPages, ContractViolation) as e:
             log.error("emendas %d descartado: %s", year, e)
             aborted.append(f"{year}: {e}")
+            broken = broken or isinstance(e, ContractViolation)
     if aborted:
-        raise ShiftedPages("; ".join(aborted))
+        raise (ContractViolation if broken else ShiftedPages)("; ".join(aborted))

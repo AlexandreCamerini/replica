@@ -24,7 +24,8 @@ import httpx
 import psycopg
 
 from ..db import run, upsert
-from ..http import fetch_json, paginate_camara
+from ..pipeline.contract import Contract, ContractViolation, expect
+from ..http import fetch_json
 from ..util import nz, parse_ts
 from .camara_diario import LAW_TYPES
 
@@ -34,6 +35,17 @@ SENADO = "https://legis.senado.leg.br/dadosabertos"
 BRT = ZoneInfo("America/Sao_Paulo")
 WINDOW_DAYS = 14
 NAME_RE = re.compile(r"^\s*(?:\d+\s*-\s*)?([A-Z]{2,4})\s+(\d+)/(\d{4})\b")
+
+
+# Contrato de entrada (auditoria A2). Sem ele, uma chave renomeada no envelope (`Sessoes`, `reunioes`) ou no item (`descricaoTipo`)
+# virava leitura vazia com run verde, e a tela passava a dizer "nada na pauta". Agora o run falha e a leitura anterior fica no ar.
+# Sem contrato de volume: janela de 14 dias sem reunião deliberativa é legítima (recesso).
+# Presença medida na API em 10/11/2026: 100% em todos os campos abaixo (84 eventos, 18 sessões, 19 reuniões, 20 matérias).
+CAMARA_EVENTO = Contract(required=("id", "descricaoTipo", "dataHoraInicio", "situacao", "orgaos"), non_null=("id", "descricaoTipo", "dataHoraInicio"))
+CAMARA_ITEM = Contract(required=("proposicao_", "proposicaoRelacionada_"))  # nulo é legítimo (item sem proposição); a chave sumir, não
+SENADO_SESSAO = Contract(required=("Data", "TipoSessao", "CodigoSessao", "SituacaoSessao"), non_null=("Data", "TipoSessao", "CodigoSessao"))
+SENADO_MATERIA = Contract(required=("SiglaMateria", "NumeroMateria", "AnoMateria", "CodigoMateria"), non_null=("SiglaMateria", "NumeroMateria", "AnoMateria"))
+SENADO_REUNIAO = Contract(required=("codigo", "dataInicio", "situacao"), non_null=("codigo",))
 
 
 def _list(x: Any) -> list[Any]:
@@ -84,8 +96,27 @@ def run_pauta(conn: psycopg.Connection, *, today: date | None = None) -> None:
     today = today or datetime.now(BRT).date()
     end = today + timedelta(days=WINDOW_DAYS)
     bodies = {r["kind"]: str(r["id"]) for r in conn.execute("select kind, id from legislative_bodies where kind in ('camara_deputados','senado')")}
-    _camara(conn, bodies["camara_deputados"], today, end)
-    _senado(conn, bodies["senado"], today, end)
+    # Uma Casa fora do contrato não segura a leitura da outra: as duas rodam e a violação sobe no fim.
+    broken: list[str] = []
+    for fn, kind in ((_camara, "camara_deputados"), (_senado, "senado")):
+        try:
+            fn(conn, bodies[kind], today, end)
+        except ContractViolation as e:
+            log.error("pauta de %s descartada: %s", kind, e)
+            broken.append(str(e))
+    if broken:
+        raise ContractViolation("; ".join(broken))
+
+
+def _camara_eventos(url: str) -> list[Any]:
+    """Todas as páginas de /eventos. O envelope `dados` é obrigatório: http.paginate_camara usa `.get("dados", [])`, e com a chave
+    renomeada a janela inteira viraria leitura vazia."""
+    out: list[Any] = []
+    while url:
+        d = fetch_json(url)
+        out += _list(expect(d, ("dados",), "eventos da Câmara"))
+        url = next((l["href"] for l in d.get("links", []) if l.get("rel") == "next"), None)
+    return out
 
 
 def _save(conn: psycopg.Connection, r, body_id: str, start: date, end: date, events: list[dict[str, Any]], failed: list[str],
@@ -130,14 +161,14 @@ def _save(conn: psycopg.Connection, r, body_id: str, start: date, end: date, eve
 
 def _camara(conn: psycopg.Connection, body_id: str, start: date, end: date) -> None:
     with run(conn, "pauta.camara", "camara") as r:
-        events = [
-            e for e in paginate_camara(f"{CAMARA}/eventos?dataInicio={start}&dataFim={end}&itens=100&ordem=ASC&ordenarPor=dataHoraInicio")
-            if "Deliberativa" in (e.get("descricaoTipo") or "") and "Não Deliberativa" not in e["descricaoTipo"]
-        ]
+        raw = _camara_eventos(f"{CAMARA}/eventos?dataInicio={start}&dataFim={end}&itens=100&ordem=ASC&ordenarPor=dataHoraInicio")
+        r.check(raw, None, CAMARA_EVENTO)
+        events = [e for e in raw if "Deliberativa" in (e.get("descricaoTipo") or "") and "Não Deliberativa" not in e["descricaoTipo"]]
         failed: list[str] = []
         items: list[dict[str, Any]] = []
         seen: list[dict[str, Any]] = []
         themes: dict[int, list[str]] = {}
+        raw_items: list[Any] = []
         for e in events:
             orgs = [o.get("sigla") for o in e.get("orgaos") or []]
             plen = "PLEN" in orgs
@@ -147,11 +178,13 @@ def _camara(conn: psycopg.Connection, body_id: str, start: date, end: date) -> N
             if not ev["loaded"]:
                 continue
             try:
-                pauta = fetch_json(f"{CAMARA}/eventos/{e['id']}/pauta").get("dados", [])
+                resp = fetch_json(f"{CAMARA}/eventos/{e['id']}/pauta")
             except (httpx.HTTPError, ValueError, FileNotFoundError) as x:
                 log.warning("pauta do evento %s não carregou: %s", e["id"], x)
                 failed.append(str(e["id"]))
                 continue
+            pauta = _list(expect(resp, ("dados",), f"pauta do evento {e['id']}"))
+            raw_items += pauta
             for it in pauta:
                 p = resolve_camara_item(it)
                 if not p:
@@ -172,7 +205,28 @@ def _camara(conn: psycopg.Connection, body_id: str, start: date, end: date) -> N
                     "url": f"https://www.camara.leg.br/evento-legislativo/{e['id']}",
                     "proposal_url": f"https://www.camara.leg.br/proposicoesWeb/fichadetramitacao?idProposicao={pid}",
                 })
+        r.check(raw_items, None, CAMARA_ITEM)
         _save(conn, r, body_id, start, end, seen, failed, items)
+
+
+def _senado_sessoes(payload: Any, what: str) -> list[Any]:
+    """Sessões do mês. Mês sem sessão vem só com `Metadados`, sem `Sessoes` (conferido na API em 10/11/2026: jan/2026, jan/2027 e
+    jul/2027): é lista vazia legítima. Sem `Sessoes` e com outra chave que carrega objeto ou lista com conteúdo é o contêiner renomeado:
+    contrato quebrado. Chave nova de valor simples (um aviso, uma data) não derruba."""
+    root = expect(payload, ("AgendaPlenario",), what)
+    if not isinstance(root, dict):
+        raise ContractViolation(f"{what}: `AgendaPlenario` não é objeto ({type(root).__name__}); a fonte mudou de formato?")
+    if "Sessoes" not in root:
+        outros = sorted(k for k, v in root.items() if k != "Metadados" and isinstance(v, (dict, list)) and v)
+        if outros:
+            raise ContractViolation(f"{what}: `AgendaPlenario` sem `Sessoes` e com {outros} no lugar; a fonte mudou de formato?")
+        return []
+    return _list(expect(payload, ("AgendaPlenario", "Sessoes", "Sessao"), what))
+
+
+def _senado_reunioes(payload: Any, what: str) -> list[Any]:
+    """Reuniões da janela. O envelope `reunioes.reuniao` vem sempre, vazio quando não há reunião (conferido em 10/11/2026)."""
+    return _list(expect(payload, ("AgendaReuniao", "reunioes", "reuniao"), what))
 
 
 def _senado(conn: psycopg.Connection, body_id: str, start: date, end: date) -> None:
@@ -180,14 +234,18 @@ def _senado(conn: psycopg.Connection, body_id: str, start: date, end: date) -> N
         failed: list[str] = []
         items: list[dict[str, Any]] = []
         seen: list[dict[str, Any]] = []
+        raw_mats: list[Any] = []
         months = sorted({start.replace(day=1), end.replace(day=1)})
         for m in months:
             try:
-                sess = _list((fetch_json(f"{SENADO}/plenario/agenda/mes/{m:%Y%m%d}.json").get("AgendaPlenario") or {}).get("Sessoes", {}).get("Sessao"))
+                payload = fetch_json(f"{SENADO}/plenario/agenda/mes/{m:%Y%m%d}.json")
             except (httpx.HTTPError, ValueError, FileNotFoundError) as x:
                 log.warning("agenda do plenário %s não carregou: %s", m, x)
                 failed.append(f"plenario:{m:%Y-%m}")
                 continue
+            sess = _senado_sessoes(payload, f"agenda do plenário de {m:%Y-%m}")
+            r.read(len(sess))
+            r.check(sess, None, SENADO_SESSAO)
             for s in sess:
                 d = date.fromisoformat(s["Data"])
                 if not (start <= d <= end) or "DELIBERATIVA" not in (s.get("TipoSessao") or "") or "NÃO DELIBERATIVA" in s["TipoSessao"]:
@@ -197,7 +255,9 @@ def _senado(conn: psycopg.Connection, body_id: str, start: date, end: date) -> N
                 seen.append(ev)
                 if not ev["loaded"]:
                     continue
-                for mt in _list((s.get("Materias") or {}).get("Materia")):
+                mats = _list((s.get("Materias") or {}).get("Materia"))
+                raw_mats += mats
+                for mt in mats:
                     if mt.get("SiglaMateria") not in LAW_TYPES:
                         continue
                     items.append({
@@ -208,12 +268,17 @@ def _senado(conn: psycopg.Connection, body_id: str, start: date, end: date) -> N
                         "proposal_url": f"https://www25.senado.leg.br/web/atividade/materias/-/materia/{mt['CodigoMateria']}",
                     })
         try:
-            reunioes = _list((fetch_json(f"{SENADO}/comissao/agenda/{start:%Y%m%d}/{end:%Y%m%d}.json").get("AgendaReuniao") or {}).get("reunioes", {}).get("reuniao"))
+            payload = fetch_json(f"{SENADO}/comissao/agenda/{start:%Y%m%d}/{end:%Y%m%d}.json")
         except (httpx.HTTPError, ValueError, FileNotFoundError) as x:
             log.warning("agenda das comissões não carregou: %s", x)
             failed.append("comissoes")
-            reunioes = []
-        for re_ in reunioes:
+            reunioes = None
+        else:
+            reunioes = _senado_reunioes(payload, "agenda das comissões")
+            r.read(len(reunioes))
+            r.check(reunioes, None, SENADO_REUNIAO)
+        r.check(raw_mats, None, SENADO_MATERIA)
+        for re_ in reunioes or []:
             sigla = (re_.get("colegiadoCriador") or {}).get("sigla")
             when = _brt(parse_ts(re_.get("dataInicio")))
             ev = _event(f"reuniao:{re_['codigo']}", re_.get("situacao"), "comissao", sigla, when)

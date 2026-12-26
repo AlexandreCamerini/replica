@@ -1,0 +1,542 @@
+{
+ "_fonte": "https://legis.senado.leg.br/dadosabertos/comissao/agenda/20261110/20261124.json",
+ "AgendaReuniao": {
+  "Metadados": {
+   "Versao": "10/11/2026 20:06:43",
+   "VersaoServico": "2",
+   "DataVersaoServico": "2020-08-07",
+   "DescricaoDataSet": "Agenda das Reuniões das Comissões no período informado."
+  },
+  "reunioes": {
+   "reuniao": [
+    {
+     "codigo": "15006",
+     "versao": "2026-11-04T09:13:34.149",
+     "descricao": "19ª, Reunião",
+     "titulo": "19ª Reunião",
+     "colegiadoCriador": {
+      "codigo": "2816",
+      "sigla": "CTCIVIL",
+      "nome": "Comissão Temporária para examinar o Projeto de Lei n° 4, de 2025 (Art. 374 RISF)",
+      "siglaCasa": "SF",
+      "codigoTipo": "24",
+      "descricaoTipo": "Comissão Temporária Interna",
+      "materiasOriginadoras": [
+       {
+        "nomeFormatado": "ATS 19/2025",
+        "sigla": "ATS",
+        "numero": "00019",
+        "ano": "2025",
+        "idProcesso": "8918602",
+        "codMateriaLegado": "170584"
+       },
+       {
+        "nomeFormatado": "PL 4/2025",
+        "sigla": "PL",
+        "numero": "00004",
+        "ano": "2025",
+        "idProcesso": "8786015",
+        "codMateriaLegado": "166998"
+       }
+      ]
+     },
+     "dataInicio": "2026-11-18T14:30:00.000",
+     "dataInicioFormatadaComObsHorario": "18/11/2026 às 14h30",
+     "isExibirNoPortal": "true",
+     "confirmada": "false",
+     "realizada": "false",
+     "foiAgendadaAposTerSidoSuspensa": "false",
+     "codigoSituacao": "1",
+     "situacao": "Agendada",
+     "status": "Agendada",
+     "secreta": "false",
+     "local": "Anexo II, Ala Senador Alexandre Costa, Plenário nº 3",
+     "numReuniao": "19",
+     "urlUltimaPautaSimplesPublicada": "https://legis.senado.leg.br/sdleg-getter/documento/download/51849884-c2b8-446e-949b-d3cdb2111f76",
+     "urlUltimaPautaCheiaPublicada": "https://legis.senado.leg.br/sdleg-getter/documento/download/ee88df6d-bc1b-4795-a1da-7295c04bc55a",
+     "idUltimaPublicacaoPautaSimples": "51849884-c2b8-446e-949b-d3cdb2111f76",
+     "tipoPresenca": "Presencial",
+     "continuacaoCancelada": "false",
+     "tipo": {
+      "codigo": "5",
+      "descricao": "Reunião",
+      "sigla": "REU"
+     },
+     "sessaoLegislativa": {
+      "codigo": "874",
+      "numeroLegislatura": "57",
+      "numero": "4",
+      "descricao": "57a. Legislatura (2026) - 4a. Sessão Legislativa Ordinária",
+      "inicio": "2026-02-02",
+      "fim": "2026-12-22"
+     },
+     "permitePresencaApp": "false",
+     "permiteVotacaoSemPresencaFisica": "false",
+     "possuiVotacaoSecreta": "false",
+     "dataReuniao": {
+      "codigo": "69128",
+      "dataEvento": "2026-11-11T14:30:00.000",
+      "codigoSituacao": "1",
+      "descricaoSituacao": "Agendada",
+      "realizada": "false"
+     },
+     "colegiados": {
+      "codigo": "2816",
+      "nome": "Comissão Temporária para examinar o Projeto de Lei n° 4, de 2025 (Art. 374 RISF)",
+      "sigla": "CTCIVIL",
+      "siglaCasa": "SF",
+      "codigoTipoColegiado": "24",
+      "nomeTipoColegiado": "Comissão Temporária Interna",
+      "numeroReuniao": "19",
+      "isSubcomissao": "false",
+      "composicaoPublica": "true",
+      "publicoPortal": "true"
+     },
+     "partes": {
+      "codigo": "19331",
+      "nome": "Reunião de Trabalho",
+      "codigoTipo": "4",
+      "descricaoTipo": "Reunião de Trabalho",
+      "sequencial": "1",
+      "sequencialFormatado": "1ª PARTE",
+      "isDeliberativa": "false",
+      "evento": {
+       "codigo": "10495",
+       "finalidade": "Discutir o calendário da comissão até o encerramento dos trabalhos.",
+       "isPublicado": "true",
+       "isRealizado": "false"
+      }
+     },
+     "localReuniao": {
+      "codigo": "2",
+      "descricao": "Anexo II, Ala Senador Alexandre Costa, Plenário nº 3",
+      "ordem": "3",
+      "suportaSve": "true"
+     }
+    },
+    {
+     "codigo": "14971",
+     "versao": "2026-11-10T16:26:43.638",
+     "descricao": "4ª, Reunião",
+     "titulo": "4ª Reunião",
+     "colegiadoCriador": {
+      "codigo": "449",
+      "sigla": "CCAI",
+      "nome": "Comissão Mista de Controle das Atividades de Inteligência",
+      "siglaCasa": "CN",
+      "codigoTipo": "41",
+      "descricaoTipo": "Comissão Permanente",
+      "materiasOriginadoras": {
+       "nomeFormatado": "OFN 18/2015",
+       "sigla": "OFN",
+       "numero": "00018",
+       "ano": "2015",
+       "idProcesso": "2599984",
+       "codMateriaLegado": "120409"
+      }
+     },
+     "dataInicio": "2026-11-17T10:30:00.000",
+     "dataInicioFormatadaComObsHorario": "17/11/2026, Após a reunião da CRE",
+     "observacaoHorario": "Após a reunião da CRE",
+     "isExibirNoPortal": "true",
+     "confirmada": "false",
+     "realizada": "false",
+     "foiAgendadaAposTerSidoSuspensa": "false",
+     "codigoSituacao": "1",
+     "situacao": "Agendada",
+     "status": "Agendada",
+     "secreta": "false",
+     "dataSecreta": "2026-09-14T09:00:00.000",
+     "local": "Anexo II, Ala Senador Alexandre Costa, Plenário nº 3",
+     "numReuniao": "4",
+     "urlUltimaPautaSimplesPublicada": "https://legis.senado.leg.br/sdleg-getter/documento/download/1efa90f1-ae70-4487-86da-6449435ba617",
+     "urlUltimaPautaCheiaPublicada": "https://legis.senado.leg.br/sdleg-getter/documento/download/f55c6c42-dfb7-40b1-875c-d5efc57762db",
+     "idUltimaPublicacaoPautaSimples": "1efa90f1-ae70-4487-86da-6449435ba617",
+     "tipoPresenca": "Presencial",
+     "continuacaoCancelada": "false",
+     "tipo": {
+      "codigo": "5",
+      "descricao": "Reunião",
+      "sigla": "REU"
+     },
+     "sessaoLegislativa": {
+      "codigo": "874",
+      "numeroLegislatura": "57",
+      "numero": "4",
+      "descricao": "57a. Legislatura (2026) - 4a. Sessão Legislativa Ordinária",
+      "inicio": "2026-02-02",
+      "fim": "2026-12-22"
+     },
+     "permitePresencaApp": "false",
+     "permiteVotacaoSemPresencaFisica": "false",
+     "possuiVotacaoSecreta": "false",
+     "dataReuniao": {
+      "codigo": "69046",
+      "dataEvento": "2026-09-15T14:30:00.000",
+      "codigoSituacao": "1",
+      "descricaoSituacao": "Agendada",
+      "realizada": "false",
+      "observacao": "Nos termos do art. 22 da Resolução nº 2/2013-CN, a reunião será secreta."
+     },
+     "colegiados": {
+      "codigo": "449",
+      "nome": "Comissão Mista de Controle das Atividades de Inteligência",
+      "sigla": "CCAI",
+      "siglaCasa": "CN",
+      "codigoTipoColegiado": "41",
+      "nomeTipoColegiado": "Comissão Permanente",
+      "numeroReuniao": "4",
+      "isSubcomissao": "false",
+      "composicaoPublica": "true",
+      "publicoPortal": "true"
+     },
+     "partes": {
+      "codigo": "19290",
+      "nome": "Emendas ao PLOA 2027",
+      "codigoTipo": "4",
+      "descricaoTipo": "Reunião de Trabalho",
+      "sequencial": "1",
+      "sequencialFormatado": "1ª PARTE",
+      "isDeliberativa": "false",
+      "evento": {
+       "codigo": "10469",
+       "finalidade": "Deliberar sobre as emendas da CCAI ao PLOA 2027 (PLN nº 24/2026-CN).",
+       "isPublicado": "true",
+       "isRealizado": "false"
+      }
+     },
+     "localReuniao": {
+      "codigo": "2",
+      "descricao": "Anexo II, Ala Senador Alexandre Costa, Plenário nº 3",
+      "ordem": "3",
+      "suportaSve": "true"
+     }
+    },
+    {
+     "codigo": "15032",
+     "versao": "2026-11-10T14:23:23.746",
+     "descricao": "11ª, Reunião - Semipresencial",
+     "titulo": "11ª Reunião Semipresencial",
+     "colegiadoCriador": {
+      "codigo": "1774",
+      "sigla": "CMCVM",
+      "nome": "Comissão Permanente Mista de Combate à Violência contra a Mulher",
+      "siglaCasa": "CN",
+      "codigoTipo": "41",
+      "descricaoTipo": "Comissão Permanente",
+      "materiasOriginadoras": {
+       "nomeFormatado": "OFN 12/2015",
+       "sigla": "OFN",
+       "numero": "00012",
+       "ano": "2015",
+       "idProcesso": "2600591",
+       "codMateriaLegado": "119800"
+      }
+     },
+     "dataInicio": "2026-11-11T14:30:00.000",
+     "dataInicioFormatadaComObsHorario": "11/11/2026 às 14h30",
+     "isExibirNoPortal": "true",
+     "confirmada": "false",
+     "realizada": "false",
+     "foiAgendadaAposTerSidoSuspensa": "false",
+     "codigoSituacao": "1",
+     "situacao": "Agendada",
+     "status": "Agendada",
+     "secreta": "false",
+     "local": "Anexo II, Ala Senador Nilo Coelho, Plenário nº 6",
+     "numReuniao": "11",
+     "urlUltimaPautaSimplesPublicada": "https://legis.senado.leg.br/sdleg-getter/documento/download/7336bd29-f5e3-4527-b748-b9bf9e703637",
+     "urlUltimaPautaCheiaPublicada": "https://legis.senado.leg.br/sdleg-getter/documento/download/8cc17d1b-bd7e-4efd-ba41-f06a75386429",
+     "idUltimaPublicacaoPautaSimples": "7336bd29-f5e3-4527-b748-b9bf9e703637",
+     "tipoPresenca": "Semipresencial",
+     "continuacaoCancelada": "false",
+     "tipo": {
+      "codigo": "5",
+      "descricao": "Reunião",
+      "sigla": "REU"
+     },
+     "sessaoLegislativa": {
+      "codigo": "874",
+      "numeroLegislatura": "57",
+      "numero": "4",
+      "descricao": "57a. Legislatura (2026) - 4a. Sessão Legislativa Ordinária",
+      "inicio": "2026-02-02",
+      "fim": "2026-12-22"
+     },
+     "permitePresencaApp": "true",
+     "permiteVotacaoSemPresencaFisica": "true",
+     "possuiVotacaoSecreta": "false",
+     "dataReuniao": {
+      "codigo": "69187",
+      "dataEvento": "2026-11-11T14:30:00.000",
+      "codigoSituacao": "1",
+      "descricaoSituacao": "Agendada",
+      "realizada": "false"
+     },
+     "colegiados": {
+      "codigo": "1774",
+      "nome": "Comissão Permanente Mista de Combate à Violência contra a Mulher",
+      "sigla": "CMCVM",
+      "siglaCasa": "CN",
+      "codigoTipoColegiado": "41",
+      "nomeTipoColegiado": "Comissão Permanente",
+      "numeroReuniao": "11",
+      "isSubcomissao": "false",
+      "composicaoPublica": "true",
+      "publicoPortal": "true"
+     },
+     "partes": {
+      "codigo": "19359",
+      "nome": "Deliberativa",
+      "codigoTipo": "2",
+      "descricaoTipo": "Deliberativa",
+      "sequencial": "1",
+      "sequencialFormatado": "1ª PARTE",
+      "isDeliberativa": "true",
+      "finalidade": "Apreciação de Requerimentos.",
+      "itens": [
+       {
+        "codigo": "112940",
+        "tipo": "MATE",
+        "ordem": "1",
+        "nome": "REQ 42/2026 - CMCVM",
+        "nomeFormatadoComOrdem": "1 - REQ 42/2026 - CMCVM",
+        "descricao": "REQ 42/2026 - CMCVM",
+        "autorItemPauta": {
+         "nomeAutoria": "Deputada Federal Luizianne Lins (REDE/CE)",
+         "isParlamentar": "true",
+         "isColegiado": "false",
+         "possuiOutrosAutores": "false",
+         "tipoAutoriaDomaSigla": "DEPUTADO",
+         "tipoAutoriaDomaDescricao": "Deputado",
+         "parlamentar": {
+          "codigo": "5701",
+          "nome": "Luizianne Lins",
+          "sexo": "F",
+          "isDeputado": "false",
+          "isSenador": "true",
+          "partidoSigla": "REDE"
+         }
+        },
+        "isTerminativo": "false",
+        "tipoPauta": "Pauta",
+        "categoria": "Matéria",
+        "classificacao": {
+         "codigo": "1",
+         "descricao": "Vinculado a uma matéria"
+        },
+        "ordemDeliberacao": "2",
+        "apreciado": "false",
+        "emDeliberacao": "false",
+        "revisado": "false",
+        "resultadoPublico": "false",
+        "cabecalhoParecer": "REQ 42/2026 - CMCVM",
+        "dataHoraEstadoAtual": "2026-11-10T14:09:35.000",
+        "textosPauta": {
+         "ordemNaPauta": "1",
+         "idDoma": "10347206",
+         "idProcesso": "9124417",
+         "identificacao": "Requerimento",
+         "descricaoTipoDoma": "Requerimento",
+         "siglaTipoDoma": "REQUERIMENTO",
+         "dataAtualizacao": "2026-11-10",
+         "codigoColegiado": "1774",
+         "siglaColegiado": "CMCVM",
+         "conteudoInformacional": "REQ 42/2026 - CMCVM",
+         "urlDownload": "https://legis.senado.leg.br/sdleg-getter/documento/download/88bed94b-5f3f-4700-9d43-e920c556cdc4",
+         "descricao": "Requeiro, nos termos do art. 58, §2º, inciso II, da Constituição Federal, combinado com o art. 3º, inciso III e V, da Resolução do Congresso Nacional nº 1, de 2014, a realização de Seminário e Exposição para demonstração de experiências exitosas de tecnologias utilizadas no combate à violência contra a mulher, no âmbito dos 21 Dias de Ativismo de combate à violência contra a Mulher."
+        },
+        "doma": {
+         "idDoma": "10347206",
+         "idProcesso": "9124417",
+         "autoria": "Deputada Federal Luizianne Lins (REDE/CE)",
+         "idTipoDoma": "87",
+         "numeroSedol": "CD262419691200",
+         "descricaoTipoDoma": "Requerimento",
+         "siglaTipoDoma": "REQUERIMENTO",
+         "ementa": "Requeiro, nos termos do art. 58, §2º, inciso II, da Constituição Federal, combinado com o art. 3º, inciso III e V, da Resolução do Congresso Nacional nº 1, de 2014, a realização de Seminário e Exposição para demonstração de experiências exitosas de tecnologias utilizadas no combate à violência contra a mulher, no âmbito dos 21 Dias de Ativismo de combate à violência contra a Mulher.",
+         "dataApresentacao": "2026-11-10T12:58:02.000",
+         "sigla": "REQ",
+         "numero": "00042",
+         "ano": "2026",
+         "identificacao": "REQ 42/2026 - CMCVM",
+         "identificacaoPorExtenso": "Requerimento da Comissão Permanente Mista de Combate à Violência contra a Mulher n° 42, de 2026",
+         "idConteudoInformacional": "7674650",
+         "codigoMateria": "176267",
+         "siglaPorExtenso": "Requerimento",
+         "complementar": "false",
+         "consolidacao": "false",
+         "proposicao": "true",
+         "identificado": "true",
+         "textos": {
+          "idDoma": "10347206",
+          "idProcesso": "9124417",
+          "identificacao": "Requerimento",
+          "descricaoTipoDoma": "Requerimento",
+          "siglaTipoDoma": "REQUERIMENTO",
+          "dataAtualizacao": "2026-11-10",
+          "codigoColegiado": "1774",
+          "conteudoInformacional": "REQ 42/2026 - CMCVM",
+          "urlDownload": "https://legis.senado.leg.br/sdleg-getter/documento/download/88bed94b-5f3f-4700-9d43-e920c556cdc4",
+          "descricao": "Requeiro, nos termos do art. 58, §2º, inciso II, da Constituição Federal, combinado com o art. 3º, inciso III e V, da Resolução do Congresso Nacional nº 1, de 2014, a realização de Seminário e Exposição para demonstração de experiências exitosas de tecnologias utilizadas no combate à violência contra a mulher, no âmbito dos 21 Dias de Ativismo de combate à violência contra a Mulher."
+         },
+         "autorias": {
+          "ordem": "1",
+          "siglaTipo": "DEPUTADO",
+          "descricaoTipo": "Deputado",
+          "isAutoriaComOutros": "false",
+          "nome": "Luizianne Lins",
+          "tratamento": "Deputada",
+          "parlamentar": {
+           "codigo": "5701",
+           "nome": "Luizianne de Oliveira Lins",
+           "nomeParlamentar": "Luizianne Lins",
+           "sexo": "F",
+           "cargo": "Deputada",
+           "nomeComCargo": "Deputada Luizianne Lins",
+           "nomeComCargoResumido": "Dep. Luizianne Lins",
+           "casa": "CD",
+           "ufPartido": "CE",
+           "siglaPartido": "REDE",
+           "partido": "Rede Sustentabilidade",
+           "codigoDeputado": "178866",
+           "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/178866.jpgmaior.jpg",
+           "urlPagina": "https://www.camara.leg.br/deputados/178866",
+           "isSenador": "false",
+           "isDeputado": "true",
+           "data": "2026-11-10T00:00:00.000"
+          }
+         }
+        },
+        "possuiVotacaoSecreta": "false",
+        "urlDownload": "https://legis.senado.leg.br/sdleg-getter/documento/download/88bed94b-5f3f-4700-9d43-e920c556cdc4"
+       },
+       {
+        "codigo": "112941",
+        "tipo": "MATE",
+        "ordem": "2",
+        "nome": "REQ 43/2026 - CMCVM",
+        "nomeFormatadoComOrdem": "2 - REQ 43/2026 - CMCVM",
+        "descricao": "REQ 43/2026 - CMCVM",
+        "autorItemPauta": {
+         "nomeAutoria": "Deputada Federal Luizianne Lins (REDE/CE)",
+         "isParlamentar": "true",
+         "isColegiado": "false",
+         "possuiOutrosAutores": "false",
+         "tipoAutoriaDomaSigla": "DEPUTADO",
+         "tipoAutoriaDomaDescricao": "Deputado",
+         "parlamentar": {
+          "codigo": "5701",
+          "nome": "Luizianne Lins",
+          "sexo": "F",
+          "isDeputado": "false",
+          "isSenador": "true",
+          "partidoSigla": "REDE"
+         }
+        },
+        "isTerminativo": "false",
+        "tipoPauta": "Pauta",
+        "categoria": "Matéria",
+        "classificacao": {
+         "codigo": "1",
+         "descricao": "Vinculado a uma matéria"
+        },
+        "ordemDeliberacao": "2",
+        "apreciado": "false",
+        "emDeliberacao": "false",
+        "revisado": "false",
+        "resultadoPublico": "false",
+        "cabecalhoParecer": "REQ 43/2026 - CMCVM",
+        "dataHoraEstadoAtual": "2026-11-10T14:12:46.000",
+        "textosPauta": {
+         "ordemNaPauta": "1",
+         "idDoma": "10347231",
+         "idProcesso": "9124422",
+         "identificacao": "Requerimento",
+         "descricaoTipoDoma": "Requerimento",
+         "siglaTipoDoma": "REQUERIMENTO",
+         "dataAtualizacao": "2026-11-10",
+         "codigoColegiado": "1774",
+         "siglaColegiado": "CMCVM",
+         "conteudoInformacional": "REQ 43/2026 - CMCVM",
+         "urlDownload": "https://legis.senado.leg.br/sdleg-getter/documento/download/edf9ea01-806b-4780-a9cd-52f97f91edff",
+         "descricao": "Requeiro, nos termos do art. 58, §2º, inciso II, da Constituição Federal, combinado com o art. 3º, inciso III e V, da Resolução do Congresso Nacional nº 1, de 2014, do Regimento Comum do Congresso Nacional, a realização de audiência pública para discutir a importância da autonomia econômica das mulheres no combate à violência."
+        },
+        "doma": {
+         "idDoma": "10347231",
+         "idProcesso": "9124422",
+         "autoria": "Deputada Federal Luizianne Lins (REDE/CE)",
+         "idTipoDoma": "87",
+         "numeroSedol": "CD265074220800",
+         "descricaoTipoDoma": "Requerimento",
+         "siglaTipoDoma": "REQUERIMENTO",
+         "ementa": "Requeiro, nos termos do art. 58, §2º, inciso II, da Constituição Federal, combinado com o art. 3º, inciso III e V, da Resolução do Congresso Nacional nº 1, de 2014, do Regimento Comum do Congresso Nacional, a realização de audiência pública para discutir a importância da autonomia econômica das mulheres no combate à violência.",
+         "dataApresentacao": "2026-11-10T12:58:03.000",
+         "sigla": "REQ",
+         "numero": "00043",
+         "ano": "2026",
+         "identificacao": "REQ 43/2026 - CMCVM",
+         "identificacaoPorExtenso": "Requerimento da Comissão Permanente Mista de Combate à Violência contra a Mulher n° 43, de 2026",
+         "idConteudoInformacional": "7674651",
+         "codigoMateria": "176268",
+         "siglaPorExtenso": "Requerimento",
+         "complementar": "false",
+         "consolidacao": "false",
+         "proposicao": "true",
+         "identificado": "true",
+         "textos": {
+          "idDoma": "10347231",
+          "idProcesso": "9124422",
+          "identificacao": "Requerimento",
+          "descricaoTipoDoma": "Requerimento",
+          "siglaTipoDoma": "REQUERIMENTO",
+          "dataAtualizacao": "2026-11-10",
+          "codigoColegiado": "1774",
+          "conteudoInformacional": "REQ 43/2026 - CMCVM",
+          "urlDownload": "https://legis.senado.leg.br/sdleg-getter/documento/download/edf9ea01-806b-4780-a9cd-52f97f91edff",
+          "descricao": "Requeiro, nos termos do art. 58, §2º, inciso II, da Constituição Federal, combinado com o art. 3º, inciso III e V, da Resolução do Congresso Nacional nº 1, de 2014, do Regimento Comum do Congresso Nacional, a realização de audiência pública para discutir a importância da autonomia econômica das mulheres no combate à violência."
+         },
+         "autorias": {
+          "ordem": "1",
+          "siglaTipo": "DEPUTADO",
+          "descricaoTipo": "Deputado",
+          "isAutoriaComOutros": "false",
+          "nome": "Luizianne Lins",
+          "tratamento": "Deputada",
+          "parlamentar": {
+           "codigo": "5701",
+           "nome": "Luizianne de Oliveira Lins",
+           "nomeParlamentar": "Luizianne Lins",
+           "sexo": "F",
+           "cargo": "Deputada",
+           "nomeComCargo": "Deputada Luizianne Lins",
+           "nomeComCargoResumido": "Dep. Luizianne Lins",
+           "casa": "CD",
+           "ufPartido": "CE",
+           "siglaPartido": "REDE",
+           "partido": "Rede Sustentabilidade",
+           "codigoDeputado": "178866",
+           "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/178866.jpgmaior.jpg",
+           "urlPagina": "https://www.camara.leg.br/deputados/178866",
+           "isSenador": "false",
+           "isDeputado": "true",
+           "data": "2026-11-10T00:00:00.000"
+          }
+         }
+        },
+        "possuiVotacaoSecreta": "false",
+        "urlDownload": "https://legis.senado.leg.br/sdleg-getter/documento/download/edf9ea01-806b-4780-a9cd-52f97f91edff"
+       }
+      ]
+     },
+     "localReuniao": {
+      "codigo": "3",
+      "descricao": "Anexo II, Ala Senador Nilo Coelho, Plenário nº 6",
+      "ordem": "22",
+      "suportaSve": "true"
+     }
+    }
+   ]
+  }
+ }
+}
