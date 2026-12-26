@@ -148,6 +148,14 @@ def run_senado(conn: psycopg.Connection, *, years: list[int], limit: int | None,
                 if not titular:
                     ex = _list((mand.get("Exercicios") or {}).get("Exercicio"))
                     start = max([parse_date(e.get("DataInicio")) for e in ex if parse_date(e.get("DataInicio"))] or [start])
+                    # já existe mandato desta pessoa/cargo/UF que cobre o período com outra data de início (retorno do suplente
+                    # depois de afastamento): reaproveita a data gravada, senão a restrição no_overlapping_mandate derruba o job
+                    prev = conn.execute(
+                        "select started_on from mandates where person_id = %s and office_id = %s and place_id = %s and started_on <> %s "
+                        "and daterange(started_on, ends_on, '[)') && daterange(%s, %s, '[)') order by started_on limit 1",
+                        (pid, office, place, start, start, end_incl + timedelta(days=1))).fetchone()
+                    if prev:
+                        start = prev["started_on"]
                 mandates.append((pid, office, place, body, party, "titular" if titular else "suplente_em_exercicio", "em_exercicio", start, end_incl + timedelta(days=1), f"TSE {start.year - 1}", "senado"))
                 if party:
                     memberships.append((pid, party, start))

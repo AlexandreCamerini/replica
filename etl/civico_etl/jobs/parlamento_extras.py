@@ -97,7 +97,7 @@ def run_extras(conn: psycopg.Connection, *, since: date, force: bool = False) ->
                     if ident.get("UrlPaginaParlamentar"):
                         contacts.append((mid, "site", ident["UrlPaginaParlamentar"], src["senado"]))
                     c = fetch_json(f"{SENADO}/senador/{ext}/comissoes.json", max_age=DAY)
-                    for o in _list(((c.get("MembroComissaoParlamentar") or {}).get("Parlamentar") or {}).get("MembroComissoes", {}).get("Comissao")):
+                    for o in _list((((c.get("MembroComissaoParlamentar") or {}).get("Parlamentar") or {}).get("MembroComissoes") or {}).get("Comissao")):
                         ic = o.get("IdentificacaoComissao") or {}
                         start = parse_date(o.get("DataInicio"))
                         if not ic.get("CodigoComissao") or not start or start < since.replace(year=since.year - 4):
@@ -106,7 +106,7 @@ def run_extras(conn: psycopg.Connection, *, since: date, force: bool = False) ->
                         comm_rows[(body, key)] = (body, ic.get("SiglaComissao"), ic.get("NomeComissao") or key, key)
                         memberships.append(((body, key), pid, o.get("DescricaoParticipacao") or "Membro", start, parse_date(o.get("DataFim"))))
                     ds = fetch_json(f"{SENADO}/senador/{ext}/discursos.json?dataInicio={since:%Y%m%d}&dataFim={date.today():%Y%m%d}", max_age=DAY)
-                    for s in _list(((ds.get("DiscursosParlamentar") or {}).get("Parlamentar") or {}).get("Pronunciamentos", {}).get("Pronunciamento")):
+                    for s in _list((((ds.get("DiscursosParlamentar") or {}).get("Parlamentar") or {}).get("Pronunciamentos") or {}).get("Pronunciamento")):
                         day = parse_date(s.get("DataPronunciamento"))
                         if not day:
                             continue
